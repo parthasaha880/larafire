@@ -10,6 +10,8 @@ Works as pure Laravel PHP, or with optional **Go** / **Rust** sidecar engines. I
 composer require parthasaha880/larafire
 php artisan larafire:install
 php artisan larafire:help        # commands & current status
+php artisan larafire:loadfakedata    # seed exact demo IPs + attack logs
+php artisan larafire:removefakedata  # remove only those exact fake rows
 php artisan larafire:uninstall   # remove published assets / env keys
 ```
 

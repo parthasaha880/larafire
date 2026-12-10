@@ -1,4 +1,17 @@
 @php
+    /**
+     * One menu per install:
+     * - Foundation + Modules/Firewall → sidebar from config/menu.php only
+     * - Standalone / non-Foundation → this lf-nav
+     */
+    $foundationMenuOwnsNav = app(\Larafire\Support\FoundationDetector::class)->present()
+        && is_file(base_path('Modules/Firewall/config/menu.php'));
+@endphp
+
+@if ($foundationMenuOwnsNav)
+    {{-- Intentionally empty: Foundation sidebar already lists Firewall from Modules/Firewall/config/menu.php --}}
+@else
+@php
     $current_route = $current_route ?? (request()->route()?->getName() ?? '');
     $canFirewallMenu = larafire_can_any([
         'View Firewall Dashboard',
@@ -81,4 +94,5 @@
     </li>
     @endif
 </ul>
+@endif
 @endif

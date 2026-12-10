@@ -57,14 +57,7 @@
             <td class="font-monospace small">{{ $log->ip }}</td>
             <td><span class="badge bg-primary-subtle text-primary">{{ $ruleLabels[$log->middleware] ?? strtoupper((string) $log->middleware) }}</span></td>
             <td>
-                @php
-                    $levelClass = match ($log->level) {
-                        'high' => 'bg-danger',
-                        'low' => 'bg-secondary',
-                        default => 'bg-warning text-dark',
-                    };
-                @endphp
-                <span class="badge {{ $levelClass }}">{{ $log->level }}</span>
+                <x-firewall::level-badge :level="$log->level" />
             </td>
             <td class="small">{{ $log->method }}</td>
             <td class="small" style="max-width:240px;">

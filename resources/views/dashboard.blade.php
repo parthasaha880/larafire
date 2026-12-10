@@ -27,23 +27,21 @@
     subtitle="Live WAF posture, attack trends, and blocked traffic"
     icon="ph ph-shield-checkered">
     <x-slot name="actions">
-        <div class="d-flex flex-wrap gap-2">
-            @can('View Firewall Logs')
-                <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border">
-                    <i class="{{ larafire_icon('ph-list-bullets') }} me-1"></i> Attack Logs
-                </a>
-            @endcan
-            @can('View Firewall IPs')
-                <a href="{{ route('admin.firewall.ips.index') }}" class="btn btn-sm btn-light border">
-                    <i class="{{ larafire_icon('ph-globe-hemisphere-west') }} me-1"></i> IP Lists
-                </a>
-            @endcan
-            @can('Edit Firewall Settings')
-                <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-primary">
-                    <i class="{{ larafire_icon('ph-gear') }} me-1"></i> Settings
-                </a>
-            @endcan
-        </div>
+        @can('View Firewall Logs')
+            <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light">
+                <i class="{{ larafire_icon('ph-list-bullets') }}"></i> Attack Logs
+            </a>
+        @endcan
+        @can('View Firewall IPs')
+            <a href="{{ route('admin.firewall.ips.index') }}" class="btn btn-sm btn-light">
+                <i class="{{ larafire_icon('ph-globe-hemisphere-west') }}"></i> IP Lists
+            </a>
+        @endcan
+        @can('Edit Firewall Settings')
+            <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-primary">
+                <i class="{{ larafire_icon('ph-gear') }}"></i> Settings
+            </a>
+        @endcan
     </x-slot>
 </x-page-header>
 
@@ -273,16 +271,6 @@
                             @forelse ($recentLogs as $log)
                                 @php
                                     $level = strtolower((string) $log->level);
-                                    $levelTone = match ($level) {
-                                        'high' => 'high',
-                                        'low' => 'low',
-                                        default => 'medium',
-                                    };
-                                    $levelBadge = match ($levelTone) {
-                                        'high' => 'bg-danger',
-                                        'low' => 'bg-secondary',
-                                        default => 'bg-warning text-dark',
-                                    };
                                     $isBlocked = ! empty($blockedIps[$log->ip] ?? false);
                                     $ruleLabel = $ruleLabels[$log->middleware] ?? strtoupper((string) $log->middleware);
                                 @endphp
@@ -306,7 +294,7 @@
                                         <span title="{{ $log->url }}"><x-truncated-text :text="$log->url" :limit="40" /></span>
                                     </td>
                                     <td class="text-end pe-3 firewall-attack-actions">
-                                        <span class="badge {{ $levelBadge }}">{{ ucfirst($levelTone) }}</span>
+                                        <x-firewall::level-badge :level="$level" />
                                         @if ($isBlocked)
                                             <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">Blocked</span>
                                         @elseif (auth()->user()?->can('Create Firewall IP'))
@@ -435,9 +423,9 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const levelBadgeClass = (tone) => {
-        if (tone === 'high') return 'bg-danger';
-        if (tone === 'low') return 'bg-secondary';
-        return 'bg-warning text-dark';
+        if (tone === 'high') return 'badge-danger bg-danger-subtle text-danger';
+        if (tone === 'low') return 'badge-secondary bg-secondary-subtle text-secondary';
+        return 'badge-warning bg-warning-subtle text-warning';
     };
 
     const actionHtml = (attack) => {

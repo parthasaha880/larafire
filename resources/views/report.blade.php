@@ -14,26 +14,24 @@
     subtitle="Security summary for the selected period"
     icon="ph ph-chart-bar">
     <x-slot name="actions">
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-light border">
-                <i class="{{ larafire_icon('ph-gear') }} me-1"></i> Settings
-            </a>
-            <a href="{{ route('admin.firewall.report.print', ['days' => $report['period_days']]) }}" target="_blank" class="btn btn-sm btn-light border">
-                <i class="{{ larafire_icon('ph-printer') }} me-1"></i> Print
-            </a>
-            <a href="{{ route('admin.firewall.report.pdf', ['days' => $report['period_days']]) }}" class="btn btn-sm btn-light border">
-                <i class="{{ larafire_icon('ph-file-pdf') }} me-1"></i> PDF
-            </a>
-            @can('Edit Firewall Settings')
-                <button type="button"
-                    class="btn btn-sm btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#firewall-send-report-modal"
-                    @disabled($recipients === [])>
-                    <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> Send now
-                </button>
-            @endcan
-        </div>
+        <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-light">
+            <i class="{{ larafire_icon('ph-gear') }}"></i> Settings
+        </a>
+        <a href="{{ route('admin.firewall.report.print', ['days' => $report['period_days']]) }}" target="_blank" class="btn btn-sm btn-light">
+            <i class="{{ larafire_icon('ph-printer') }}"></i> Print
+        </a>
+        <a href="{{ route('admin.firewall.report.pdf', ['days' => $report['period_days']]) }}" class="btn btn-sm btn-light">
+            <i class="{{ larafire_icon('ph-file-pdf') }}"></i> PDF
+        </a>
+        @can('Edit Firewall Settings')
+            <button type="button"
+                class="btn btn-sm btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#firewall-send-report-modal"
+                @disabled($recipients === [])>
+                <i class="{{ larafire_icon('ph-paper-plane-tilt') }}"></i> Send now
+            </button>
+        @endcan
     </x-slot>
 </x-page-header>
 
@@ -53,17 +51,16 @@
 
 <div class="card mb-3">
     <div class="card-body py-3">
-        <div class="d-flex flex-wrap align-items-end gap-2">
-            <form method="GET" action="{{ route('admin.firewall.report.show') }}" class="d-flex flex-wrap align-items-end gap-2 flex-grow-1">
-                <div style="min-width: 8rem;">
+        <div class="d-flex flex flex-wrap align-items-end items-end gap-2 justify-content-between justify-between">
+            <form method="GET" action="{{ route('admin.firewall.report.show') }}"
+                  class="d-inline-flex inline-flex flex-row flex-wrap align-items-end items-end gap-2">
+                <div style="width: 7.5rem;">
                     {!! Form::label('days', 'Period (days)', ['class' => 'form-label fs-sm mb-1']) !!}
-                    {!! Form::number('days', $report['period_days'], ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90]) !!}
+                    {!! Form::number('days', $report['period_days'], ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90, 'style' => 'width:100%;']) !!}
                 </div>
-                <div>
-                    <button type="submit" class="btn btn-sm btn-light border">Refresh</button>
-                </div>
+                <button type="submit" class="btn btn-sm btn-light border">Refresh</button>
             </form>
-            <div class="ms-sm-auto fs-xs text-muted">
+            <div class="ms-auto ml-auto fs-xs text-muted">
                 {{ $report['from']->format('M j, Y') }} – {{ $report['to']->format('M j, Y') }}
                 · Generated {{ $report['generated_at']->diffForHumans() }}
             </div>
@@ -93,25 +90,38 @@
 @if (! empty($report['highlights']))
 <div class="card mb-3">
     <div class="card-header bg-transparent py-3">
-        <div class="fw-semibold">Highlighted facts</div>
+        <div class="fw-semibold card-title mb-0">Highlighted facts</div>
         <div class="fs-xs text-muted">Executive takeaways for this reporting window</div>
     </div>
-    <div class="card-body pt-0">
-        <div class="{{ larafire_grid() }}">
+    <div class="card-body">
+        <div class="d-flex flex flex-wrap gap-3" style="display:flex;flex-wrap:wrap;gap:.75rem;">
             @foreach ($report['highlights'] as $fact)
                 @php
-                    $tone = match ($fact['tone'] ?? 'info') {
+                    $toneKey = $fact['tone'] ?? 'info';
+                    $panelClass = match ($toneKey) {
                         'ok' => 'border-success-subtle bg-success-subtle',
                         'warn' => 'border-warning-subtle bg-warning-subtle',
                         'critical' => 'border-danger-subtle bg-danger-subtle',
-                        default => 'border-primary-subtle bg-primary-subtle bg-opacity-10',
+                        default => 'border-primary-subtle',
+                    };
+                    $panelStyle = $toneKey === 'info'
+                        ? 'background:rgba(var(--fd-accent-rgb, var(--bs-primary-rgb, 99, 102, 241)),.08);'
+                        : null;
+                    $iconTone = match ($toneKey) {
+                        'ok' => 'success',
+                        'warn' => 'warning',
+                        'critical' => 'danger',
+                        default => 'primary',
                     };
                 @endphp
-                <div class="{{ larafire_col(12, 4) }}">
-                    <div class="border rounded-3 h-100 p-3 {{ $tone }}">
-                        <div class="fs-xs text-uppercase text-muted fw-semibold mb-1">{{ $fact['label'] }}</div>
-                        <div class="fw-bold">{{ $fact['value'] }}</div>
-                        <div class="fs-xs text-muted">{{ $fact['detail'] }}</div>
+                <div class="larafire-highlight" style="flex:1 1 11rem;min-width:11rem;">
+                    <div class="border rounded-3 h-100 p-3 {{ $panelClass }}" @if ($panelStyle) style="{{ $panelStyle }}" @endif>
+                        <div class="d-flex flex align-items-start items-start justify-content-between justify-between gap-2 mb-2">
+                            <div class="fs-xs text-uppercase text-muted fw-semibold">{{ $fact['label'] }}</div>
+                            <x-firewall::icon-tile :icon="$fact['icon'] ?? 'ph-sparkle'" size="sm" :tone="$iconTone" />
+                        </div>
+                        <div class="fw-bold text-truncate" title="{{ $fact['value'] }}">{{ $fact['value'] }}</div>
+                        <div class="fs-xs text-muted mt-1">{{ $fact['detail'] }}</div>
                     </div>
                 </div>
             @endforeach
@@ -184,13 +194,13 @@
 </div>
 
 <div class="card">
-    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+    <div class="card-header bg-transparent py-3">
         <div>
-            <div class="fw-semibold">Recent attacks</div>
+            <div class="fw-semibold card-title mb-0">Recent attacks</div>
             <div class="fs-xs text-muted">Latest blocked requests in this period</div>
         </div>
         @can('View Firewall Logs')
-            <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border">All logs</a>
+            <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border ms-auto ml-auto">All logs</a>
         @endcan
     </div>
     <div class="table-responsive">
@@ -218,7 +228,7 @@
                         @endif
                     </td>
                     <td class="small">{{ $ruleLabels[$log->middleware] ?? strtoupper((string) $log->middleware) }}</td>
-                    <td><span class="badge bg-{{ $log->level === 'high' ? 'danger' : ($log->level === 'low' ? 'secondary' : 'warning text-dark') }}">{{ ucfirst((string) $log->level) }}</span></td>
+                    <td><x-firewall::level-badge :level="$log->level" /></td>
                     <td class="pe-3 small"><x-truncated-text :text="$log->url" :limit="48" /></td>
                 </tr>
                 @empty

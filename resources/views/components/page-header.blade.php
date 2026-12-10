@@ -10,8 +10,11 @@
     $icon = larafire_icon($icon);
 @endphp
 
-<div {{ $attributes->class(['d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4']) }}>
-    <div class="d-flex align-items-start gap-3 min-w-0">
+{{-- Standalone fallback. Foundation hosts use their own x-page-header instead. --}}
+<div {{ $attributes->class([
+    'larafire-page-header d-flex flex flex-wrap align-items-start items-start justify-content-between gap-3 mb-4',
+]) }}>
+    <div class="d-flex flex align-items-start items-start gap-3 min-w-0">
         @if ($icon)
             <x-firewall::icon-tile :icon="$icon" size="lg" />
         @endif
@@ -28,6 +31,6 @@
         </div>
     </div>
     @isset($actions)
-        <div class="d-flex flex-wrap gap-2">{{ $actions }}</div>
+        <div class="{{ larafire_actions() }}">{{ $actions }}</div>
     @endisset
 </div>

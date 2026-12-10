@@ -25,6 +25,8 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('larafire:install', 'Install package (runtime + frontend + Foundation bridge)');
         $this->components->twoColumnDetail('larafire:uninstall', 'Remove published assets and env keys');
         $this->components->twoColumnDetail('larafire:help', 'Show this help');
+        $this->components->twoColumnDetail('larafire:loadfakedata', 'Seed exact demo IPs + attack logs');
+        $this->components->twoColumnDetail('larafire:removefakedata', 'Remove only those exact fake rows');
         $this->components->twoColumnDetail('larafire:send-report', 'Email the security report');
         $this->newLine();
 

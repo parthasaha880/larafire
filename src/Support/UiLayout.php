@@ -143,6 +143,14 @@ final class UiLayout
     }
 
     /**
+     * Horizontal action row that works on Bootstrap (`d-flex`) and Tailwind (`flex`).
+     */
+    public function actionsClass(): string
+    {
+        return 'larafire-actions d-inline-flex inline-flex flex-row flex-wrap align-items-center items-center gap-2';
+    }
+
+    /**
      * Dual utility classes so both CSS-grid hosts (Foundation/Tailwind)
      * and Bootstrap hosts layout correctly without branching in every view.
      */

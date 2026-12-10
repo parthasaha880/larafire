@@ -39,21 +39,20 @@
     subtitle="Detection patterns that power SQLi, XSS, LFI, bots and more"
     icon="ph ph-shield-plus">
     <x-slot name="actions">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            @can('Generate Firewall Rules')
-                <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="d-inline">
-                    @csrf
-                    <button type="submit" class="btn btn-sm btn-light">
-                        <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ __('firewall::ui.generate_defaults') }}
-                    </button>
-                </form>
-            @endcan
-            @can('Create Firewall Rule')
-                <a href="{{ route('admin.firewall.rules.create') }}" class="btn btn-sm btn-primary">
-                    <i class="{{ larafire_icon('ph-plus') }}"></i>{{ __('firewall::ui.add_rule') }}
-                </a>
-            @endcan
-        </div>
+        {{-- Direct children of Foundation .fd-page-actions stay in one row --}}
+        @can('Generate Firewall Rules')
+            <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="inline m-0">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-light">
+                    <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ __('firewall::ui.generate_defaults') }}
+                </button>
+            </form>
+        @endcan
+        @can('Create Firewall Rule')
+            <a href="{{ route('admin.firewall.rules.create') }}" class="btn btn-sm btn-primary">
+                <i class="{{ larafire_icon('ph-plus') }}"></i>{{ __('firewall::ui.add_rule') }}
+            </a>
+        @endcan
     </x-slot>
 </x-page-header>
 
@@ -195,7 +194,6 @@
                                                     :icon="$icon"
                                                     size="sm"
                                                     :tone="$isActive ? 'info' : 'primary'"
-                                                    @class(['bg-primary text-white border-0' => $isActive])
                                                 />
                                                 <div class="min-w-0">
                                                     <div class="fw-semibold text-uppercase text-truncate">{{ $row->group }}</div>
@@ -281,7 +279,7 @@
     <x-slot name="actions">
         <x-table-actions>
             @can('Generate Firewall Rules')
-                <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="d-inline">
+                <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="inline m-0">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-light" title="{{ __('firewall::ui.generate_defaults') }}">
                         <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ __('firewall::ui.generate_defaults') }}

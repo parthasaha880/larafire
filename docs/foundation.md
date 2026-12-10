@@ -19,7 +19,14 @@ On a Foundation app that is **not** enough for the left chrome:
 | App chrome sidebar | **Host Foundation** | Enabled module `config/menu.php` |
 | Role UI permissions | **Host Foundation** | Module `config/permissions.php` + seeder |
 
-Standalone Blade apps keep Larafire’s internal `lf-nav`. Foundation apps need the **module menu**.
+Standalone Blade apps keep Larafire’s internal `lf-nav`. Foundation apps use the **module menu only**.
+
+| Install | Menu source | Blade `firewall::partials.menu` |
+|---------|-------------|----------------------------------|
+| Foundation + `Modules/Firewall` | `Modules/Firewall/config/menu.php` | Empty (skipped) |
+| Standalone / no Foundation | Larafire `lf-nav` | Full nav |
+
+`larafire:install` also ships an empty `Modules/Firewall/resources/views/partials/menu.blade.php` so Foundation’s `@include('{module}::partials.menu')` cannot double-render the package nav.
 
 ## Universal UI layout
 

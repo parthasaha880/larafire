@@ -116,6 +116,7 @@
                 <span class="lf-brand-sub">Larafire WAF</span>
             </span>
         </a>
+        {{-- Standalone shell only: under Foundation this partial is empty and sidebar comes from Modules/Firewall/config/menu.php --}}
         @include('firewall::partials.menu')
     </aside>
     <div class="lf-main">

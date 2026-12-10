@@ -1,1 +1,1 @@
-<div class="d-flex flex-wrap gap-2">{{ $slot }}</div>
+<div class="{{ larafire_actions() }}">{{ $slot }}</div>

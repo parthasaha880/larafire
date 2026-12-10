@@ -25,6 +25,13 @@ final class FoundationBridgeInstaller
             // Refresh menu + permissions from package so they stay in sync.
             $this->copyFile($stubPath.'/config/menu.php', $modulePath.'/config/menu.php', true);
             $this->copyFile($stubPath.'/config/permissions.php', $modulePath.'/config/permissions.php', true);
+            // Empty Blade partial so Foundation's @include(firewall::partials.menu)
+            // never renders Larafire's standalone lf-nav as a second group.
+            $this->copyFile(
+                $stubPath.'/resources/views/partials/menu.blade.php',
+                $modulePath.'/resources/views/partials/menu.blade.php',
+                true,
+            );
         }
 
         $statuses = $this->enableModule();

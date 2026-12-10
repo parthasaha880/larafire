@@ -137,6 +137,16 @@ if (! function_exists('larafire_layout')) {
 
 }
 
+if (! function_exists('larafire_actions')) {
+    /**
+     * CSS classes for a horizontal button/action row on any host theme.
+     */
+    function larafire_actions(): string
+    {
+        return larafire_ui()->actionsClass();
+    }
+}
+
 if (! function_exists('larafire_grid')) {
     function larafire_grid(): string
     {
@@ -167,3 +177,19 @@ if (! function_exists('larafire_uses_host_ui')) {
         return larafire_ui()->usesHostChrome();
     }
 }
+
+if (! function_exists('larafire_level_badge_class')) {
+    /**
+     * Readable severity badge classes on Foundation + Bootstrap hosts.
+     * Avoid solid bg-danger/bg-warning alone — Foundation .badge keeps muted text.
+     */
+    function larafire_level_badge_class(?string $level): string
+    {
+        return match (strtolower((string) $level)) {
+            'high', 'critical' => 'badge-danger bg-danger-subtle text-danger',
+            'low' => 'badge-secondary bg-secondary-subtle text-secondary',
+            default => 'badge-warning bg-warning-subtle text-warning',
+        };
+    }
+}
+

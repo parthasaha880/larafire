@@ -98,18 +98,21 @@ final class FirewallReportService
         $highlights = [];
         $highlights[] = [
             'tone' => $this->config->enabled() ? 'ok' : 'critical',
+            'icon' => $this->config->enabled() ? 'ph-shield-check' : 'ph-shield-warning',
             'label' => 'WAF posture',
             'value' => $this->config->enabled() ? 'Protection active' : 'WAF disabled',
             'detail' => $enabledChannels.'/3 channels covered',
         ];
         $highlights[] = [
             'tone' => $highShare >= 40 ? 'critical' : ($highShare >= 20 ? 'warn' : 'ok'),
+            'icon' => 'ph-warning-octagon',
             'label' => 'High-severity share',
             'value' => $highShare.'%',
             'detail' => number_format($high).' of '.number_format($attacks).' attacks',
         ];
         $highlights[] = [
             'tone' => 'info',
+            'icon' => 'ph-crosshair',
             'label' => 'Top detector',
             'value' => $topRule['label'] ?? 'None',
             'detail' => $topRule
@@ -118,6 +121,7 @@ final class FirewallReportService
         ];
         $highlights[] = [
             'tone' => ((int) ($topIp['hits'] ?? 0)) >= 5 ? 'warn' : 'info',
+            'icon' => 'ph-globe-hemisphere-west',
             'label' => 'Noisiest source',
             'value' => $topIp['ip'] ?? 'None',
             'detail' => $topIp
@@ -127,6 +131,7 @@ final class FirewallReportService
         if ($dominantChannel) {
             $highlights[] = [
                 'tone' => 'info',
+                'icon' => 'ph-broadcast',
                 'label' => 'Dominant channel',
                 'value' => strtoupper((string) $dominantChannel),
                 'detail' => number_format((int) ($byChannel[$dominantChannel] ?? 0)).' hits',

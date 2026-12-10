@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Larafire\Console\Commands\HelpCommand;
 use Larafire\Console\Commands\InstallCommand;
+use Larafire\Console\Commands\LoadFakeDataCommand;
+use Larafire\Console\Commands\RemoveFakeDataCommand;
 use Larafire\Console\Commands\SendFirewallReportCommand;
 use Larafire\Console\Commands\UninstallCommand;
 use Larafire\Support\FoundationBridgeInstaller;
@@ -154,6 +156,8 @@ class LarafireServiceProvider extends ServiceProvider
                 HelpCommand::class,
                 InstallCommand::class,
                 UninstallCommand::class,
+                LoadFakeDataCommand::class,
+                RemoveFakeDataCommand::class,
                 SendFirewallReportCommand::class,
             ]);
         }
