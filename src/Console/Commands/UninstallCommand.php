@@ -86,7 +86,7 @@ class UninstallCommand extends Command
         $this->components->info('Manual cleanup still required');
         $this->components->bulletList([
             'Remove Firewall middleware from bootstrap/app.php (web + api groups)',
-            'composer remove larafirenow',
+            'composer remove parthasaha880/larafire',
             'php artisan optimize:clear',
         ]);
 

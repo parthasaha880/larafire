@@ -7,7 +7,7 @@ Works as pure Laravel PHP, or with optional **Go** / **Rust** sidecar engines. I
 ## Install
 
 ```bash
-composer require meoseba/larafire
+composer require parthasaha880/larafire
 php artisan larafire:install
 php artisan larafire:help        # commands & current status
 php artisan larafire:uninstall   # remove published assets / env keys
@@ -117,7 +117,7 @@ FIREWALL_CHANNEL_API=true
     { "type": "path", "url": "../larafire", "options": { "symlink": true } }
   ],
   "require": {
-    "meoseba/larafire": "*"
+    "parthasaha880/larafire": "*"
   }
 }
 ```
