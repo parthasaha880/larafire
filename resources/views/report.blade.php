@@ -12,17 +12,17 @@
 <x-page-header
     title="Firewall Report"
     subtitle="Security summary for the selected period"
-    icon="ph-chart-bar">
+    icon="ph ph-chart-bar">
     <x-slot name="actions">
         <div class="d-flex flex-wrap gap-2">
             <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-light border">
-                <i class="ph-gear me-1"></i> Settings
+                <i class="{{ larafire_icon('ph-gear') }} me-1"></i> Settings
             </a>
             <a href="{{ route('admin.firewall.report.print', ['days' => $report['period_days']]) }}" target="_blank" class="btn btn-sm btn-light border">
-                <i class="ph-printer me-1"></i> Print
+                <i class="{{ larafire_icon('ph-printer') }} me-1"></i> Print
             </a>
             <a href="{{ route('admin.firewall.report.pdf', ['days' => $report['period_days']]) }}" class="btn btn-sm btn-light border">
-                <i class="ph-file-pdf me-1"></i> PDF
+                <i class="{{ larafire_icon('ph-file-pdf') }} me-1"></i> PDF
             </a>
             @can('Edit Firewall Settings')
                 <button type="button"
@@ -30,7 +30,7 @@
                     data-bs-toggle="modal"
                     data-bs-target="#firewall-send-report-modal"
                     @disabled($recipients === [])>
-                    <i class="ph-paper-plane-tilt me-1"></i> Send now
+                    <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> Send now
                 </button>
             @endcan
         </div>
@@ -51,7 +51,7 @@
     </div>
 @endif
 
-<div class="card border-0 shadow-sm mb-3">
+<div class="card mb-3">
     <div class="card-body py-3">
         <form method="GET" action="{{ route('admin.firewall.report.show') }}" class="row g-2 align-items-end">
             <div class="col-sm-4 col-md-3">
@@ -71,59 +71,27 @@
     </div>
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-6 col-md-3">
-        <div class="dash-stat-card dash-stat-card-rose h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-warning-octagon"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($totals['attacks']) }}</div>
-                    <div class="dash-stat-label">Attacks</div>
-                </div>
-            </div>
-        </div>
+<div class="{{ larafire_grid() }} mb-3">
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card label="Attacks" :value="locale_number($totals['attacks'])" icon="ph-warning-octagon" color="danger" />
     </div>
-    <div class="col-6 col-md-3">
-        <div class="dash-stat-card dash-stat-card-amber h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-prohibit"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($totals['blacklist']) }}</div>
-                    <div class="dash-stat-label">Blocked IPs</div>
-                </div>
-            </div>
-        </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card label="Blocked IPs" :value="locale_number($totals['blacklist'])" icon="ph-prohibit" color="warning" />
     </div>
-    <div class="col-6 col-md-3">
-        <div class="dash-stat-card dash-stat-card-sky h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-shield-warning"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($totals['high']) }}</div>
-                    <div class="dash-stat-label">High severity</div>
-                </div>
-            </div>
-        </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card label="High severity" :value="locale_number($totals['high'])" icon="ph-shield-warning" color="info" />
     </div>
-    <div class="col-6 col-md-3">
-        <div class="dash-stat-card dash-stat-card-{{ $totals['waf_enabled'] ? 'emerald' : 'rose' }} h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-shield-check"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ $totals['waf_enabled'] ? 'On' : 'Off' }}</div>
-                    <div class="dash-stat-label">WAF status</div>
-                </div>
-            </div>
-        </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="WAF status"
+            :value="$totals['waf_enabled'] ? 'On' : 'Off'"
+            icon="ph-shield-check"
+            :color="$totals['waf_enabled'] ? 'success' : 'danger'" />
     </div>
 </div>
 
 @if (! empty($report['highlights']))
-<div class="card border-0 shadow-sm mb-3">
+<div class="card mb-3">
     <div class="card-header bg-transparent py-3">
         <div class="fw-semibold">Highlighted facts</div>
         <div class="fs-xs text-muted">Executive takeaways for this reporting window</div>
@@ -154,7 +122,7 @@
 
 <div class="row g-3 mb-3">
     <div class="col-lg-6">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card h-100">
             <div class="card-header bg-transparent py-3">
                 <div class="fw-semibold">Top rules</div>
                 <div class="fs-xs text-muted">Most triggered detectors</div>
@@ -184,7 +152,7 @@
         </div>
     </div>
     <div class="col-lg-6">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card h-100">
             <div class="card-header bg-transparent py-3">
                 <div class="fw-semibold">Top attacking IPs</div>
                 <div class="fs-xs text-muted">Highest hit volume</div>
@@ -215,7 +183,7 @@
     </div>
 </div>
 
-<div class="card border-0 shadow-sm">
+<div class="card">
     <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
         <div>
             <div class="fw-semibold">Recent attacks</div>

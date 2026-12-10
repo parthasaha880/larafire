@@ -2,30 +2,25 @@
 
 @section('breadcrumb')
 <span class="breadcrumb-item active">{{ __('firewall::menu.firewall_ips') }}</span>
-<a href="#filter-collapse" class="ms-auto text-primary d-flex align-items-center pe-3" data-bs-toggle="collapse" title="Filter">
-    <i class="ph-funnel"></i>
-</a>
 @endsection
 
 @section('content')
-<div class="collapse @if(request()->hasAny(['search', 'type'])) show @endif" id="filter-collapse">
-    <x-search-card>
-        <div class="col-md-4 mb-2">
-            {!! Form::label('search', 'Search', ['class' => 'form-label fs-sm']) !!}
-            {!! Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'IP or reason…']) !!}
-        </div>
-        <div class="col-md-3 mb-2">
-            {!! Form::label('type', 'Type', ['class' => 'form-label fs-sm']) !!}
-            {!! Form::select('type', ['' => 'All', 'blacklist' => 'Blacklist', 'whitelist' => 'Whitelist'], request('type'), ['class' => 'form-control form-control-sm']) !!}
-        </div>
-    </x-search-card>
-</div>
+<x-search-card>
+    <div class="{{ larafire_col(4) }}">
+        {!! Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
+        {!! Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'IP or reason…']) !!}
+    </div>
+    <div class="{{ larafire_col(3) }}">
+        {!! Form::label('type', 'Type', ['class' => 'form-label fs-sm']) !!}
+        {!! Form::select('type', ['' => 'All', 'blacklist' => 'Blacklist', 'whitelist' => 'Whitelist'], request('type'), ['class' => 'form-control form-control-sm select']) !!}
+    </div>
+</x-search-card>
 
 <x-table-view-pagination title="Firewall IPs" :data="$ips">
     <x-slot name="actions">
         <x-table-actions>
             @can('Create Firewall IP')
-                <x-table-action :href="route('admin.firewall.ips.create')" icon="ph-plus" title="Add IP" />
+                <x-table-action :href="route('admin.firewall.ips.create')" icon="ph ph-plus" title="Add IP" />
             @endcan
         </x-table-actions>
     </x-slot>
@@ -42,7 +37,7 @@
         </tr>
     </thead>
     <tbody>
-        @forelse ($ips as $ip)
+        @foreach ($ips as $ip)
         <tr>
             <td class="text-muted small">{{ $ip->id }}</td>
             <td class="font-monospace">{{ $ip->ip }}</td>
@@ -67,24 +62,20 @@
                 <x-dropdown-menu>
                     @can('Edit Firewall IP')
                     <x-dropdown-link :url="route('admin.firewall.ips.edit', $ip)">
-                        <i class="ph-pencil-simple me-2"></i> Edit
+                        <i class="{{ larafire_icon('ph-pencil-simple') }} me-2"></i> Edit
                     </x-dropdown-link>
                     @endcan
                     @can('Delete Firewall IP')
                     <button type="button" class="dropdown-item text-danger swal-delete"
                         data-url="{{ route('admin.firewall.ips.destroy', $ip) }}"
                         data-text="Delete this firewall IP entry?">
-                        <i class="ph-trash me-2"></i> Delete
+                        <i class="{{ larafire_icon('ph-trash') }} me-2"></i> Delete
                     </button>
                     @endcan
                 </x-dropdown-menu>
             </td>
         </tr>
-        @empty
-        <tr>
-            <td colspan="7" class="text-center text-muted">No IP entries yet.</td>
-        </tr>
-        @endforelse
+        @endforeach
     </tbody>
 </x-table-view-pagination>
 @endsection

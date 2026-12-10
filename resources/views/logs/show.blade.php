@@ -9,12 +9,12 @@
 <x-page-header
     title="Firewall Log #{{ $log->id }}"
     subtitle="Blocked request details"
-    icon="ph-list-bullets"
+    icon="ph ph-list-bullets"
     :back-url="route('admin.firewall.logs.index')"
-    back-label="__('firewall::ui.back_to_list')" />
+    :back-label="__('firewall::ui.back_to_list')" />
 
-<div class="row g-3">
-    <div class="col-lg-6">
+<div class="{{ larafire_grid() }}">
+    <div class="{{ larafire_col(12, 6) }}">
         <div class="card">
             <div class="card-header py-2 fw-semibold">Request</div>
             <div class="card-body">
@@ -41,7 +41,7 @@
             </div>
         </div>
     </div>
-    <div class="col-lg-6">
+    <div class="{{ larafire_col(12, 6) }}">
         <div class="card mb-3">
             <div class="card-header py-2 fw-semibold">Payload</div>
             <div class="card-body">

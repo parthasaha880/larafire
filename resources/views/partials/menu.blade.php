@@ -25,7 +25,7 @@
     <li>
         <a href="{{ route('admin.firewall.dashboard') }}"
            class="{{ $current_route === 'admin.firewall.dashboard' ? 'active' : '' }}">
-            <i class="ph-gauge"></i>
+            <i class="{{ larafire_icon('ph-gauge') }}"></i>
             <span>{{ __('firewall::menu.firewall_dashboard') }}</span>
         </a>
     </li>
@@ -35,7 +35,7 @@
     <li>
         <a href="{{ route('admin.firewall.rules.index') }}"
            class="{{ str_starts_with($current_route, 'admin.firewall.rules.') ? 'active' : '' }}">
-            <i class="ph-shield-plus"></i>
+            <i class="{{ larafire_icon('ph-shield-plus') }}"></i>
             <span>{{ __('firewall::menu.firewall_rules') }}</span>
         </a>
     </li>
@@ -45,7 +45,7 @@
     <li>
         <a href="{{ route('admin.firewall.ips.index') }}"
            class="{{ str_starts_with($current_route, 'admin.firewall.ips.') ? 'active' : '' }}">
-            <i class="ph-globe-hemisphere-west"></i>
+            <i class="{{ larafire_icon('ph-globe-hemisphere-west') }}"></i>
             <span>{{ __('firewall::menu.firewall_ips') }}</span>
         </a>
     </li>
@@ -55,7 +55,7 @@
     <li>
         <a href="{{ route('admin.firewall.logs.index') }}"
            class="{{ str_starts_with($current_route, 'admin.firewall.logs.') ? 'active' : '' }}">
-            <i class="ph-list-bullets"></i>
+            <i class="{{ larafire_icon('ph-list-bullets') }}"></i>
             <span>{{ __('firewall::menu.firewall_logs') }}</span>
         </a>
     </li>
@@ -65,7 +65,7 @@
     <li>
         <a href="{{ route('admin.firewall.report.show') }}"
            class="{{ $current_route === 'admin.firewall.report.show' ? 'active' : '' }}">
-            <i class="ph-chart-bar"></i>
+            <i class="{{ larafire_icon('ph-chart-bar') }}"></i>
             <span>{{ __('firewall::menu.firewall_report') }}</span>
         </a>
     </li>
@@ -75,7 +75,7 @@
     <li>
         <a href="{{ route('admin.firewall.settings.index') }}"
            class="{{ $current_route === 'admin.firewall.settings.index' ? 'active' : '' }}">
-            <i class="ph-gear"></i>
+            <i class="{{ larafire_icon('ph-gear') }}"></i>
             <span>{{ __('firewall::menu.firewall_settings') }}</span>
         </a>
     </li>

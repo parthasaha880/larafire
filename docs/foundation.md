@@ -21,6 +21,37 @@ On a Foundation app that is **not** enough for the left chrome:
 
 Standalone Blade apps keep Larafire’s internal `lf-nav`. Foundation apps need the **module menu**.
 
+## Universal UI layout
+
+By default (`FIREWALL_UI_LAYOUT=auto`) Firewall pages use the **host admin chrome**:
+
+| Host | What happens |
+|------|----------------|
+| `mrjthedifferent/laravel-foundation` | Pages render inside `<x-module-layout>` (same as Organization / Visit) |
+| Custom Blade layout | Set `FIREWALL_HOST_LAYOUT=your.layout.view` (must `@yield('content')`) |
+| No host chrome | Larafire standalone shell (`layouts/standalone`) |
+
+On Foundation hosts Larafire **does not** register unprefixed `x-page-header` / `x-form-section` / etc., so Foundation theme components and forms stay in control.
+
+```env
+FIREWALL_UI_LAYOUT=auto
+# FIREWALL_UI_LAYOUT=standalone
+# FIREWALL_UI_LAYOUT=foundation
+# FIREWALL_HOST_LAYOUT=layouts.admin
+# FIREWALL_OWN_COMPONENTS=false
+```
+
+### Host CSS / components
+
+Firewall pages intentionally reuse Foundation UI primitives so they look like the rest of admin:
+
+- `<x-module-layout>` chrome
+- `<x-page-header>`, `<x-stat-card>`, `<x-form-section>`, `<x-search-card>`, tables
+- Host grid utilities (`grid grid-cols-12`, `col-span-*`)
+- Standard `card` / `badge` / `btn` / `progress` (no Larafire-only skins)
+
+Do **not** publish Larafire views on Foundation hosts unless you need local overrides — published copies freeze old package CSS.
+
 ## Automatic bridge (`larafire:install`)
 
 When `mrjthedifferent/laravel-foundation` is detected, install:
@@ -56,6 +87,17 @@ Larafire authorization uses `$user->can()` / `$user->canAny()` so Foundation `Ga
 Do **not** rely on `hasPermissionTo()` for UI authorization.
 
 With `FIREWALL_AUTH_MODE=hybrid`, once Firewall permissions are seeded, Spatie/Gate enforcement applies.
+
+### Obsolete host patches
+
+Do **not** keep Composer `post-autoload-dump` scripts that rewrite `vendor/parthasaha880/larafire/.../FirewallAccess.php` (e.g. `scripts/patch-larafire-super-admin.php`). Those break when Larafire’s file layout changes, and Super Admin support is built-in now.
+
+Remove the script from the host `composer.json` `scripts` section, then:
+
+```bash
+composer dump-autoload -o
+php artisan optimize:clear
+```
 
 ## Config collision
 

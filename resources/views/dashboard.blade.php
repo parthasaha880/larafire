@@ -9,235 +9,134 @@
     $protectionPct = $stats['active_rules'] > 0
         ? min(100, (int) round(($stats['active_rules'] / max(1, count($ruleLabels))) * 100))
         : 0;
+
+    $healthBarClass = match ($health['status']) {
+        'critical' => 'bg-danger',
+        'warn' => 'bg-warning',
+        default => 'bg-success',
+    };
+    $healthBadgeClass = match ($health['status']) {
+        'critical' => 'bg-danger',
+        'warn' => 'bg-warning text-dark',
+        default => 'bg-success',
+    };
 @endphp
 
 <x-page-header
     title="Firewall Overview"
     subtitle="Live WAF posture, attack trends, and blocked traffic"
-    icon="ph-shield-checkered">
+    icon="ph ph-shield-checkered">
     <x-slot name="actions">
         <div class="d-flex flex-wrap gap-2">
             @can('View Firewall Logs')
                 <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border">
-                    <i class="ph-list-bullets me-1"></i> Attack Logs
+                    <i class="{{ larafire_icon('ph-list-bullets') }} me-1"></i> Attack Logs
                 </a>
             @endcan
             @can('View Firewall IPs')
                 <a href="{{ route('admin.firewall.ips.index') }}" class="btn btn-sm btn-light border">
-                    <i class="ph-globe-hemisphere-west me-1"></i> IP Lists
+                    <i class="{{ larafire_icon('ph-globe-hemisphere-west') }} me-1"></i> IP Lists
                 </a>
             @endcan
             @can('Edit Firewall Settings')
                 <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-primary">
-                    <i class="ph-gear me-1"></i> Settings
+                    <i class="{{ larafire_icon('ph-gear') }} me-1"></i> Settings
                 </a>
             @endcan
         </div>
     </x-slot>
 </x-page-header>
 
-{{-- Hero strip --}}
-<div class="card border-0 shadow-sm mb-4 overflow-hidden">
-    <div class="p-4" style="background: linear-gradient(135deg, rgba(3,105,161,.10) 0%, rgba(14,165,233,.06) 45%, rgba(34,197,94,.08) 100%);">
+<div class="{{ larafire_grid() }} mb-4">
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="WAF Status"
+            :value="$stats['enabled'] ? 'On' : 'Off'"
+            icon="ph-shield-check"
+            :color="$stats['enabled'] ? 'success' : 'danger'"
+            caption="Master protection switch" />
+    </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="Attacks Today"
+            :value="locale_number($stats['logs_today'])"
+            icon="ph-warning-octagon"
+            color="danger"
+            :caption="locale_number($stats['logs_hour']).' last hour'" />
+        <span id="firewall-hour-count" class="visually-hidden">{{ locale_number($stats['logs_hour']) }}</span>
+    </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="Blocked IPs"
+            :value="locale_number($stats['blacklist'])"
+            icon="ph-prohibit"
+            color="warning"
+            :caption="locale_number($stats['whitelist']).' whitelisted'" />
+    </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="Active Rules"
+            :value="locale_number($stats['active_rules'])"
+            icon="ph-sliders-horizontal"
+            color="info"
+            caption="Detection middleware" />
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <h5 class="mb-0 fw-bold text-sky-900" style="color:#0c4a6e;">Web Application Firewall</h5>
-                    @if ($stats['enabled'])
-                        <span class="badge bg-success-subtle text-success border border-success-subtle">
-                            <span class="d-inline-block rounded-circle bg-success me-1" style="width:7px;height:7px;"></span>
-                            Protection active
-                        </span>
-                    @else
-                        <span class="badge bg-secondary-subtle text-secondary border">Disabled</span>
-                    @endif
-                </div>
-                <div class="text-muted fs-sm">
-                    <i class="ph-calendar-blank me-1"></i>{{ locale_number($stats['logs_week']) }} attacks in last 7 days
-                    <span class="mx-2 text-black-50">·</span>
-                    <i class="ph-shield-warning me-1"></i>{{ locale_number($stats['high_today']) }} high-severity today
-                    <span class="mx-2 text-black-50">·</span>
-                    <i class="ph-lock-key me-1"></i>{{ $protectionPct }}% rules enabled
-                </div>
+                <div class="card-title mb-1 h6">Firewall Health</div>
+                <div class="text-muted small">Posture score and configuration checks</div>
             </div>
-            <div class="text-end">
-                <div class="fs-xs text-muted text-uppercase fw-semibold mb-1">Coverage</div>
-                <div class="progress" style="width:160px;height:8px;">
-                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ $protectionPct }}%;" aria-valuenow="{{ $protectionPct }}" aria-valuemin="0" aria-valuemax="100"></div>
-                </div>
-            </div>
+            <span class="badge {{ $healthBadgeClass }}">{{ $health['label'] }}</span>
         </div>
     </div>
-</div>
-
-{{-- KPI cards --}}
-<div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3">
-        <div class="dash-stat-card dash-stat-card-{{ $stats['enabled'] ? 'emerald' : 'rose' }} h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-shield-check"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ $stats['enabled'] ? 'On' : 'Off' }}</div>
-                    <div class="dash-stat-label">WAF Status</div>
-                    <div class="dash-stat-meta">
-                        <span class="dash-stat-dot dash-stat-dot-{{ $stats['enabled'] ? 'success' : 'danger' }}"></span>
-                        Master protection switch
-                    </div>
+    <div class="card-body">
+        <div class="row g-4 align-items-center mb-4">
+            <div class="col-md-4 col-lg-3">
+                <div class="d-flex align-items-baseline gap-2 mb-2">
+                    <span class="display-6 fw-bold mb-0">{{ locale_number($health['score']) }}</span>
+                    <span class="text-muted">/ 100</span>
+                </div>
+                <div class="progress mb-2" style="height: 8px;">
+                    <div class="progress-bar {{ $healthBarClass }}" role="progressbar"
+                        style="width: {{ max(0, min(100, (int) $health['score'])) }}%;"
+                        aria-valuenow="{{ (int) $health['score'] }}" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+                <div class="small text-muted">
+                    <span class="fw-semibold text-body">{{ locale_number($health['coverage']) }}%</span> rule coverage
+                    <span class="mx-1">·</span>
+                    <span class="fw-semibold text-body" id="firewall-live-pressure">{{ locale_number($stats['logs_hour']) }}</span>/hr
                 </div>
             </div>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="dash-stat-card dash-stat-card-rose h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-warning-octagon"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($stats['logs_today']) }}</div>
-                    <div class="dash-stat-label">Attacks Today</div>
-                    <div class="dash-stat-meta">
-                        <span class="dash-stat-dot dash-stat-dot-danger"></span>
-                        <span id="firewall-hour-count">{{ locale_number($stats['logs_hour']) }}</span> last hour
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="dash-stat-card dash-stat-card-amber h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-prohibit"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($stats['blacklist']) }}</div>
-                    <div class="dash-stat-label">Blocked IPs</div>
-                    <div class="dash-stat-meta">
-                        <span class="dash-stat-dot dash-stat-dot-success"></span>
-                        {{ locale_number($stats['whitelist']) }} whitelisted
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="dash-stat-card dash-stat-card-sky h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-sliders-horizontal"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($stats['active_rules']) }}</div>
-                    <div class="dash-stat-label">Active Rules</div>
-                    <div class="dash-stat-meta">
-                        <span class="dash-stat-dot dash-stat-dot-success"></span>
-                        Detection middleware
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-@php
-    $healthTone = match ($health['status']) {
-        'critical' => [
-            'mod' => 'critical',
-            'icon' => 'ph-heartbeat',
-            'color' => '#dc2626',
-            'track' => 'rgba(254,202,202,.55)',
-            'bar' => 'linear-gradient(90deg,#f87171,#dc2626)',
-        ],
-        'warn' => [
-            'mod' => 'warn',
-            'icon' => 'ph-pulse',
-            'color' => '#d97706',
-            'track' => 'rgba(253,230,138,.55)',
-            'bar' => 'linear-gradient(90deg,#fbbf24,#d97706)',
-        ],
-        default => [
-            'mod' => 'ok',
-            'icon' => 'ph-heartbeat',
-            'color' => '#16a34a',
-            'track' => 'rgba(187,247,208,.55)',
-            'bar' => 'linear-gradient(90deg,#4ade80,#16a34a)',
-        ],
-    };
-    $healthRing = max(0, min(100, (int) $health['score']));
-    $healthDash = 2 * M_PI * 42;
-    $healthOffset = $healthDash * (1 - ($healthRing / 100));
-@endphp
-
-{{-- Firewall Health --}}
-<div class="card border-0 shadow-sm mb-4 overflow-hidden firewall-health-card">
-    <div class="firewall-health-shell">
-        <div class="row g-3 align-items-stretch">
-            <div class="col-md-5 col-lg-4 col-xl-3">
-                <div class="firewall-health-score firewall-health-score-{{ $healthTone['mod'] }} h-100">
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <div class="firewall-health-score-icon">
-                            <i class="{{ $healthTone['icon'] }}"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <div class="fw-bold fs-sm" style="color:#0f172a;">Firewall Health</div>
-                            <div class="fs-xs text-muted">Posture score & checks</div>
-                        </div>
-                    </div>
-
-                    <div class="d-flex align-items-center gap-3 mb-2">
-                        <div class="firewall-health-ring-wrap flex-shrink-0">
-                            <svg class="firewall-health-ring" viewBox="0 0 96 96" aria-hidden="true">
-                                <circle class="firewall-health-ring-track" cx="48" cy="48" r="42"></circle>
-                                <circle class="firewall-health-ring-value" cx="48" cy="48" r="42"
-                                    style="stroke: {{ $healthTone['color'] }}; stroke-dasharray: {{ $healthDash }}; stroke-dashoffset: {{ $healthOffset }};"></circle>
-                            </svg>
-                            <div class="firewall-health-ring-label">
-                                <div class="firewall-health-ring-score" style="color: {{ $healthTone['color'] }};">
-                                    {{ locale_number($health['score']) }}
-                                </div>
-                                <div class="firewall-health-ring-denom">/100</div>
-                            </div>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="firewall-health-status-pill firewall-health-status-{{ $healthTone['mod'] }} mb-2">
-                                {{ $health['label'] }}
-                            </span>
-                            <div class="firewall-health-meter mb-2" style="--health-track: {{ $healthTone['track'] }}; --health-bar: {{ $healthTone['bar'] }};">
-                                <div class="firewall-health-meter-fill" style="width: {{ $health['score'] }}%;"></div>
-                            </div>
-                            <div class="firewall-health-meta justify-content-start">
-                                <div>
-                                    <span class="fw-semibold text-body">{{ locale_number($health['coverage']) }}%</span>
-                                    <span class="text-muted"> cov.</span>
-                                </div>
-                                <div class="firewall-health-meta-dot" aria-hidden="true"></div>
-                                <div>
-                                    <span class="fw-semibold text-body" id="firewall-live-pressure">{{ locale_number($stats['logs_hour']) }}</span>
-                                    <span class="text-muted"> /hr</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-7 col-lg-8 col-xl-9">
-                <div class="row g-2 g-md-3">
+            <div class="col-md-8 col-lg-9">
+                <div class="{{ larafire_grid() }}">
                     @foreach ($health['checks'] as $check)
                         @php
-                            $checkTone = match ($check['status']) {
-                                'critical' => ['mod' => 'critical', 'icon' => 'ph-x-circle'],
-                                'warn' => ['mod' => 'warn', 'icon' => 'ph-warning-circle'],
-                                default => ['mod' => 'ok', 'icon' => 'ph-check-circle'],
+                            $checkBadge = match ($check['status']) {
+                                'critical' => 'bg-danger',
+                                'warn' => 'bg-warning text-dark',
+                                default => 'bg-success',
+                            };
+                            $checkIcon = match ($check['status']) {
+                                'critical' => 'ph-x-circle',
+                                'warn' => 'ph-warning-circle',
+                                default => 'ph-check-circle',
                             };
                         @endphp
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="firewall-health-check firewall-health-check-{{ $checkTone['mod'] }} h-100">
-                                <div class="firewall-health-check-icon">
-                                    <i class="{{ $checkTone['icon'] }}"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="firewall-health-check-title">{{ $check['label'] }}</div>
-                                    <div class="firewall-health-check-detail">{{ $check['detail'] }}</div>
+                        <div class="{{ larafire_col(6, 3) }}">
+                            <div class="card h-100">
+                                <div class="card-body py-3">
+                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                            <i class="{{ larafire_icon($checkIcon) }} flex-shrink-0"></i>
+                                            <span class="fw-semibold small">{{ $check['label'] }}</span>
+                                        </div>
+                                        <span class="badge {{ $checkBadge }} flex-shrink-0">{{ ucfirst($check['status'] === 'warn' ? 'warn' : ($check['status'] === 'critical' ? 'critical' : 'ok')) }}</span>
+                                    </div>
+                                    <p class="small text-muted mb-0">{{ $check['detail'] }}</p>
                                 </div>
                             </div>
                         </div>
@@ -245,755 +144,278 @@
                 </div>
             </div>
         </div>
+        <p class="small text-muted mb-0">
+            {{ locale_number($stats['logs_week']) }} attacks in the last 7 days ·
+            {{ locale_number($stats['high_today']) }} high-severity today ·
+            {{ $protectionPct }}% rules enabled
+        </p>
     </div>
 </div>
 
-{{-- Charts row --}}
-<div class="row g-3 mb-4">
-    <div class="col-lg-8">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-transparent border-0 pb-0">
+<div class="{{ larafire_grid() }} mb-4">
+    <div class="{{ larafire_col(8) }}">
+        <div class="card h-100">
+            <div class="card-header">
                 <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="bg-primary bg-opacity-10 text-primary rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
-                            <i class="ph-chart-line-up"></i>
-                        </div>
-                        <div>
-                            <div class="fw-semibold">Attack trend</div>
-                            <div class="fs-xs text-muted">Blocked requests over the last 14 days</div>
-                        </div>
+                    <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
+                        @if (larafire_ui()->usesHostChrome())
+                            <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-chart-line-up') }}"></i></span>
+                        @else
+                            <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-chart-line-up') }}"></i></span>
+                        @endif
+                        Attack trend
                     </div>
                     <span class="badge bg-light text-muted border">14-day</span>
                 </div>
+                <div class="text-muted small mb-0 mt-1">Blocked requests over the last 14 days</div>
             </div>
-            <div class="card-body pt-2">
+            <div class="card-body">
                 <div id="firewall-trend-chart" style="height: 300px;"></div>
             </div>
         </div>
     </div>
-    <div class="col-lg-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-transparent border-0 pb-0">
+    <div class="{{ larafire_col(4) }}">
+        <div class="card h-100">
+            <div class="card-header">
                 <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="bg-danger bg-opacity-10 text-danger rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
-                            <i class="ph-chart-pie-slice"></i>
-                        </div>
-                        <div>
-                            <div class="fw-semibold">By severity</div>
-                            <div class="fs-xs text-muted">Threat level mix</div>
-                        </div>
+                    <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
+                        @if (larafire_ui()->usesHostChrome())
+                            <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-chart-pie-slice') }}"></i></span>
+                        @else
+                            <span class="rounded d-inline-flex align-items-center justify-content-center text-danger bg-danger bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-chart-pie-slice') }}"></i></span>
+                        @endif
+                        By severity
                     </div>
                     <span class="badge bg-light text-muted border">Levels</span>
                 </div>
+                <div class="text-muted small mb-0 mt-1">Threat level mix</div>
             </div>
-            <div class="card-body pt-2">
+            <div class="card-body">
                 <div id="firewall-level-chart" style="height: 300px;"></div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-transparent border-0 pb-0">
-                <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="bg-sky bg-opacity-10 text-primary rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;background:rgba(14,165,233,.12);">
-                            <i class="ph-target"></i>
-                        </div>
-                        <div>
-                            <div class="fw-semibold">Attacks by rule</div>
-                            <div class="fs-xs text-muted">Which WAF rules fire most</div>
-                        </div>
-                    </div>
-                    <span class="badge bg-light text-muted border">Composition</span>
+<div class="{{ larafire_grid() }} mb-4">
+    <div class="{{ larafire_col(5) }}">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
+                    @if (larafire_ui()->usesHostChrome())
+                        <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-target') }}"></i></span>
+                    @else
+                        <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-target') }}"></i></span>
+                    @endif
+                    Attacks by rule
                 </div>
+                <div class="text-muted small mb-0 mt-1">Which WAF rules fire most</div>
             </div>
-            <div class="card-body pt-2">
+            <div class="card-body">
                 <div id="firewall-rule-chart" style="height: 320px;"></div>
             </div>
         </div>
     </div>
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-transparent border-0 pb-0">
-                <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="bg-amber bg-opacity-10 rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;background:rgba(245,158,11,.12);color:#b45309;">
-                            <i class="ph-globe"></i>
-                        </div>
-                        <div>
-                            <div class="fw-semibold">Top attacking IPs</div>
-                            <div class="fs-xs text-muted">Highest hit volume sources</div>
-                        </div>
-                    </div>
-                    <span class="badge bg-light text-muted border">Sources</span>
+    <div class="{{ larafire_col(7) }}">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
+                    @if (larafire_ui()->usesHostChrome())
+                        <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-globe') }}"></i></span>
+                    @else
+                        <span class="rounded d-inline-flex align-items-center justify-content-center text-warning bg-warning bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-globe') }}"></i></span>
+                    @endif
+                    Top attacking IPs
                 </div>
+                <div class="text-muted small mb-0 mt-1">Highest hit volume sources</div>
             </div>
-            <div class="card-body pt-2">
+            <div class="card-body">
                 <div id="firewall-ip-chart" style="height: 320px;"></div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-12">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pb-0">
-                <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="bg-primary bg-opacity-10 text-primary rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
-                            <i class="ph-clock-afternoon"></i>
-                        </div>
-                        <div>
-                            <div class="fw-semibold">Hourly attack pattern</div>
-                            <div class="fs-xs text-muted">Distribution by hour of day (last 7 days)</div>
-                        </div>
-                    </div>
-                    <span class="badge bg-light text-muted border">24h profile</span>
-                </div>
-            </div>
-            <div class="card-body pt-2">
-                <div id="firewall-hour-chart" style="height: 240px;"></div>
-            </div>
+<div class="card mb-4">
+    <div class="card-header">
+        <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
+            @if (larafire_ui()->usesHostChrome())
+                <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-clock-afternoon') }}"></i></span>
+            @else
+                <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-clock-afternoon') }}"></i></span>
+            @endif
+            Hourly attack pattern
         </div>
+        <div class="text-muted small mb-0 mt-1">Distribution by hour of day (last 7 days)</div>
+    </div>
+    <div class="card-body">
+        <div id="firewall-hour-chart" style="height: 240px;"></div>
     </div>
 </div>
 
-{{-- Live attacks + side lists --}}
-<div class="row g-3">
-    <div class="col-xl-8">
-        <div class="card border-0 shadow-sm h-100 overflow-hidden firewall-live-card">
-            <div class="firewall-live-header px-3 py-2">
+<div class="{{ larafire_grid() }}">
+    <div class="{{ larafire_col(8) }}">
+        <div class="card h-100">
+            <div class="card-header">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2 min-w-0">
-                        <div class="firewall-live-icon flex-shrink-0">
-                            <i class="ph-broadcast"></i>
+                    <div>
+                        <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
+                            @if (larafire_ui()->usesHostChrome())
+                                <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-broadcast') }}"></i></span>
+                            @else
+                                <span class="rounded d-inline-flex align-items-center justify-content-center text-danger bg-danger bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-broadcast') }}"></i></span>
+                            @endif
+                            Live attacks
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Live</span>
                         </div>
-                        <div class="min-w-0">
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span class="fw-semibold" style="color:#0f172a;">Live attacks</span>
-                                <span class="firewall-live-pill">
-                                    <span class="firewall-live-dot"></span>
-                                    Live
-                                </span>
-                            </div>
-                            <div class="fs-xs text-muted text-truncate">
-                                Auto-refresh · <strong id="firewall-live-feed-hour">{{ locale_number($stats['logs_hour']) }}</strong>/hr
-                            </div>
+                        <div class="text-muted small mb-0 mt-1">
+                            Auto-refresh · <strong id="firewall-live-feed-hour">{{ locale_number($stats['logs_hour']) }}</strong>/hr
                         </div>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <span class="firewall-live-status" id="firewall-live-status">
-                            <i class="ph-arrows-clockwise me-1"></i> Watching…
+                        <span class="badge bg-light text-muted border" id="firewall-live-status">
+                            <i class="{{ larafire_icon('ph-arrows-clockwise') }} me-1"></i> Watching…
                         </span>
                         @can('View Firewall Logs')
-                            <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border py-1">
-                                View all
-                            </a>
+                            <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border">View all</a>
                         @endcan
                     </div>
                 </div>
             </div>
-
-            <div class="firewall-live-stream" id="firewall-live-body">
-                @forelse ($recentLogs as $log)
-                    @php
-                        $level = strtolower((string) $log->level);
-                        $levelTone = match ($level) {
-                            'high' => 'high',
-                            'low' => 'low',
-                            default => 'medium',
-                        };
-                        $isBlocked = ! empty($blockedIps[$log->ip] ?? false);
-                        $ruleLabel = $ruleLabels[$log->middleware] ?? strtoupper((string) $log->middleware);
-                    @endphp
-                    <article class="firewall-attack-item firewall-attack-{{ $levelTone }}"
-                        data-log-id="{{ $log->id }}"
-                        data-ip="{{ $log->ip }}">
-                        <div class="firewall-attack-accent" aria-hidden="true"></div>
-                        <div class="firewall-attack-body">
-                            <div class="firewall-attack-ip">
-                                @can('View Firewall Logs')
-                                    <a href="{{ route('admin.firewall.logs.index', ['ip' => $log->ip]) }}" class="text-decoration-none">{{ $log->ip }}</a>
-                                @else
-                                    {{ $log->ip }}
-                                @endcan
-                            </div>
-                            <div class="firewall-attack-rule text-truncate" title="{{ $ruleLabel }}">
-                                @if ($log->channel)
-                                    <span class="firewall-channel-chip firewall-channel-{{ $log->channel }}">{{ strtoupper($log->channel) }}</span>
-                                @endif
-                                {{ $ruleLabel }}
-                            </div>
-                            <div class="firewall-attack-meta text-truncate" title="{{ $log->url }}">
-                                <span>{{ $log->created_at?->diffForHumans() }}</span>
-                                <span class="firewall-attack-sep">·</span>
-                                <span><x-truncated-text :text="$log->url" :limit="40" /></span>
-                            </div>
-                            <div class="firewall-attack-actions">
-                                <span class="firewall-level-chip firewall-level-{{ $levelTone }}">{{ ucfirst($levelTone) }}</span>
-                                @if ($isBlocked)
-                                    <span class="firewall-blocked-chip">Blocked</span>
-                                @elseif (auth()->user()?->can('Create Firewall IP'))
-                                    <button type="button"
-                                        class="btn btn-sm firewall-block-btn firewall-quick-block"
-                                        data-ip="{{ $log->ip }}"
-                                        title="Blacklist this IP for 24 hours">
-                                        Block
-                                    </button>
-                                @endif
-                            </div>
-                        </div>
-                    </article>
-                @empty
-                    <div class="firewall-live-empty text-center text-muted py-4 px-3">
-                        <div class="fw-semibold text-body mb-1">All quiet</div>
-                        <div class="fs-xs">No attacks logged yet.</div>
-                    </div>
-                @endforelse
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 520px;">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th class="ps-3">IP</th>
+                                <th>Rule</th>
+                                <th>Time / URL</th>
+                                <th class="text-end pe-3">Level / Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="firewall-live-body">
+                            @forelse ($recentLogs as $log)
+                                @php
+                                    $level = strtolower((string) $log->level);
+                                    $levelTone = match ($level) {
+                                        'high' => 'high',
+                                        'low' => 'low',
+                                        default => 'medium',
+                                    };
+                                    $levelBadge = match ($levelTone) {
+                                        'high' => 'bg-danger',
+                                        'low' => 'bg-secondary',
+                                        default => 'bg-warning text-dark',
+                                    };
+                                    $isBlocked = ! empty($blockedIps[$log->ip] ?? false);
+                                    $ruleLabel = $ruleLabels[$log->middleware] ?? strtoupper((string) $log->middleware);
+                                @endphp
+                                <tr data-log-id="{{ $log->id }}" data-ip="{{ $log->ip }}">
+                                    <td class="ps-3 font-monospace small fw-semibold">
+                                        @can('View Firewall Logs')
+                                            <a href="{{ route('admin.firewall.logs.index', ['ip' => $log->ip]) }}" class="text-decoration-none">{{ $log->ip }}</a>
+                                        @else
+                                            {{ $log->ip }}
+                                        @endcan
+                                    </td>
+                                    <td class="small">
+                                        @if ($log->channel)
+                                            <span class="badge bg-secondary-subtle text-secondary border me-1">{{ strtoupper($log->channel) }}</span>
+                                        @endif
+                                        <span class="text-truncate d-inline-block" style="max-width: 12rem;" title="{{ $ruleLabel }}">{{ $ruleLabel }}</span>
+                                    </td>
+                                    <td class="small text-muted">
+                                        <span>{{ $log->created_at?->diffForHumans() }}</span>
+                                        <span class="mx-1">·</span>
+                                        <span title="{{ $log->url }}"><x-truncated-text :text="$log->url" :limit="40" /></span>
+                                    </td>
+                                    <td class="text-end pe-3 firewall-attack-actions">
+                                        <span class="badge {{ $levelBadge }}">{{ ucfirst($levelTone) }}</span>
+                                        @if ($isBlocked)
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">Blocked</span>
+                                        @elseif (auth()->user()?->can('Create Firewall IP'))
+                                            <button type="button"
+                                                class="btn btn-sm btn-outline-danger firewall-quick-block ms-1"
+                                                data-ip="{{ $log->ip }}"
+                                                title="Blacklist this IP for 24 hours">
+                                                Block
+                                            </button>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr class="firewall-live-empty">
+                                    <td colspan="4" class="text-center text-muted py-4">
+                                        <div class="fw-semibold text-body mb-1">All quiet</div>
+                                        <div class="small">No attacks logged yet.</div>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="col-xl-4">
-        <div class="card border-0 shadow-sm mb-3 overflow-hidden">
-            <div class="card-header border-0 bg-transparent pt-3 pb-2 px-3">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="rounded d-flex align-items-center justify-content-center" style="width:34px;height:34px;background:rgba(239,68,68,.1);color:#dc2626;">
-                        <i class="ph-globe-hemisphere-west"></i>
-                    </div>
-                    <div>
-                        <div class="fw-semibold">Top attacking IPs</div>
-                        <div class="fs-xs text-muted">Highest hit volume</div>
-                    </div>
-                </div>
+    <div class="{{ larafire_col(4) }}">
+        <div class="card mb-3">
+            <div class="card-header">
+                <div class="card-title mb-0 h6">Top attacking IPs</div>
+                <div class="text-muted small mb-0">Highest hit volume</div>
             </div>
-            <div class="card-body pt-1 px-3 pb-3">
+            <div class="card-body">
                 @forelse ($topIps as $index => $row)
                     @php
                         $maxTop = max(1, (int) $topIps->max('hits'));
                         $topPct = (int) round(((int) $row->hits / $maxTop) * 100);
                     @endphp
-                    <div class="firewall-side-row">
+                    <div class="mb-3">
                         <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                             <div class="d-flex align-items-center gap-2 min-w-0">
-                                <span class="firewall-rank">{{ locale_number($index + 1) }}</span>
+                                <span class="badge bg-light text-muted border">{{ locale_number($index + 1) }}</span>
                                 <span class="font-monospace small text-truncate">{{ $row->ip }}</span>
                             </div>
-                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ locale_number($row->hits) }}</span>
+                            <span class="badge bg-danger">{{ locale_number($row->hits) }}</span>
                         </div>
-                        <div class="progress" style="height:4px;">
+                        <div class="progress" style="height: 4px;">
                             <div class="progress-bar bg-danger" style="width: {{ $topPct }}%;"></div>
                         </div>
                     </div>
                 @empty
-                    <div class="text-muted fs-sm py-3">No data</div>
+                    <div class="text-muted small">No data</div>
                 @endforelse
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm overflow-hidden">
-            <div class="card-header border-0 bg-transparent pt-3 pb-2 px-3">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="rounded d-flex align-items-center justify-content-center" style="width:34px;height:34px;background:rgba(3,105,161,.1);color:#0369a1;">
-                        <i class="ph-target"></i>
-                    </div>
-                    <div>
-                        <div class="fw-semibold">By rule</div>
-                        <div class="fs-xs text-muted">Detection volume</div>
-                    </div>
-                </div>
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title mb-0 h6">By rule</div>
+                <div class="text-muted small mb-0">Detection volume</div>
             </div>
-            <div class="card-body pt-1 px-3 pb-3">
+            <div class="card-body">
                 @forelse ($byMiddleware as $row)
                     @php
                         $maxHits = max(1, (int) $byMiddleware->max('hits'));
                         $pct = (int) round(((int) $row->hits / $maxHits) * 100);
                     @endphp
-                    <div class="firewall-side-row">
+                    <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
                             <span class="small text-truncate">{{ $ruleLabels[$row->middleware] ?? strtoupper((string) $row->middleware) }}</span>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ locale_number($row->hits) }}</span>
+                            <span class="badge bg-primary">{{ locale_number($row->hits) }}</span>
                         </div>
-                        <div class="progress" style="height:4px;">
-                            <div class="progress-bar" style="width: {{ $pct }}%;background:linear-gradient(90deg,#0369a1,#38bdf8);"></div>
+                        <div class="progress" style="height: 4px;">
+                            <div class="progress-bar bg-primary" style="width: {{ $pct }}%;"></div>
                         </div>
                     </div>
                 @empty
-                    <div class="text-muted fs-sm py-3">No data</div>
+                    <div class="text-muted small">No data</div>
                 @endforelse
             </div>
         </div>
     </div>
 </div>
 @endsection
-
-@push('styles')
-<style>
-.firewall-health-card {
-    background: #fff;
-}
-.firewall-health-shell {
-    padding: .85rem;
-    background:
-        radial-gradient(90% 120% at 0% 0%, rgba(14,165,233,.08), transparent 45%),
-        radial-gradient(70% 100% at 100% 0%, rgba(34,197,94,.07), transparent 42%),
-        linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-}
-.firewall-health-score {
-    position: relative;
-    border-radius: 14px;
-    padding: .75rem .8rem;
-    border: 1px solid rgba(148,163,184,.18);
-    background: linear-gradient(160deg, rgba(255,255,255,.92), rgba(240,249,255,.88));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
-    overflow: hidden;
-}
-.firewall-health-score-warn {
-    background: linear-gradient(160deg, rgba(255,251,235,.95), rgba(255,247,237,.88));
-}
-.firewall-health-score-critical {
-    background: linear-gradient(160deg, rgba(254,242,242,.95), rgba(255,241,242,.88));
-}
-.firewall-health-score-ok {
-    background: linear-gradient(160deg, rgba(240,253,244,.95), rgba(240,249,255,.88));
-}
-.firewall-health-score-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    display: grid;
-    place-items: center;
-    font-size: .95rem;
-    color: #0369a1;
-    background: rgba(224,242,254,.95);
-    border: 1px solid rgba(125,211,252,.45);
-}
-.firewall-health-score-warn .firewall-health-score-icon {
-    color: #d97706;
-    background: rgba(254,243,199,.95);
-    border-color: rgba(252,211,77,.55);
-}
-.firewall-health-score-critical .firewall-health-score-icon {
-    color: #dc2626;
-    background: rgba(254,226,226,.95);
-    border-color: rgba(252,165,165,.55);
-}
-.firewall-health-ring-wrap {
-    position: relative;
-    width: 72px;
-    height: 72px;
-}
-.firewall-health-ring {
-    width: 100%;
-    height: 100%;
-    transform: rotate(-90deg);
-}
-.firewall-health-ring-track,
-.firewall-health-ring-value {
-    fill: none;
-    stroke-width: 8;
-}
-.firewall-health-ring-track {
-    stroke: rgba(226,232,240,.95);
-}
-.firewall-health-ring-value {
-    stroke-linecap: round;
-    transition: stroke-dashoffset .6s ease;
-}
-.firewall-health-ring-label {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    text-align: center;
-    line-height: 1;
-}
-.firewall-health-ring-score {
-    font-size: 1.15rem;
-    font-weight: 780;
-    letter-spacing: -.03em;
-}
-.firewall-health-ring-denom {
-    margin-top: .1rem;
-    font-size: .62rem;
-    font-weight: 600;
-    color: #94a3b8;
-}
-.firewall-health-status-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: .18rem .5rem;
-    border-radius: 999px;
-    font-size: .68rem;
-    font-weight: 650;
-    border: 1px solid transparent;
-}
-.firewall-health-status-ok {
-    color: #15803d;
-    background: rgba(220,252,231,.95);
-    border-color: rgba(134,239,172,.7);
-}
-.firewall-health-status-warn {
-    color: #b45309;
-    background: rgba(254,243,199,.95);
-    border-color: rgba(252,211,77,.7);
-}
-.firewall-health-status-critical {
-    color: #b91c1c;
-    background: rgba(254,226,226,.95);
-    border-color: rgba(252,165,165,.7);
-}
-.firewall-health-meter {
-    height: 5px;
-    border-radius: 999px;
-    background: var(--health-track);
-    overflow: hidden;
-}
-.firewall-health-meter-fill {
-    height: 100%;
-    border-radius: inherit;
-    background: var(--health-bar);
-}
-.firewall-health-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .25rem .4rem;
-    font-size: .68rem;
-}
-.firewall-health-meta-dot {
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: #cbd5e1;
-}
-.firewall-health-check {
-    display: flex;
-    align-items: flex-start;
-    gap: .55rem;
-    padding: .7rem .7rem;
-    border-radius: 12px;
-    border: 1px solid transparent;
-    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-    min-height: 100%;
-}
-.firewall-health-check:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 8px 16px rgba(15,23,42,.05);
-}
-.firewall-health-check-ok {
-    background: linear-gradient(160deg, rgba(240,253,244,.95), rgba(220,252,231,.55));
-    border-color: rgba(134,239,172,.45);
-}
-.firewall-health-check-warn {
-    background: linear-gradient(160deg, rgba(255,251,235,.95), rgba(254,243,199,.55));
-    border-color: rgba(252,211,77,.5);
-}
-.firewall-health-check-critical {
-    background: linear-gradient(160deg, rgba(254,242,242,.95), rgba(254,226,226,.55));
-    border-color: rgba(252,165,165,.5);
-}
-.firewall-health-check-icon {
-    width: 24px;
-    height: 24px;
-    border-radius: 8px;
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    font-size: .85rem;
-}
-.firewall-health-check-ok .firewall-health-check-icon {
-    color: #16a34a;
-    background: rgba(187,247,208,.55);
-}
-.firewall-health-check-warn .firewall-health-check-icon {
-    color: #d97706;
-    background: rgba(253,230,138,.55);
-}
-.firewall-health-check-critical .firewall-health-check-icon {
-    color: #dc2626;
-    background: rgba(254,202,202,.55);
-}
-.firewall-health-check-title {
-    font-size: .78rem;
-    font-weight: 700;
-    color: #0f172a;
-    margin-bottom: .1rem;
-}
-.firewall-health-check-detail {
-    font-size: .68rem;
-    line-height: 1.3;
-    color: #64748b;
-}
-@media (max-width: 767.98px) {
-    .firewall-health-score > .d-flex.align-items-center.gap-3 {
-        flex-direction: row;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .firewall-health-check,
-    .firewall-health-ring-value {
-        transition: none !important;
-    }
-}
-
-.firewall-live-card {
-    background: #fff;
-}
-.firewall-live-header {
-    background:
-        radial-gradient(120% 140% at 100% 0%, rgba(239,68,68,.10), transparent 55%),
-        linear-gradient(135deg, rgba(3,105,161,.08) 0%, rgba(255,255,255,.9) 55%, rgba(14,165,233,.06) 100%);
-    border-bottom: 1px solid rgba(148,163,184,.18);
-}
-.firewall-live-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #dc2626;
-    background: rgba(254,226,226,.9);
-    border: 1px solid rgba(252,165,165,.45);
-    font-size: .95rem;
-}
-.firewall-live-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: .3rem;
-    padding: .1rem .45rem;
-    border-radius: 999px;
-    font-size: .65rem;
-    font-weight: 650;
-    color: #b91c1c;
-    background: rgba(254,226,226,.9);
-    border: 1px solid rgba(252,165,165,.55);
-}
-.firewall-live-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #ef4444;
-    display: inline-block;
-    animation: firewallLivePulse 1.4s ease-in-out infinite;
-}
-.firewall-live-status {
-    display: inline-flex;
-    align-items: center;
-    padding: .2rem .55rem;
-    border-radius: 999px;
-    font-size: .68rem;
-    color: #64748b;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-}
-.firewall-live-stream {
-    max-height: 520px;
-    overflow: auto;
-    padding: 0;
-    background: #fff;
-}
-.firewall-attack-item {
-    position: relative;
-    display: flex;
-    border-bottom: 1px solid #f1f5f9;
-    background: #fff;
-    transition: background .15s ease;
-}
-.firewall-attack-item:last-child { border-bottom: 0; }
-.firewall-attack-item:hover { background: #f8fafc; }
-.firewall-attack-accent {
-    width: 3px;
-    flex-shrink: 0;
-    background: #f59e0b;
-}
-.firewall-attack-high .firewall-attack-accent { background: #ef4444; }
-.firewall-attack-medium .firewall-attack-accent { background: #f59e0b; }
-.firewall-attack-low .firewall-attack-accent { background: #94a3b8; }
-.firewall-attack-body {
-    flex: 1;
-    min-width: 0;
-    display: grid;
-    grid-template-columns: minmax(110px, 1.1fr) minmax(120px, 1.4fr) minmax(140px, 1.8fr) auto;
-    gap: .55rem .75rem;
-    align-items: center;
-    padding: .55rem .75rem;
-}
-.firewall-attack-ip {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-weight: 650;
-    font-size: .8rem;
-    letter-spacing: -.01em;
-    white-space: nowrap;
-}
-.firewall-attack-ip a { color: #0369a1; }
-.firewall-attack-ip a:hover { color: #0c4a6e; }
-.firewall-attack-rule {
-    font-size: .72rem;
-    font-weight: 600;
-    color: #334155;
-    display: flex;
-    align-items: center;
-    gap: .35rem;
-    min-width: 0;
-}
-.firewall-channel-chip {
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-    border-radius: 3px;
-    font-size: .58rem;
-    font-weight: 700;
-    letter-spacing: .03em;
-    padding: .08rem .3rem;
-    border: 1px solid transparent;
-}
-.firewall-channel-web {
-    color: #1d4ed8;
-    background: #eff6ff;
-    border-color: #bfdbfe;
-}
-.firewall-channel-mobile {
-    color: #0369a1;
-    background: #f0f9ff;
-    border-color: #bae6fd;
-}
-.firewall-channel-api {
-    color: #334155;
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-}
-.firewall-attack-meta {
-    display: flex;
-    align-items: center;
-    gap: .25rem;
-    color: #64748b;
-    font-size: .7rem;
-    min-width: 0;
-}
-.firewall-attack-sep { opacity: .5; }
-.firewall-attack-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: .35rem;
-    flex-shrink: 0;
-}
-.firewall-level-chip,
-.firewall-blocked-chip {
-    display: inline-flex;
-    align-items: center;
-    border-radius: 4px;
-    font-size: .65rem;
-    font-weight: 650;
-    padding: .12rem .4rem;
-    border: 1px solid transparent;
-    text-transform: uppercase;
-    letter-spacing: .02em;
-}
-.firewall-level-high {
-    color: #991b1b;
-    background: #fef2f2;
-    border-color: #fecaca;
-}
-.firewall-level-medium {
-    color: #9a3412;
-    background: #fff7ed;
-    border-color: #fed7aa;
-}
-.firewall-level-low {
-    color: #475569;
-    background: #f1f5f9;
-    border-color: #e2e8f0;
-}
-.firewall-blocked-chip {
-    color: #166534;
-    background: #f0fdf4;
-    border-color: #bbf7d0;
-}
-.firewall-block-btn {
-    border-radius: 4px !important;
-    border: 1px solid #fecaca !important;
-    color: #b91c1c !important;
-    background: #fff !important;
-    font-weight: 600;
-    font-size: .68rem !important;
-    line-height: 1.2 !important;
-    padding: .15rem .45rem !important;
-}
-.firewall-block-btn:hover,
-.firewall-block-btn:focus {
-    background: #fef2f2 !important;
-    color: #991b1b !important;
-}
-.firewall-live-row-new {
-    animation: firewallLiveFlash .7s ease-out;
-}
-.firewall-side-row {
-    padding: .5rem .1rem;
-    border-bottom: 1px solid #f1f5f9;
-}
-.firewall-side-row:last-child { border-bottom: 0; }
-.firewall-rank {
-    min-width: 1.35rem;
-    height: 1.35rem;
-    border-radius: 999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: .65rem;
-    font-weight: 700;
-    color: #64748b;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-}
-@keyframes firewallLivePulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: .35; transform: scale(.85); }
-}
-@keyframes firewallLiveFlash {
-    from { background: #fef2f2; }
-    to { background: #fff; }
-}
-@media (max-width: 991.98px) {
-    .firewall-attack-body {
-        grid-template-columns: minmax(100px, 1.2fr) minmax(0, 1.5fr) auto;
-    }
-    .firewall-attack-meta {
-        grid-column: 1 / -1;
-        order: 4;
-    }
-}
-@media (max-width: 575.98px) {
-    .firewall-attack-body {
-        grid-template-columns: 1fr auto;
-        gap: .35rem .5rem;
-        padding: .55rem .65rem;
-    }
-    .firewall-attack-rule,
-    .firewall-attack-meta {
-        grid-column: 1 / -1;
-    }
-    .firewall-live-stream {
-        max-height: none;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .firewall-live-dot,
-    .firewall-live-row-new,
-    .firewall-attack-item {
-        animation: none !important;
-        transition: none !important;
-    }
-}
-</style>
-@endpush
 
 @push('scripts')
 <script src="{{ asset('assets/js/vendor/visualization/echarts/echarts.min.js') }}"></script>
@@ -1036,14 +458,20 @@ document.addEventListener('DOMContentLoaded', function () {
         return 'medium';
     };
 
+    const levelBadgeClass = (tone) => {
+        if (tone === 'high') return 'bg-danger';
+        if (tone === 'low') return 'bg-secondary';
+        return 'bg-warning text-dark';
+    };
+
     const actionHtml = (attack) => {
         if (attack.is_blocked) {
-            return '<span class="firewall-blocked-chip">Blocked</span>';
+            return '<span class="badge bg-success-subtle text-success border border-success-subtle ms-1">Blocked</span>';
         }
         if (! canQuickBlock || ! attack.ip) {
             return '';
         }
-        return `<button type="button" class="btn btn-sm firewall-block-btn firewall-quick-block" data-ip="${escapeHtml(attack.ip)}" title="Blacklist this IP for 24 hours">Block</button>`;
+        return `<button type="button" class="btn btn-sm btn-outline-danger firewall-quick-block ms-1" data-ip="${escapeHtml(attack.ip)}" title="Blacklist this IP for 24 hours">Block</button>`;
     };
 
     const ipHtml = (ip) => {
@@ -1057,30 +485,33 @@ document.addEventListener('DOMContentLoaded', function () {
     const renderCard = (attack, isNew = false) => {
         const tone = levelTone(attack.level);
         const rule = escapeHtml(attack.middleware_label || attack.middleware || '');
-        const article = document.createElement('article');
-        article.className = `firewall-attack-item firewall-attack-${tone}${isNew ? ' firewall-live-row-new' : ''}`;
-        article.dataset.logId = String(attack.id);
-        article.dataset.ip = attack.ip || '';
-        article.innerHTML = `
-            <div class="firewall-attack-accent" aria-hidden="true"></div>
-            <div class="firewall-attack-body">
-                <div class="firewall-attack-ip">${ipHtml(attack.ip)}</div>
-                <div class="firewall-attack-rule text-truncate" title="${rule}">
-                    ${attack.channel ? `<span class="firewall-channel-chip firewall-channel-${escapeHtml(attack.channel)}">${escapeHtml(String(attack.channel).toUpperCase())}</span>` : ''}
-                    ${rule}
-                </div>
-                <div class="firewall-attack-meta text-truncate" title="${escapeHtml(attack.url || '')}">
-                    <span>${escapeHtml(attack.created_human || 'just now')}</span>
-                    <span class="firewall-attack-sep">·</span>
-                    <span>${escapeHtml(truncate(attack.url, 40))}</span>
-                </div>
-                <div class="firewall-attack-actions">
-                    <span class="firewall-level-chip firewall-level-${tone}">${tone.charAt(0).toUpperCase()}${tone.slice(1)}</span>
-                    ${actionHtml(attack)}
-                </div>
-            </div>
+        const channelBadge = attack.channel
+            ? `<span class="badge bg-secondary-subtle text-secondary border me-1">${escapeHtml(String(attack.channel).toUpperCase())}</span>`
+            : '';
+        const tr = document.createElement('tr');
+        tr.dataset.logId = String(attack.id);
+        tr.dataset.ip = attack.ip || '';
+        if (isNew) {
+            tr.classList.add('table-warning');
+            setTimeout(() => tr.classList.remove('table-warning'), 700);
+        }
+        tr.innerHTML = `
+            <td class="ps-3 font-monospace small fw-semibold">${ipHtml(attack.ip)}</td>
+            <td class="small">
+                ${channelBadge}
+                <span class="text-truncate d-inline-block" style="max-width:12rem;" title="${rule}">${rule}</span>
+            </td>
+            <td class="small text-muted">
+                <span>${escapeHtml(attack.created_human || 'just now')}</span>
+                <span class="mx-1">·</span>
+                <span title="${escapeHtml(attack.url || '')}">${escapeHtml(truncate(attack.url, 40))}</span>
+            </td>
+            <td class="text-end pe-3 firewall-attack-actions">
+                <span class="badge ${levelBadgeClass(tone)}">${tone.charAt(0).toUpperCase()}${tone.slice(1)}</span>
+                ${actionHtml(attack)}
+            </td>
         `;
-        return article;
+        return tr;
     };
 
     const markBlocked = (ip) => {
@@ -1088,17 +519,17 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         const selector = typeof CSS !== 'undefined' && CSS.escape
-            ? `article[data-ip="${CSS.escape(ip)}"]`
-            : `article[data-ip="${ip.replace(/"/g, '\\"')}"]`;
+            ? `tr[data-ip="${CSS.escape(ip)}"]`
+            : `tr[data-ip="${ip.replace(/"/g, '\\"')}"]`;
 
-        liveBody.querySelectorAll(selector).forEach((card) => {
-            const actions = card.querySelector('.firewall-attack-actions');
+        liveBody.querySelectorAll(selector).forEach((row) => {
+            const actions = row.querySelector('.firewall-attack-actions');
             if (! actions) {
                 return;
             }
             actions.querySelector('.firewall-quick-block')?.remove();
-            if (! actions.querySelector('.firewall-blocked-chip')) {
-                actions.insertAdjacentHTML('beforeend', '<span class="firewall-blocked-chip"><i class="ph-check-circle me-1"></i> Blocked</span>');
+            if (! actions.querySelector('.badge.bg-success-subtle')) {
+                actions.insertAdjacentHTML('beforeend', '<span class="badge bg-success-subtle text-success border border-success-subtle ms-1">Blocked</span>');
             }
         });
     };
@@ -1111,7 +542,7 @@ document.addEventListener('DOMContentLoaded', function () {
         liveBody.querySelector('.firewall-live-empty')?.remove();
 
         const existing = new Set(
-            Array.from(liveBody.querySelectorAll('article[data-log-id]')).map((card) => card.dataset.logId)
+            Array.from(liveBody.querySelectorAll('tr[data-log-id]')).map((row) => row.dataset.logId)
         );
 
         attacks.slice().reverse().forEach((attack) => {
@@ -1123,8 +554,8 @@ document.addEventListener('DOMContentLoaded', function () {
             latestLogId = Math.max(latestLogId, Number(attack.id) || 0);
         });
 
-        while (liveBody.querySelectorAll('article[data-log-id]').length > 12) {
-            liveBody.querySelector('article[data-log-id]:last-child')?.remove();
+        while (liveBody.querySelectorAll('tr[data-log-id]').length > 12) {
+            liveBody.querySelector('tr[data-log-id]:last-child')?.remove();
         }
     };
 
@@ -1148,16 +579,25 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (typeof payload.hour_count === 'number') {
                 const hourLabel = toLocaleDigits(payload.hour_count);
-                document.getElementById('firewall-hour-count') && (document.getElementById('firewall-hour-count').textContent = hourLabel);
-                document.getElementById('firewall-live-pressure') && (document.getElementById('firewall-live-pressure').textContent = hourLabel);
-                document.getElementById('firewall-live-feed-hour') && (document.getElementById('firewall-live-feed-hour').textContent = hourLabel);
+                const hourCountEl = document.getElementById('firewall-hour-count');
+                if (hourCountEl) {
+                    hourCountEl.textContent = hourLabel;
+                }
+                const pressureEl = document.getElementById('firewall-live-pressure');
+                if (pressureEl) {
+                    pressureEl.textContent = hourLabel;
+                }
+                const feedHourEl = document.getElementById('firewall-live-feed-hour');
+                if (feedHourEl) {
+                    feedHourEl.textContent = hourLabel;
+                }
             }
             if (liveStatus) {
-                liveStatus.innerHTML = '<i class="ph-check me-1"></i>Updated just now';
+                liveStatus.innerHTML = '<i class="ph ph-check me-1"></i>Updated just now';
             }
         } catch (error) {
             if (liveStatus) {
-                liveStatus.innerHTML = '<i class="ph-warning me-1"></i>Reconnect…';
+                liveStatus.innerHTML = '<i class="ph ph-warning me-1"></i>Reconnect…';
             }
         }
     };

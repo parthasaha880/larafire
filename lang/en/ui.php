@@ -10,4 +10,7 @@ return [
     'delete' => 'Delete',
     'actions' => 'Actions',
     'search' => 'Search',
+    'filter' => 'Filter',
+    'reset' => 'Reset',
+    'no_records' => 'No records found.',
 ];

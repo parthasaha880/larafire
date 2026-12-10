@@ -1,8 +1,14 @@
-<div class="dropdown">
-    <button class="btn btn-sm btn-light border dropdown-toggle" type="button" data-bs-toggle="dropdown">
-        {{ __('firewall::ui.actions') }}
+@props(['label' => null])
+
+<div class="dropdown d-inline-flex">
+    <button type="button"
+            class="btn btn-sm btn-light border"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            title="{{ $label ?? __('firewall::ui.actions') }}">
+        <i class="{{ larafire_icon('ph-dots-three-vertical') }}"></i>
     </button>
-    <ul class="dropdown-menu dropdown-menu-end">
+    <div class="dropdown-menu dropdown-menu-end">
         {{ $slot }}
-    </ul>
+    </div>
 </div>

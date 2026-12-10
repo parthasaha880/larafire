@@ -90,15 +90,16 @@ class InstallCommand extends Command
         $env->set('FIREWALL_LOCALES', implode(',', $locales));
         $env->set('FIREWALL_LOCALE', $defaultLocale);
         $env->set('FIREWALL_NATIVE_DIGITS', in_array('bn', $locales, true) ? 'true' : 'false');
+        $env->set('FIREWALL_UI_LAYOUT', 'auto');
 
         if ($effectiveFrontend->isSpa()) {
             $env->set('FIREWALL_JSON_BLOCK', 'true');
         }
 
         if ($written) {
-            $this->components->info('Updated .env (runtime + frontend + languages).');
+            $this->components->info('Updated .env (runtime + frontend + languages + UI layout).');
         } else {
-            $this->components->warn('Could not write .env — set FIREWALL_RUNTIME / FIREWALL_FRONTEND / FIREWALL_LOCALES manually.');
+            $this->components->warn('Could not write .env — set FIREWALL_RUNTIME / FIREWALL_FRONTEND / FIREWALL_LOCALES / FIREWALL_UI_LAYOUT manually.');
         }
 
         config([
@@ -109,6 +110,7 @@ class InstallCommand extends Command
             'firewall.languages.available' => $locales,
             'firewall.languages.default' => $defaultLocale,
             'firewall.languages.native_digits' => in_array('bn', $locales, true),
+            'firewall.ui.layout' => 'auto',
         ]);
 
         $this->prepareRuntime($effective, $detector);
@@ -160,28 +162,48 @@ class InstallCommand extends Command
             $this->line("  'firewall' => ['label' => 'Firewall', 'icon' => 'ph ph-shield-warning'],");
         }
 
-        $this->components->task('composer dump-autoload', function (): void {
-            if (function_exists('passthru')) {
-                passthru('composer dump-autoload -o', $code);
-                if ($code !== 0) {
-                    throw new \RuntimeException('composer dump-autoload failed');
-                }
+        // --no-scripts: host post-autoload hooks (e.g. obsolete Super Admin patches) must not abort install.
+        $dumpOk = true;
+        $this->components->task('composer dump-autoload --no-scripts', function () use (&$dumpOk): void {
+            if (! function_exists('passthru')) {
+                $dumpOk = false;
+
+                return;
             }
+
+            passthru('composer dump-autoload -o --no-scripts', $code);
+            $dumpOk = $code === 0;
         });
+
+        if (! $dumpOk) {
+            $this->components->warn('composer dump-autoload failed — run manually: composer dump-autoload -o --no-scripts');
+        }
 
         $seeder = 'Modules\\RolePermission\\Database\\Seeders\\RolePermissionPermissionsSeeder';
 
         if (class_exists($seeder)) {
-            $this->components->task('Seeding RolePermission permissions', function () use ($seeder): void {
-                Artisan::call('db:seed', ['--class' => $seeder, '--force' => true], $this->output);
-            });
+            try {
+                $this->components->task('Seeding RolePermission permissions', function () use ($seeder): void {
+                    Artisan::call('db:seed', ['--class' => $seeder, '--force' => true], $this->output);
+                });
+            } catch (\Throwable $exception) {
+                $this->components->warn('Permission seeder failed: '.$exception->getMessage());
+            }
         } else {
             $this->components->warn('RolePermissionPermissionsSeeder not found — seed Firewall permissions manually.');
         }
 
-        $this->components->task('optimize:clear', function (): void {
-            Artisan::call('optimize:clear', [], $this->output);
-        });
+        try {
+            $this->components->task('optimize:clear', function (): void {
+                Artisan::call('optimize:clear', [], $this->output);
+            });
+        } catch (\Throwable $exception) {
+            $this->components->warn('optimize:clear failed: '.$exception->getMessage());
+        }
+
+        $this->components->warn(
+            'If your app still runs scripts/patch-larafire-super-admin.php, remove it — Larafire already uses Gate/$user->can() for Super Admin.'
+        );
 
         return $result;
     }
@@ -451,14 +473,15 @@ MD;
         ];
 
         if ($foundationPresent) {
+            $steps[] = 'UI layout: auto → Foundation <x-module-layout> (FIREWALL_UI_LAYOUT)';
             $steps[] = 'Foundation sidebar: hard-refresh admin — look for Firewall group';
             $steps[] = 'Verify: php artisan module:list && php artisan route:list --name=admin.firewall.dashboard';
-            $steps[] = 'Do NOT @include Larafire\'s Blade sidebar into Foundation — the thin module owns chrome';
+            $steps[] = 'Do NOT @include Larafire\'s Blade sidebar into Foundation — host chrome + thin module menu';
             if (is_array($foundationResult) && in_array($foundationResult['sidebar'], ['missing', 'manual'], true)) {
                 $steps[] = "Add to config/sidebar.php: 'firewall' => ['label' => 'Firewall', 'icon' => 'ph ph-shield-warning']";
             }
         } else {
-            $steps[] = 'Open admin UI: /admin/firewall (Larafire self-contained layout)';
+            $steps[] = 'Open admin UI: /admin/firewall (standalone layout; set FIREWALL_HOST_LAYOUT to reuse your app layout)';
         }
 
         if ($frontend->isSpa()) {

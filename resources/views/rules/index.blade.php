@@ -2,9 +2,6 @@
 
 @section('breadcrumb')
 <span class="breadcrumb-item active">{{ __('firewall::menu.firewall_rules') }}</span>
-<a href="#filter-collapse" class="ms-auto text-primary d-flex align-items-center pe-3" data-bs-toggle="collapse" title="Filter">
-    <i class="ph-funnel"></i>
-</a>
 @endsection
 
 @section('content')
@@ -40,65 +37,71 @@
 <x-page-header
     title="Firewall Rules"
     subtitle="Detection patterns that power SQLi, XSS, LFI, bots and more"
-    icon="ph-shield-plus">
+    icon="ph ph-shield-plus">
     <x-slot name="actions">
         <div class="d-flex flex-wrap gap-2">
             @can('Generate Firewall Rules')
                 <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-light border">
-                        <i class="ph-magic-wand me-1"></i> Generate defaults
+                        <i class="{{ larafire_icon('ph-magic-wand') }} me-1"></i> Generate defaults
                     </button>
                 </form>
             @endcan
             @can('Create Firewall Rule')
                 <a href="{{ route('admin.firewall.rules.create') }}" class="btn btn-sm btn-primary">
-                    <i class="ph-plus me-1"></i> Add rule
+                    <i class="{{ larafire_icon('ph-plus') }} me-1"></i> Add rule
                 </a>
             @endcan
         </div>
     </x-slot>
 </x-page-header>
 
-{{-- Hero --}}
-<div class="card border-0 shadow-sm mb-4 overflow-hidden">
-    <div class="p-4" style="background: linear-gradient(135deg, rgba(3,105,161,.12) 0%, rgba(14,165,233,.07) 50%, rgba(34,197,94,.08) 100%);">
+<div class="card mb-4">
+    <div class="card-header">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <div>
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <h5 class="mb-0 fw-bold" style="color:#0c4a6e;">Rule library</h5>
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                        {{ locale_number($stats['total']) }} rules
-                    </span>
-                    @if ($stats['custom'] > 0)
-                        <span class="badge bg-success-subtle text-success border border-success-subtle">
-                            {{ locale_number($stats['custom']) }} custom
+            <div class="d-flex align-items-start gap-2">
+                @if (larafire_ui()->usesHostChrome())
+                    <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-folders') }}"></i></span>
+                @else
+                    <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-folders') }}"></i></span>
+                @endif
+                <div>
+                    <div class="card-title mb-1 h6">Rule library</div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                            {{ locale_number($stats['total']) }} rules
                         </span>
-                    @endif
-                </div>
-                <div class="text-muted fs-sm">
-                    <i class="ph-check-circle me-1"></i>{{ locale_number($stats['enabled']) }} enabled
-                    <span class="mx-2 text-black-50">·</span>
-                    <i class="ph-prohibit me-1"></i>{{ locale_number($stats['block']) }} block
-                    <span class="mx-2 text-black-50">·</span>
-                    <i class="ph-handshake me-1"></i>{{ locale_number($stats['allow']) }} allow
-                    <span class="mx-2 text-black-50">·</span>
-                    <i class="ph-folders me-1"></i>{{ locale_number($stats['groups']) }} groups
+                        @if ($stats['custom'] > 0)
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                {{ locale_number($stats['custom']) }} custom
+                            </span>
+                        @endif
+                    </div>
+                    <div class="text-muted small">
+                        <i class="{{ larafire_icon('ph-check-circle') }} me-1"></i>{{ locale_number($stats['enabled']) }} enabled
+                        <span class="mx-1">·</span>
+                        <i class="{{ larafire_icon('ph-prohibit') }} me-1"></i>{{ locale_number($stats['block']) }} block
+                        <span class="mx-1">·</span>
+                        <i class="{{ larafire_icon('ph-handshake') }} me-1"></i>{{ locale_number($stats['allow']) }} allow
+                        <span class="mx-1">·</span>
+                        <i class="{{ larafire_icon('ph-folders') }} me-1"></i>{{ locale_number($stats['groups']) }} groups
+                    </div>
                 </div>
             </div>
-            <div class="text-end" style="min-width:160px;">
-                <div class="fs-xs text-muted text-uppercase fw-semibold mb-1">Active coverage</div>
-                <div class="progress mb-1" style="height:8px;">
+            <div class="text-end" style="min-width: 160px;">
+                <div class="small text-muted text-uppercase fw-semibold mb-1">Active coverage</div>
+                <div class="progress mb-1" style="height: 8px;">
                     <div class="progress-bar bg-success" style="width: {{ $activePct }}%;" role="progressbar"></div>
                 </div>
-                <div class="fs-sm fw-semibold" style="color:#0c4a6e;">{{ locale_number($activePct) }}% enabled</div>
+                <div class="small fw-semibold">{{ locale_number($activePct) }}% enabled</div>
             </div>
         </div>
     </div>
 </div>
 
 @if ($ruleCount === 0)
-<div class="card border-0 shadow-sm mb-4">
+<div class="card mb-4">
     <div class="card-body text-center py-5">
         <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:64px;height:64px;">
             <i class="ph-shield-plus fs-2"></i>
@@ -119,78 +122,45 @@
 </div>
 @else
 
-{{-- KPI cards --}}
-<div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3">
-        <div class="dash-stat-card dash-stat-card-sky h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-stack"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($stats['total']) }}</div>
-                    <div class="dash-stat-label">Total Rules</div>
-                    <div class="dash-stat-meta">
-                        <span class="dash-stat-dot dash-stat-dot-success"></span>
-                        {{ locale_number($stats['defaults']) }} defaults · {{ locale_number($stats['custom']) }} custom
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="{{ larafire_grid() }} mb-4">
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="Total Rules"
+            :value="locale_number($stats['total'])"
+            icon="ph-stack"
+            color="info"
+            :caption="locale_number($stats['defaults']).' defaults · '.locale_number($stats['custom']).' custom'" />
     </div>
-    <div class="col-6 col-xl-3">
-        <div class="dash-stat-card dash-stat-card-emerald h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-toggle-right"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($stats['enabled']) }}</div>
-                    <div class="dash-stat-label">Enabled</div>
-                    <div class="dash-stat-meta">
-                        <span class="dash-stat-dot dash-stat-dot-success"></span>
-                        {{ locale_number($stats['disabled']) }} disabled
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="Enabled"
+            :value="locale_number($stats['enabled'])"
+            icon="ph-toggle-right"
+            color="success"
+            :caption="locale_number($stats['disabled']).' disabled'" />
     </div>
-    <div class="col-6 col-xl-3">
-        <div class="dash-stat-card dash-stat-card-rose h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-prohibit"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($stats['block']) }}</div>
-                    <div class="dash-stat-label">Block Rules</div>
-                    <div class="dash-stat-meta">
-                        <span class="dash-stat-dot dash-stat-dot-danger"></span>
-                        Deny matching traffic
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="Block Rules"
+            :value="locale_number($stats['block'])"
+            icon="ph-prohibit"
+            color="danger"
+            caption="Deny matching traffic" />
     </div>
-    <div class="col-6 col-xl-3">
-        <div class="dash-stat-card dash-stat-card-amber h-100">
-            <div class="dash-stat-card-accent" aria-hidden="true"></div>
-            <div class="dash-stat-card-body">
-                <div class="dash-stat-icon"><i class="ph-handshake"></i></div>
-                <div class="dash-stat-content">
-                    <div class="dash-stat-value">{{ locale_number($stats['allow']) }}</div>
-                    <div class="dash-stat-label">Allow Rules</div>
-                    <div class="dash-stat-meta">
-                        <span class="dash-stat-dot dash-stat-dot-success"></span>
-                        Trusted bots / referrers
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="{{ larafire_col(3, 3) }}">
+        <x-stat-card
+            label="Allow Rules"
+            :value="locale_number($stats['allow'])"
+            icon="ph-handshake"
+            color="warning"
+            caption="Trusted bots / referrers" />
     </div>
 </div>
 
 {{-- Group overview + chart --}}
 <div class="row g-3 mb-4">
     <div class="col-lg-8">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card h-100">
             <div class="card-header bg-transparent border-0 pb-0">
                 <div class="d-flex align-items-center gap-2">
                     <div class="bg-primary bg-opacity-10 text-primary rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
@@ -248,7 +218,7 @@
         </div>
     </div>
     <div class="col-lg-4">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card h-100">
             <div class="card-header bg-transparent border-0 pb-0">
                 <div class="d-flex align-items-center gap-2">
                     <div class="bg-danger bg-opacity-10 text-danger rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
@@ -268,28 +238,26 @@
 </div>
 
 {{-- Filters + table --}}
-<div class="collapse @if(request()->hasAny(['search', 'group', 'action', 'enabled'])) show @endif" id="filter-collapse">
-    <x-search-card>
-        <div class="col-md-3 mb-2">
-            {!! Form::label('search', 'Search', ['class' => 'form-label fs-sm']) !!}
-            {!! Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'Name or pattern…']) !!}
-        </div>
-        <div class="col-md-3 mb-2">
-            {!! Form::label('group', 'Group', ['class' => 'form-label fs-sm']) !!}
-            {!! Form::select('group', ['' => 'All'] + $ruleLabels, request('group'), ['class' => 'form-control form-control-sm']) !!}
-        </div>
-        <div class="col-md-2 mb-2">
-            {!! Form::label('action', 'Action', ['class' => 'form-label fs-sm']) !!}
-            {!! Form::select('action', ['' => 'All', 'block' => 'Block', 'allow' => 'Allow'], request('action'), ['class' => 'form-control form-control-sm']) !!}
-        </div>
-        <div class="col-md-2 mb-2">
-            {!! Form::label('enabled', 'Status', ['class' => 'form-label fs-sm']) !!}
-            {!! Form::select('enabled', ['' => 'All', '1' => 'Enabled', '0' => 'Disabled'], request('enabled'), ['class' => 'form-control form-control-sm']) !!}
-        </div>
-    </x-search-card>
-</div>
+<x-search-card>
+    <div class="{{ larafire_col(3) }}">
+        {!! Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
+        {!! Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'Name or pattern…']) !!}
+    </div>
+    <div class="{{ larafire_col(3) }}">
+        {!! Form::label('group', 'Group', ['class' => 'form-label fs-sm']) !!}
+        {!! Form::select('group', ['' => 'All'] + $ruleLabels, request('group'), ['class' => 'form-control form-control-sm select']) !!}
+    </div>
+    <div class="{{ larafire_col(2) }}">
+        {!! Form::label('action', 'Action', ['class' => 'form-label fs-sm']) !!}
+        {!! Form::select('action', ['' => 'All', 'block' => 'Block', 'allow' => 'Allow'], request('action'), ['class' => 'form-control form-control-sm select']) !!}
+    </div>
+    <div class="{{ larafire_col(2) }}">
+        {!! Form::label('enabled', 'Status', ['class' => 'form-label fs-sm']) !!}
+        {!! Form::select('enabled', ['' => 'All', '1' => 'Enabled', '0' => 'Disabled'], request('enabled'), ['class' => 'form-control form-control-sm select']) !!}
+    </div>
+</x-search-card>
 
-<div class="card border-0 shadow-sm">
+<div class="card">
     <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
         <div class="d-flex align-items-center gap-2">
             <div class="bg-primary bg-opacity-10 text-primary rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">

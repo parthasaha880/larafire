@@ -68,6 +68,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Admin UI layout (universal host chrome)
+    |--------------------------------------------------------------------------
+    |
+    | layout:
+    |   auto        — use Foundation / host chrome when detected, else standalone
+    |   standalone  — Larafire's self-contained Blade shell (own sidebar)
+    |   foundation  — force <x-module-layout> (requires laravel-foundation)
+    |   {view}      — any Blade view that @yields("content") (and breadcrumb)
+    |
+    | host_view     — optional explicit yield-based layout when layout=auto
+    | own_components — auto|true|false — when host chrome is used, Larafire
+    |                  does not register unprefixed x-page-header etc., so the
+    |                  host theme owns forms/headers/tables.
+    |
+    */
+    'ui' => [
+        'layout' => env('FIREWALL_UI_LAYOUT', 'auto'),
+        'host_view' => env('FIREWALL_HOST_LAYOUT'),
+        'module_route' => env('FIREWALL_UI_MODULE_ROUTE', 'admin.firewall.dashboard'),
+        'module_label' => env('FIREWALL_UI_MODULE_LABEL'),
+        'own_components' => (($__fwOwnUi = env('FIREWALL_OWN_COMPONENTS')) === null
+            ? 'auto'
+            : (filter_var($__fwOwnUi, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $__fwOwnUi)),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Admin UI routing
     |--------------------------------------------------------------------------
     |

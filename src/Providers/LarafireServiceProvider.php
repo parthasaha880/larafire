@@ -18,6 +18,7 @@ use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
 use Larafire\Support\RuntimeDetector;
 use Larafire\Support\RuntimeManager;
+use Larafire\Support\UiLayout;
 use Larafire\Http\Middleware\Agent;
 use Larafire\Http\Middleware\Bot;
 use Larafire\Http\Middleware\Country;
@@ -104,6 +105,7 @@ class LarafireServiceProvider extends ServiceProvider
         $this->app->singleton(FrontendDetector::class);
         $this->app->singleton(FoundationDetector::class);
         $this->app->singleton(FoundationBridgeInstaller::class);
+        $this->app->singleton(UiLayout::class);
 
         $this->app->alias(Form::class, 'form');
         if (! class_exists('Form', false)) {
@@ -122,8 +124,13 @@ class LarafireServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom($this->packagePath('lang'), $this->nameLower);
         $this->loadJsonTranslationsFrom($this->packagePath('lang'));
 
+        // Always available as <x-firewall::…>. Unprefixed <x-page-header> etc. are
+        // registered only in standalone mode so host themes (Foundation) keep ownership.
         Blade::anonymousComponentPath($this->packagePath('resources/views/components'), 'firewall');
-        Blade::anonymousComponentPath($this->packagePath('resources/views/components'));
+
+        if (! app(UiLayout::class)->deferComponentsToHost()) {
+            Blade::anonymousComponentPath($this->packagePath('resources/views/components'));
+        }
 
         Gate::policy(FirewallIp::class, FirewallIpPolicy::class);
         Gate::policy(FirewallLog::class, FirewallLogPolicy::class);

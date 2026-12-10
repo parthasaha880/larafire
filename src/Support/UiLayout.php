@@ -1,0 +1,184 @@
+<?php
+
+namespace Larafire\Support;
+
+/**
+ * Resolves which admin chrome Firewall pages should use.
+ *
+ * auto        — Foundation / host layout when present, else package standalone
+ * standalone  — Larafire's self-contained Blade shell
+ * foundation  — force <x-module-layout>
+ * {view}      — any Blade view that @yields content (and optionally breadcrumb)
+ */
+final class UiLayout
+{
+    public const MODE_AUTO = 'auto';
+
+    public const MODE_STANDALONE = 'standalone';
+
+    public const MODE_FOUNDATION = 'foundation';
+
+    public function configured(): string
+    {
+        $value = strtolower(trim((string) config('firewall.ui.layout', self::MODE_AUTO)));
+
+        return $value !== '' ? $value : self::MODE_AUTO;
+    }
+
+    /**
+     * Resolved driver: standalone | foundation | view
+     */
+    public function driver(): string
+    {
+        $configured = $this->configured();
+
+        if ($configured === self::MODE_STANDALONE) {
+            return self::MODE_STANDALONE;
+        }
+
+        if ($configured === self::MODE_FOUNDATION) {
+            return $this->moduleLayoutAvailable() ? self::MODE_FOUNDATION : self::MODE_STANDALONE;
+        }
+
+        if ($configured !== self::MODE_AUTO) {
+            return 'view';
+        }
+
+        if ($this->shouldPreferHostChrome()) {
+            return self::MODE_FOUNDATION;
+        }
+
+        $hostView = $this->hostView();
+
+        if ($hostView !== null) {
+            return 'view';
+        }
+
+        return self::MODE_STANDALONE;
+    }
+
+    public function usesHostChrome(): bool
+    {
+        return $this->driver() !== self::MODE_STANDALONE;
+    }
+
+    /**
+     * When true, Larafire must not register unprefixed Blade components
+     * so the host theme (Foundation) owns x-page-header, x-form-section, etc.
+     */
+    public function deferComponentsToHost(): bool
+    {
+        $own = config('firewall.ui.own_components');
+
+        if ($own === true || $own === 'package') {
+            return false;
+        }
+
+        if ($own === false || $own === 'host') {
+            return true;
+        }
+
+        return $this->usesHostChrome();
+    }
+
+    /**
+     * Layout body view included from firewall::layouts.master.
+     */
+    public function bodyView(): string
+    {
+        return match ($this->driver()) {
+            self::MODE_FOUNDATION => 'firewall::layouts.foundation',
+            'view' => (string) $this->hostView(),
+            default => 'firewall::layouts.standalone',
+        };
+    }
+
+    public function hostView(): ?string
+    {
+        $configured = $this->configured();
+
+        if (! in_array($configured, [self::MODE_AUTO, self::MODE_STANDALONE, self::MODE_FOUNDATION], true)) {
+            return $configured;
+        }
+
+        $explicit = trim((string) config('firewall.ui.host_view', ''));
+
+        return $explicit !== '' ? $explicit : null;
+    }
+
+    public function moduleRoute(): string
+    {
+        return (string) config('firewall.ui.module_route', 'admin.firewall.dashboard');
+    }
+
+    public function moduleLabel(): string
+    {
+        $label = config('firewall.ui.module_label');
+
+        if (is_string($label) && $label !== '') {
+            return $label;
+        }
+
+        return (string) __('firewall::menu.firewall');
+    }
+
+    public function moduleLayoutAvailable(): bool
+    {
+        return class_exists(\Mrj\Foundation\View\Components\ModuleLayout::class)
+            || $this->foundationPresent();
+    }
+
+    public function shouldPreferHostChrome(): bool
+    {
+        if ($this->moduleLayoutAvailable()) {
+            return true;
+        }
+
+        return $this->foundationPresent();
+    }
+
+    public function foundationPresent(): bool
+    {
+        return app(FoundationDetector::class)->present();
+    }
+
+    public function gridClass(): string
+    {
+        return $this->usesHostChrome() ? 'grid grid-cols-12 gap-4' : 'row g-3';
+    }
+
+    public function colClass(int $span = 12, ?int $md = null): string
+    {
+        $md ??= $span;
+
+        if ($this->usesHostChrome()) {
+            return $md >= 12
+                ? 'col-span-12'
+                : "col-span-12 md:col-span-{$md}";
+        }
+
+        return $md >= 12 ? 'col-12' : "col-md-{$md}";
+    }
+
+    /**
+     * Normalize Phosphor icon classes for host themes that expect "ph ph-name".
+     */
+    public function icon(string $icon): string
+    {
+        $icon = trim($icon);
+
+        if ($icon === '') {
+            return $icon;
+        }
+
+        if (str_contains($icon, ' ')) {
+            return $icon;
+        }
+
+        if (str_starts_with($icon, 'ph-')) {
+            return 'ph '.$icon;
+        }
+
+        return $icon;
+    }
+}

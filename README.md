@@ -13,6 +13,18 @@ php artisan larafire:help        # commands & current status
 php artisan larafire:uninstall   # remove published assets / env keys
 ```
 
+### Universal layout (host theme)
+
+Firewall admin pages inherit the host app chrome when possible:
+
+```env
+FIREWALL_UI_LAYOUT=auto          # Foundation module-layout, else standalone
+# FIREWALL_UI_LAYOUT=standalone  # Larafire's own shell
+# FIREWALL_HOST_LAYOUT=layouts.app   # any Blade view that @yields content
+```
+
+On Foundation hosts, Larafire uses `<x-module-layout>` plus the host’s `x-page-header` / `x-stat-card` / form / table components and CSS — same look as the rest of admin. Avoid `vendor:publish --tag=larafire-views` unless you need local overrides.
+
 ### Foundation apps (`mrjthedifferent/laravel-foundation`)
 
 If Foundation is installed, `larafire:install` **auto-detects** it and creates a thin `Modules/Firewall` bridge (menu + permissions only) so the Firewall group appears in the Foundation sidebar and Role Permission UI.
@@ -23,7 +35,7 @@ php artisan larafire:install
 php artisan larafire:install --skip-foundation
 ```
 
-See [docs/foundation.md](docs/foundation.md) for sidebar parent, seeding, Gate/`can()` rules, and config collision notes.
+See [docs/foundation.md](docs/foundation.md) for sidebar parent, seeding, Gate/`can()` rules, layout inheritance, and config collision notes.
 
 The installer asks for **runtime** and **frontend**:
 
@@ -40,7 +52,7 @@ The installer asks for **runtime** and **frontend**:
 4. React (Inertia / SPA)  
 5. API only  
 
-The Firewall **admin UI is self-contained Blade**, so it works even when your app is Vue/React/Inertia. Blocked SPA/API requests get JSON (`{"error":"firewall_blocked"}`).
+The Firewall **admin UI is Blade** (host layout when available, otherwise self-contained), so it works even when your app is Vue/React/Inertia. Blocked SPA/API requests get JSON (`{"error":"firewall_blocked"}`).
 
 **Languages** (asked during install; English is always default):
 

@@ -8,6 +8,7 @@ use Larafire\Enums\RuntimeFlavor;
 use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
 use Larafire\Support\RuntimeManager;
+use Larafire\Support\UiLayout;
 
 class HelpCommand extends Command
 {
@@ -66,6 +67,9 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('Native binary', $runtime->binaryPath() ?: '—');
         $this->components->twoColumnDetail('Foundation', $foundation->present() ? 'detected' : 'not present');
         $this->components->twoColumnDetail('Modules/Firewall', is_dir($foundation->firewallModulePath()) ? 'present' : '—');
+        $ui = app(UiLayout::class);
+        $this->components->twoColumnDetail('UI layout', $ui->configured().' → '.$ui->driver());
+        $this->components->twoColumnDetail('Host components', $ui->deferComponentsToHost() ? 'yes (theme owns x-page-header…)' : 'package');
         $this->components->twoColumnDetail(
             'Languages',
             implode(', ', (array) config('firewall.languages.available', ['en']))
@@ -76,6 +80,7 @@ class HelpCommand extends Command
         $this->line('<fg=cyan;options=bold>Quick start</>');
         $this->components->bulletList([
             'php artisan larafire:install',
+            'FIREWALL_UI_LAYOUT=auto inherits Foundation / host chrome (or set a Blade layout view)',
             'Foundation apps: install auto-creates Modules/Firewall menu + permissions bridge',
             'Protects middleware groups from FIREWALL_MIDDLEWARE_GROUPS (default: web,mobile,api)',
             'See docs/foundation.md for sidebar + Spatie seeding details',

@@ -1,6 +1,7 @@
 <?php
 
 use Larafire\Support\FirewallAccess;
+use Larafire\Support\UiLayout;
 
 if (! function_exists('larafire_locale')) {
     function larafire_locale(): string
@@ -115,5 +116,44 @@ if (! function_exists('larafire_user_model')) {
         return (string) (config('firewall.user_model')
             ?? config('auth.providers.users.model')
             ?? \Illuminate\Foundation\Auth\User::class);
+    }
+}
+
+if (! function_exists('larafire_ui')) {
+    function larafire_ui(): UiLayout
+    {
+        return app(UiLayout::class);
+    }
+}
+
+if (! function_exists('larafire_layout')) {
+    /**
+     * Blade view name for Firewall page @extends (usually firewall::layouts.master).
+     */
+    function larafire_layout(): string
+    {
+        return 'firewall::layouts.master';
+    }
+
+}
+
+if (! function_exists('larafire_grid')) {
+    function larafire_grid(): string
+    {
+        return larafire_ui()->gridClass();
+    }
+}
+
+if (! function_exists('larafire_col')) {
+    function larafire_col(int $span = 12, ?int $md = null): string
+    {
+        return larafire_ui()->colClass($span, $md);
+    }
+}
+
+if (! function_exists('larafire_icon')) {
+    function larafire_icon(string $icon): string
+    {
+        return larafire_ui()->icon($icon);
     }
 }

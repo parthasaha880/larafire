@@ -11,18 +11,18 @@
     <x-page-header
         title="Add Firewall Rule"
         subtitle="Custom detection pattern used by the WAF middleware"
-        icon="ph-shield-plus"
+        icon="ph ph-shield-plus"
         :back-url="route('admin.firewall.rules.index')"
-        back-label="__('firewall::ui.back_to_list')" />
+        :back-label="__('firewall::ui.back_to_list')" />
 
     @include('firewall::rules._form')
 
     <div class="d-flex justify-content-between align-items-center">
         <a href="{{ route('admin.firewall.rules.index') }}" class="btn btn-outline-secondary">
-            <i class="ph-x me-1"></i>{{ __('firewall::ui.cancel') }}
+            <i class="{{ larafire_icon('ph-x') }} me-1"></i>{{ __('firewall::ui.cancel') }}
         </a>
         <x-primary-button class="px-5">
-            <i class="ph-floppy-disk me-1"></i> Save rule
+            <i class="{{ larafire_icon('ph-floppy-disk') }} me-1"></i> Save rule
         </x-primary-button>
     </div>
 
