@@ -4,6 +4,10 @@
     'tone' => 'primary',
 ])
 
+@php
+    $icon = larafire_icon($icon);
+@endphp
+
 <div {{ $attributes->class(['card mb-4']) }}>
     <div class="card-header">
         <div class="card-title d-flex align-items-center gap-2 mb-0 h6">

@@ -11,6 +11,10 @@
     'hero' => false,
 ])
 
+@php
+    $icon = larafire_icon($icon);
+@endphp
+
 <div class="card h-100 {{ $hero ? 'border-primary' : '' }}">
     <div class="card-body">
         <div class="d-flex align-items-start justify-content-between gap-2 mb-2">

@@ -6,6 +6,10 @@
     'backLabel' => null,
 ])
 
+@php
+    $icon = larafire_icon($icon);
+@endphp
+
 <div {{ $attributes->class(['d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4']) }}>
     <div class="d-flex align-items-start gap-3 min-w-0">
         @if ($icon)

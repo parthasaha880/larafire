@@ -12,17 +12,18 @@
     $totalCount = isset($data) ? ($isPaginator ? $data->total() : count($data)) : 0;
 @endphp
 
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-transparent border-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <h2 class="h6 mb-0">{{ $title }}</h2>
-            @if ($hasRows)
-                <span class="badge text-bg-light text-muted">{{ number_format($totalCount) }}</span>
-            @endif
+{{-- Universal list card: same structure Foundation hosts expect. --}}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">{{ $title }}</h2>
+        @if ($hasRows)
+            <span class="badge badge-secondary text-muted">{{ number_format($totalCount) }}</span>
+        @endif
+        <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
+            @isset($actions)
+                {{ $actions }}
+            @endisset
         </div>
-        @isset($actions)
-            <div class="d-flex align-items-center gap-2 flex-wrap">{{ $actions }}</div>
-        @endisset
     </div>
     <div class="card-body p-0">
         @if ($hasRows)

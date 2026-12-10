@@ -73,19 +73,19 @@
 
 <div class="{{ larafire_grid() }} mb-3">
     <div class="{{ larafire_col(3, 3) }}">
-        <x-stat-card label="Attacks" :value="locale_number($totals['attacks'])" icon="ph-warning-octagon" color="danger" />
+        <x-stat-card label="Attacks" :value="locale_number($totals['attacks'])" :icon="larafire_icon('ph-warning-octagon')" color="danger" />
     </div>
     <div class="{{ larafire_col(3, 3) }}">
-        <x-stat-card label="Blocked IPs" :value="locale_number($totals['blacklist'])" icon="ph-prohibit" color="warning" />
+        <x-stat-card label="Blocked IPs" :value="locale_number($totals['blacklist'])" :icon="larafire_icon('ph-prohibit')" color="warning" />
     </div>
     <div class="{{ larafire_col(3, 3) }}">
-        <x-stat-card label="High severity" :value="locale_number($totals['high'])" icon="ph-shield-warning" color="info" />
+        <x-stat-card label="High severity" :value="locale_number($totals['high'])" :icon="larafire_icon('ph-shield-warning')" color="info" />
     </div>
     <div class="{{ larafire_col(3, 3) }}">
         <x-stat-card
             label="WAF status"
             :value="$totals['waf_enabled'] ? 'On' : 'Off'"
-            icon="ph-shield-check"
+            :icon="larafire_icon('ph-shield-check')"
             :color="$totals['waf_enabled'] ? 'success' : 'danger'" />
     </div>
 </div>

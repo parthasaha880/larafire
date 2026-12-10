@@ -170,24 +170,36 @@ final class UiLayout
     }
 
     /**
-     * Normalize Phosphor icon classes for host themes that expect "ph ph-name".
+     * Normalize Phosphor icon classes for every host.
+     *
+     * Foundation / Phosphor 2 require BOTH the weight class and the glyph:
+     *   "ph ph-plus"  ✅    "ph-plus"  ❌ (blank icon)
      */
-    public function icon(string $icon): string
+    public function icon(?string $icon): string
     {
-        $icon = trim($icon);
+        $icon = trim((string) $icon);
 
         if ($icon === '') {
-            return $icon;
+            return 'ph ph-circle';
         }
 
-        if (str_contains($icon, ' ')) {
-            return $icon;
+        // Already normalized ("ph ph-plus", "ph-bold ph-plus", …).
+        if (preg_match('/\bph(?:-(?:bold|fill|light|thin|duotone))?\b/', $icon)
+            && preg_match('/\bph-[a-z0-9-]+\b/', $icon)) {
+            // Ensure the regular weight class "ph" is present when only "ph-name" + extras.
+            if (! preg_match('/(?:^|\s)ph(?:\s|$)/', $icon)
+                && ! preg_match('/\bph-(?:bold|fill|light|thin|duotone)\b/', $icon)) {
+                return 'ph '.$icon;
+            }
+
+            return preg_replace('/\s+/', ' ', $icon) ?? $icon;
         }
 
+        // Bare glyph: "ph-plus" or "plus"
         if (str_starts_with($icon, 'ph-')) {
             return 'ph '.$icon;
         }
 
-        return $icon;
+        return 'ph ph-'.$icon;
     }
 }

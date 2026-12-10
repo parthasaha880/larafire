@@ -52,7 +52,7 @@
         <x-stat-card
             label="WAF Status"
             :value="$stats['enabled'] ? 'On' : 'Off'"
-            icon="ph-shield-check"
+            :icon="larafire_icon('ph-shield-check')"
             :color="$stats['enabled'] ? 'success' : 'danger'"
             caption="Master protection switch" />
     </div>
@@ -60,7 +60,7 @@
         <x-stat-card
             label="Attacks Today"
             :value="locale_number($stats['logs_today'])"
-            icon="ph-warning-octagon"
+            :icon="larafire_icon('ph-warning-octagon')"
             color="danger"
             :caption="locale_number($stats['logs_hour']).' last hour'" />
         <span id="firewall-hour-count" class="visually-hidden">{{ locale_number($stats['logs_hour']) }}</span>
@@ -69,7 +69,7 @@
         <x-stat-card
             label="Blocked IPs"
             :value="locale_number($stats['blacklist'])"
-            icon="ph-prohibit"
+            :icon="larafire_icon('ph-prohibit')"
             color="warning"
             :caption="locale_number($stats['whitelist']).' whitelisted'" />
     </div>
@@ -77,7 +77,7 @@
         <x-stat-card
             label="Active Rules"
             :value="locale_number($stats['active_rules'])"
-            icon="ph-sliders-horizontal"
+            :icon="larafire_icon('ph-sliders-horizontal')"
             color="info"
             caption="Detection middleware" />
     </div>

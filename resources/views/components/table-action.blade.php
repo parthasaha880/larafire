@@ -6,13 +6,17 @@
     'title' => null,
 ])
 
+@php
+    $iconClass = $icon ? larafire_icon($icon) : null;
+@endphp
+
 @if ($href)
     <a {{ $attributes->merge([
         'href' => $href,
         'class' => 'btn btn-sm '.$class,
         'title' => $title,
     ]) }}>
-        @if ($icon)<i class="{{ larafire_icon($icon) }}"></i>@endif
+        @if ($iconClass)<i class="{{ $iconClass }}" aria-hidden="true"></i>@endif
         {{ $slot->isEmpty() ? $title : $slot }}
     </a>
 @else
@@ -21,7 +25,7 @@
         'class' => 'btn btn-sm '.$class,
         'title' => $title,
     ]) }}>
-        @if ($icon)<i class="{{ larafire_icon($icon) }}"></i>@endif
+        @if ($iconClass)<i class="{{ $iconClass }}" aria-hidden="true"></i>@endif
         {{ $slot->isEmpty() ? $title : $slot }}
     </button>
 @endif

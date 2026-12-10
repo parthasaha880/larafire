@@ -110,7 +110,7 @@
 <div class="lf-shell">
     <aside class="lf-sidebar">
         <a href="{{ route('admin.firewall.dashboard') }}" class="lf-brand">
-            <span class="lf-brand-mark"><i class="ph-shield-checkered"></i></span>
+            <span class="lf-brand-mark"><i class="{{ larafire_icon('ph-shield-checkered') }}" aria-hidden="true"></i></span>
             <span>
                 <span class="lf-brand-title d-block">Firewall</span>
                 <span class="lf-brand-sub">Larafire WAF</span>

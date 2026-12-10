@@ -26,7 +26,7 @@
 <form action="{{ route('admin.firewall.settings.update') }}" method="POST">
     @csrf
 
-    <x-form-section title="WAF master & channels" icon="ph-shield-checkered">
+    <x-form-section title="WAF master & channels" :icon="larafire_icon('ph-shield-checkered')">
         <div class="form-check form-switch mb-3">
             <input type="hidden" name="enabled" value="0">
             <input type="checkbox" class="form-check-input" name="enabled" id="firewall_enabled" value="1"
@@ -89,7 +89,7 @@
 
     <div class="{{ larafire_grid() }}">
         <div class="{{ larafire_col(6) }}">
-            <x-form-section title="Country restriction" icon="ph-globe-hemisphere-west">
+            <x-form-section title="Country restriction" :icon="larafire_icon('ph-globe-hemisphere-west')">
                 <div class="form-check form-switch mb-3">
                     <input type="hidden" name="middleware[country][enabled]" value="0">
                     <input type="checkbox" class="form-check-input"
@@ -130,7 +130,7 @@
         </div>
 
         <div class="{{ larafire_col(6) }}">
-            <x-form-section title="VPN / proxy restriction" icon="ph-shield-warning">
+            <x-form-section title="VPN / proxy restriction" :icon="larafire_icon('ph-shield-warning')">
                 <div class="form-check form-switch mb-3">
                     <input type="hidden" name="middleware[vpn][enabled]" value="0">
                     <input type="checkbox" class="form-check-input"
@@ -170,7 +170,7 @@
         </div>
 
         <div class="{{ larafire_col(6) }}">
-            <x-form-section title="Email notifications" icon="ph-envelope-simple">
+            <x-form-section title="Email notifications" :icon="larafire_icon('ph-envelope-simple')">
                 <div class="d-flex flex-wrap gap-1 mb-3">
                     <a href="{{ route('admin.firewall.report.show') }}" class="btn btn-sm btn-light border py-0">
                         <i class="{{ larafire_icon('ph-chart-bar') }} me-1"></i> View report
@@ -255,7 +255,7 @@
         </div>
 
         <div class="{{ larafire_col(6) }}">
-            <x-form-section title="Detection rules" icon="ph-sliders-horizontal">
+            <x-form-section title="Detection rules" :icon="larafire_icon('ph-sliders-horizontal')">
                 <div class="{{ larafire_grid() }}">
                     @foreach ($middleware as $name => $rule)
                         @if (in_array($name, ['country', 'vpn'], true))

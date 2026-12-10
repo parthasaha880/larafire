@@ -13,4 +13,8 @@ return [
     'filter' => 'Filter',
     'reset' => 'Reset',
     'no_records' => 'No records found.',
+    'enabled' => 'Enabled',
+    'disabled' => 'Disabled',
+    'generate_defaults' => 'Generate defaults',
+    'add_rule' => 'Add rule',
 ];

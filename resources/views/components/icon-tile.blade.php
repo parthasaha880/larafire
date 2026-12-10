@@ -5,6 +5,7 @@
 ])
 
 @php
+    // Use semantic color utilities only — host themes map these to brand colors.
     $toneClass = match ($tone) {
         'success' => 'text-success bg-success bg-opacity-10',
         'warning' => 'text-warning bg-warning bg-opacity-10',
@@ -14,16 +15,23 @@
         default => 'text-primary bg-primary bg-opacity-10',
     };
 
-    $sizeStyle = match ($size) {
-        'sm' => 'width:1.75rem;height:1.75rem;font-size:.85rem;',
-        'lg' => 'width:2.75rem;height:2.75rem;font-size:1.25rem;',
-        default => 'width:2rem;height:2rem;font-size:1rem;',
+    $sizeClass = match ($size) {
+        'sm' => 'larafire-icon-tile-sm',
+        'lg' => 'larafire-icon-tile-lg',
+        default => 'larafire-icon-tile-md',
     };
 @endphp
 
+{{--
+  Neutral icon tile. Prefer host CSS variables when present:
+  --bs-primary / --fd-accent fall back to currentColor + opacity backgrounds.
+--}}
 <span {{ $attributes->class([
     'larafire-icon-tile rounded d-inline-flex align-items-center justify-content-center flex-shrink-0',
+    $sizeClass,
     $toneClass,
-]) }} style="{{ $sizeStyle }}" role="presentation">
+]) }}
+    style="width:var(--larafire-icon-{{ $size }}, {{ $size === 'sm' ? '1.75rem' : ($size === 'lg' ? '2.75rem' : '2rem') }});height:var(--larafire-icon-{{ $size }}, {{ $size === 'sm' ? '1.75rem' : ($size === 'lg' ? '2.75rem' : '2rem') }});"
+    role="presentation">
     <i class="{{ larafire_icon($icon) }}"></i>
 </span>

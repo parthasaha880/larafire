@@ -39,18 +39,18 @@
     subtitle="Detection patterns that power SQLi, XSS, LFI, bots and more"
     icon="ph ph-shield-plus">
     <x-slot name="actions">
-        <div class="d-flex flex-wrap gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             @can('Generate Firewall Rules')
-                <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST">
+                <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="d-inline">
                     @csrf
-                    <button type="submit" class="btn btn-sm btn-light border">
-                        <i class="{{ larafire_icon('ph-magic-wand') }} me-1"></i> Generate defaults
+                    <button type="submit" class="btn btn-sm btn-light">
+                        <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ __('firewall::ui.generate_defaults') }}
                     </button>
                 </form>
             @endcan
             @can('Create Firewall Rule')
                 <a href="{{ route('admin.firewall.rules.create') }}" class="btn btn-sm btn-primary">
-                    <i class="{{ larafire_icon('ph-plus') }} me-1"></i> Add rule
+                    <i class="{{ larafire_icon('ph-plus') }}"></i>{{ __('firewall::ui.add_rule') }}
                 </a>
             @endcan
         </div>
@@ -121,7 +121,7 @@
         <x-stat-card
             label="Total Rules"
             :value="locale_number($stats['total'])"
-            icon="ph-stack"
+            :icon="larafire_icon('ph-stack')"
             color="info"
             :caption="locale_number($stats['defaults']).' defaults · '.locale_number($stats['custom']).' custom'" />
     </div>
@@ -129,7 +129,7 @@
         <x-stat-card
             label="Enabled"
             :value="locale_number($stats['enabled'])"
-            icon="ph-toggle-right"
+            :icon="larafire_icon('ph-toggle-right')"
             color="success"
             :caption="locale_number($stats['disabled']).' disabled'" />
     </div>
@@ -137,7 +137,7 @@
         <x-stat-card
             label="Block Rules"
             :value="locale_number($stats['block'])"
-            icon="ph-prohibit"
+            :icon="larafire_icon('ph-prohibit')"
             color="danger"
             caption="Deny matching traffic" />
     </div>
@@ -145,7 +145,7 @@
         <x-stat-card
             label="Allow Rules"
             :value="locale_number($stats['allow'])"
-            icon="ph-handshake"
+            :icon="larafire_icon('ph-handshake')"
             color="warning"
             caption="Trusted bots / referrers" />
     </div>
@@ -273,108 +273,79 @@
     </div>
 </x-search-card>
 
-<div class="card">
-    <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
-        <div class="d-flex align-items-center gap-2">
-            <x-firewall::icon-tile icon="ph-list-checks" size="sm" style="width:36px;height:36px;" />
-            <div>
-                <div class="fw-semibold">
-                    Rule catalog
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1">{{ locale_number($rules->total()) }}</span>
-                </div>
-                <div class="fs-xs text-muted">Enable, edit or remove individual detection patterns</div>
-            </div>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
+<x-table-view-pagination
+    title="Rule catalog"
+    :data="$rules"
+    empty-message="No rules match your filters."
+    empty-icon="ph ph-magnifying-glass">
+    <x-slot name="actions">
+        <x-table-actions>
             @can('Generate Firewall Rules')
-                <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST">
+                <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="d-inline">
                     @csrf
-                    <button type="submit" class="btn btn-sm btn-outline-primary">
-                        <i class="{{ larafire_icon('ph-magic-wand') }} me-1"></i> Generate defaults
+                    <button type="submit" class="btn btn-sm btn-light" title="{{ __('firewall::ui.generate_defaults') }}">
+                        <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ __('firewall::ui.generate_defaults') }}
                     </button>
                 </form>
             @endcan
             @can('Create Firewall Rule')
-                <a href="{{ route('admin.firewall.rules.create') }}" class="btn btn-sm btn-primary">
-                    <i class="{{ larafire_icon('ph-plus') }} me-1"></i> Add rule
-                </a>
+                <x-table-action
+                    :href="route('admin.firewall.rules.create')"
+                    icon="ph ph-plus"
+                    :title="__('firewall::ui.add_rule')" />
             @endcan
-        </div>
-    </div>
+        </x-table-actions>
+    </x-slot>
 
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th class="ps-3" style="width:48px;">#</th>
-                    <th>Group</th>
-                    <th>Name</th>
-                    <th>Action</th>
-                    <th>Match</th>
-                    <th>Pattern</th>
-                    <th>Status</th>
-                    <th class="text-end pe-3">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($rules as $rule)
-                <tr class="firewall-rule-row {{ $rule->is_enabled ? '' : 'opacity-60' }}" data-rule-id="{{ $rule->id }}">
-                    <td class="ps-3 text-muted small">{{ $rule->id }}</td>
-                    <td>
-                        <div class="d-flex align-items-center gap-2">
-                            <x-firewall::icon-tile
-                                :icon="$groupIcons[$rule->group] ?? 'ph-shield'"
-                                size="sm"
-                                style="width:28px;height:28px;font-size:.85rem;"
-                            />
-                            <div>
-                                <div class="fw-semibold fs-sm text-uppercase">{{ $rule->group }}</div>
-                                <div class="fs-xs text-muted text-truncate" style="max-width:140px;">
-                                    {{ $ruleLabels[$rule->group] ?? '' }}
-                                </div>
-                            </div>
-                        </div>
-                    </td>
-                    <td>
-                        <div class="fw-semibold fs-sm">{{ $rule->name }}</div>
-                        @if ($rule->is_default)
-                            <span class="badge bg-light text-muted border">Default</span>
-                        @else
-                            <span class="badge bg-info-subtle text-info border border-info-subtle">Custom</span>
-                        @endif
-                    </td>
-                    <td>
-                        @if ($rule->action === 'allow')
-                            <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                <i class="{{ larafire_icon('ph-check') }} me-1"></i>Allow
-                            </span>
-                        @else
-                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
-                                <i class="{{ larafire_icon('ph-prohibit') }} me-1"></i>Block
-                            </span>
-                        @endif
-                    </td>
-                    <td>
-                        <span class="badge bg-secondary-subtle text-secondary border">{{ $rule->match_type }}</span>
-                    </td>
-                    <td>
-                        <code class="fs-xs bg-body-tertiary px-2 py-1 rounded d-inline-block text-break" style="max-width:280px;">
-                            {{ \Illuminate\Support\Str::limit($rule->pattern, 56) }}
-                        </code>
-                    </td>
-                    <td class="firewall-rule-status">
-                        @if ($rule->is_enabled)
-                            <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                <span class="d-inline-block rounded-circle bg-success me-1" style="width:6px;height:6px;"></span>
-                                Enabled
-                            </span>
-                        @else
-                            <span class="badge bg-secondary-subtle text-secondary border">Disabled</span>
-                        @endif
-                    </td>
-                    <td class="text-end pe-3">
-                        <x-dropdown-menu>
-                            @can('Edit Firewall Rule')
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Group</th>
+            <th>Name</th>
+            <th>Action</th>
+            <th>Match</th>
+            <th>Pattern</th>
+            <th>Status</th>
+            <th class="text-end">{{ __('firewall::ui.actions') }}</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach ($rules as $rule)
+            <tr class="firewall-rule-row {{ $rule->is_enabled ? '' : 'opacity-60' }}" data-rule-id="{{ $rule->id }}">
+                <td class="text-muted small">{{ $rule->id }}</td>
+                <td>
+                    <div class="fw-semibold text-uppercase">{{ $rule->group }}</div>
+                    <div class="small text-muted text-truncate" style="max-width:11rem;">
+                        {{ $ruleLabels[$rule->group] ?? '' }}
+                    </div>
+                </td>
+                <td>
+                    <div class="fw-semibold">{{ $rule->name }}</div>
+                    @if ($rule->is_default)
+                        <span class="badge bg-light text-muted border">Default</span>
+                    @else
+                        <span class="badge bg-info-subtle text-info border border-info-subtle">Custom</span>
+                    @endif
+                </td>
+                <td>
+                    @if ($rule->action === 'allow')
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Allow</span>
+                    @else
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Block</span>
+                    @endif
+                </td>
+                <td>
+                    <span class="badge bg-secondary-subtle text-secondary border">{{ $rule->match_type }}</span>
+                </td>
+                <td>
+                    <code class="small">{{ \Illuminate\Support\Str::limit($rule->pattern, 56) }}</code>
+                </td>
+                <td class="firewall-rule-status">
+                    <x-status-badge :active="(bool) $rule->is_enabled" />
+                </td>
+                <td class="text-end">
+                    <x-dropdown-menu>
+                        @can('Edit Firewall Rule')
                             <button type="button"
                                 class="dropdown-item firewall-rule-toggle"
                                 data-url="{{ route('admin.firewall.rules.toggle', $rule) }}"
@@ -383,43 +354,22 @@
                                 <span class="firewall-rule-toggle-label">{{ $rule->is_enabled ? 'Disable' : 'Enable' }}</span>
                             </button>
                             <x-dropdown-link :url="route('admin.firewall.rules.edit', $rule)">
-                                <i class="{{ larafire_icon('ph-pencil-simple') }} me-2"></i> Edit
+                                <i class="{{ larafire_icon('ph-pencil-simple') }} me-2"></i>{{ __('firewall::ui.edit') }}
                             </x-dropdown-link>
-                            @endcan
-                            @can('Delete Firewall Rule')
+                        @endcan
+                        @can('Delete Firewall Rule')
                             <button type="button" class="dropdown-item text-danger swal-delete"
                                 data-url="{{ route('admin.firewall.rules.destroy', $rule) }}"
                                 data-text="Delete this firewall rule?">
-                                <i class="{{ larafire_icon('ph-trash') }} me-2"></i> Delete
+                                <i class="{{ larafire_icon('ph-trash') }} me-2"></i>{{ __('firewall::ui.delete') }}
                             </button>
-                            @endcan
-                        </x-dropdown-menu>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="8" class="text-center text-muted py-5">
-                        <i class="{{ larafire_icon('ph-magnifying-glass') }} fs-1 d-block mb-2 opacity-50"></i>
-                        No rules match your filters.
-                    </td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-
-    @if ($rules->hasPages() || $rules->total() > 0)
-        <div class="card-footer bg-transparent border-0 d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-            <div class="fs-sm text-muted">
-                Showing {{ locale_number($rules->firstItem() ?? 0) }}–{{ locale_number($rules->lastItem() ?? 0) }}
-                of {{ locale_number($rules->total()) }}
-            </div>
-            <div>
-                {{ $rules->withQueryString()->links() }}
-            </div>
-        </div>
-    @endif
-</div>
+                        @endcan
+                    </x-dropdown-menu>
+                </td>
+            </tr>
+        @endforeach
+    </tbody>
+</x-table-view-pagination>
 @endif
 @endsection
 
@@ -430,13 +380,8 @@
 document.addEventListener('DOMContentLoaded', function () {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-    const enabledBadge = () => `
-        <span class="badge bg-success-subtle text-success border border-success-subtle">
-            <span class="d-inline-block rounded-circle bg-success me-1" style="width:6px;height:6px;"></span>
-            Enabled
-        </span>`;
-
-    const disabledBadge = () => `<span class="badge bg-secondary-subtle text-secondary border">Disabled</span>`;
+    const enabledBadge = () => `<span class="badge border bg-success-subtle text-success border-success-subtle">{{ __('firewall::ui.enabled') }}</span>`;
+    const disabledBadge = () => `<span class="badge border bg-secondary-subtle text-secondary">{{ __('firewall::ui.disabled') }}</span>`;
 
     document.addEventListener('click', async function (event) {
         const button = event.target.closest('.firewall-rule-toggle');
