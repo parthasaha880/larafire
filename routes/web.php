@@ -8,6 +8,18 @@ use Larafire\Http\Controllers\FirewallReportController;
 use Larafire\Http\Controllers\FirewallRuleController;
 use Larafire\Http\Controllers\FirewallSettingsController;
 
+// Bundled chart library — works offline (no CDN / host vendor copy required).
+Route::get('larafire/assets/echarts.min.js', function () {
+    $path = dirname(__DIR__).DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'assets'.DIRECTORY_SEPARATOR.'js'.DIRECTORY_SEPARATOR.'echarts.min.js';
+
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, [
+        'Content-Type' => 'application/javascript; charset=UTF-8',
+        'Cache-Control' => 'public, max-age=2592000, immutable',
+    ]);
+})->name('larafire.assets.echarts');
+
 $prefix = trim((string) config('firewall.route_prefix', 'admin'), '/');
 $middleware = config('firewall.route_middleware', ['web', 'auth']);
 

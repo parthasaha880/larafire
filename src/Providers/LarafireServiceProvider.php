@@ -186,6 +186,10 @@ class LarafireServiceProvider extends ServiceProvider
         $this->publishes([
             $this->packagePath('stubs/foundation') => base_path('Modules/Firewall'),
         ], 'larafire-foundation');
+
+        $this->publishes([
+            $this->packagePath('resources/assets/js/echarts.min.js') => public_path('vendor/larafire/echarts.min.js'),
+        ], 'larafire-assets');
     }
 
     protected function registerMiddleware(): void

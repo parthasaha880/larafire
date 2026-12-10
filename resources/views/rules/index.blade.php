@@ -373,7 +373,7 @@
 
 @if ($ruleCount > 0)
 @push('scripts')
-<script src="{{ asset('assets/js/vendor/visualization/echarts/echarts.min.js') }}"></script>
+@include('firewall::partials.echarts-loader')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -454,40 +454,42 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    if (typeof echarts !== 'undefined') {
+    window.larafireLoadEcharts(function () {
         const el = document.getElementById('firewall-rules-group-chart');
-        if (el) {
-            const data = @json($groupChart);
-            const palette = ['#0369a1','#0ea5e9','#22c55e','#f59e0b','#ef4444','#8b5cf6','#14b8a6','#f97316','#64748b','#ec4899','#06b6d4','#84cc16'];
-            const chart = echarts.init(el);
-
-            chart.setOption({
-                tooltip: {
-                    trigger: 'item',
-                    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                    borderColor: 'transparent',
-                    textStyle: { color: '#f8fafc', fontSize: 13 },
-                    formatter: (p) => `${p.name}<br/>${p.value} rules (${p.percent}%)`,
-                },
-                legend: { type: 'scroll', bottom: 0, textStyle: { color: '#64748b', fontSize: 10 } },
-                series: [{
-                    type: 'pie',
-                    radius: ['42%', '68%'],
-                    center: ['50%', '42%'],
-                    itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 },
-                    label: { show: false },
-                    data: data.map((row, i) => ({
-                        name: row.name,
-                        value: row.value,
-                        itemStyle: { color: palette[i % palette.length] },
-                    })),
-                    animationDuration: 650,
-                }],
-            });
-
-            window.addEventListener('resize', () => chart.resize());
+        if (! el) {
+            return;
         }
-    }
+
+        const data = @json($groupChart);
+        const palette = ['#0369a1','#0ea5e9','#22c55e','#f59e0b','#ef4444','#8b5cf6','#14b8a6','#f97316','#64748b','#ec4899','#06b6d4','#84cc16'];
+        const chart = echarts.init(el);
+
+        chart.setOption({
+            tooltip: {
+                trigger: 'item',
+                backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                borderColor: 'transparent',
+                textStyle: { color: '#f8fafc', fontSize: 13 },
+                formatter: (p) => `${p.name}<br/>${p.value} rules (${p.percent}%)`,
+            },
+            legend: { type: 'scroll', bottom: 0, textStyle: { color: '#64748b', fontSize: 10 } },
+            series: [{
+                type: 'pie',
+                radius: ['42%', '68%'],
+                center: ['50%', '42%'],
+                itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 },
+                label: { show: false },
+                data: data.map((row, i) => ({
+                    name: row.name,
+                    value: row.value,
+                    itemStyle: { color: palette[i % palette.length] },
+                })),
+                animationDuration: 650,
+            }],
+        });
+
+        window.addEventListener('resize', () => chart.resize());
+    });
 });
 </script>
 @endpush

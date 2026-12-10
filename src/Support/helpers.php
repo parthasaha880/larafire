@@ -193,3 +193,45 @@ if (! function_exists('larafire_level_badge_class')) {
     }
 }
 
+if (! function_exists('larafire_echarts_src')) {
+    /**
+     * ECharts script URL — offline-first.
+     *
+     * Order: config override → published/public file → packaged route → CDN last resort.
+     */
+    function larafire_echarts_src(): string
+    {
+        $configured = trim((string) config('firewall.ui.echarts_src', ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        $candidates = [
+            'vendor/larafire/echarts.min.js',
+            'assets/js/vendor/visualization/echarts/echarts.min.js',
+            'assets/vendor/echarts/echarts.min.js',
+            'vendor/echarts/echarts.min.js',
+        ];
+
+        foreach ($candidates as $relative) {
+            if (is_file(public_path($relative))) {
+                return asset($relative);
+            }
+        }
+
+        $packageFile = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'assets'.DIRECTORY_SEPARATOR.'js'.DIRECTORY_SEPARATOR.'echarts.min.js';
+
+        if (is_file($packageFile)) {
+            try {
+                return route('larafire.assets.echarts');
+            } catch (\Throwable) {
+                // Routes may be unavailable during early boot; fall through.
+            }
+        }
+
+        return 'https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js';
+    }
+}
+
+
+

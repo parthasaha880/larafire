@@ -382,7 +382,7 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('assets/js/vendor/visualization/echarts/echarts.min.js') }}"></script>
+@include('firewall::partials.echarts-loader')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const useBanglaDigits = @json(larafire_is_bangla_locale());
@@ -630,10 +630,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    if (typeof echarts === 'undefined') {
-        return;
-    }
-
+    window.larafireLoadEcharts(function () {
     const trend = @json($trendChart);
     const rules = @json($ruleChart);
     const ips = @json($ipChart);
@@ -833,6 +830,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         window.addEventListener('resize', () => hourChart.resize());
     }
+    });
 });
 </script>
 @endpush

@@ -91,6 +91,8 @@ return [
         'own_components' => (($__fwOwnUi = env('FIREWALL_OWN_COMPONENTS')) === null
             ? 'auto'
             : (filter_var($__fwOwnUi, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $__fwOwnUi)),
+        // Optional ECharts URL override. Empty = offline package asset, then public/, CDN last.
+        'echarts_src' => env('FIREWALL_ECHARTS_SRC'),
     ],
 
     /*

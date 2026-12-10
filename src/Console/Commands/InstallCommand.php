@@ -385,6 +385,14 @@ class InstallCommand extends Command
             Artisan::call('vendor:publish', $params, $this->output);
         });
 
+        $this->components->task('Publishing chart assets (offline ECharts)', function (): void {
+            Artisan::call('vendor:publish', [
+                '--provider' => 'Larafire\\Providers\\LarafireServiceProvider',
+                '--tag' => 'larafire-assets',
+                '--force' => (bool) $this->option('force'),
+            ], $this->output);
+        });
+
         $publishViews = false;
 
         if ($this->input->isInteractive()) {
