@@ -157,3 +157,13 @@ if (! function_exists('larafire_icon')) {
         return larafire_ui()->icon($icon);
     }
 }
+
+if (! function_exists('larafire_uses_host_ui')) {
+    /**
+     * True when Firewall pages inherit host chrome/components.
+     */
+    function larafire_uses_host_ui(): bool
+    {
+        return larafire_ui()->usesHostChrome();
+    }
+}

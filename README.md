@@ -13,9 +13,9 @@ php artisan larafire:help        # commands & current status
 php artisan larafire:uninstall   # remove published assets / env keys
 ```
 
-### Universal layout (host theme)
+### Universal UI (any host theme)
 
-Firewall admin pages inherit the host app chrome when possible:
+Firewall admin pages are built to look native on **any** Blade host:
 
 ```env
 FIREWALL_UI_LAYOUT=auto          # Foundation module-layout, else standalone
@@ -23,7 +23,12 @@ FIREWALL_UI_LAYOUT=auto          # Foundation module-layout, else standalone
 # FIREWALL_HOST_LAYOUT=layouts.app   # any Blade view that @yields content
 ```
 
-On Foundation hosts, Larafire uses `<x-module-layout>` plus the host’s `x-page-header` / `x-stat-card` / form / table components and CSS — same look as the rest of admin. Avoid `vendor:publish --tag=larafire-views` unless you need local overrides.
+- Layout: host chrome when detected (`<x-module-layout>` on Foundation)
+- Components: host `x-page-header` / `x-stat-card` / forms when present; package fallbacks otherwise
+- Grids: `larafire_grid()` / `larafire_col()` ship dual CSS-grid + Bootstrap classes
+- Icons/tiles: `<x-firewall::icon-tile>` + `larafire_icon()` — no host-specific `fd-*` classes
+
+Avoid `vendor:publish --tag=larafire-views` unless you need local overrides.
 
 ### Foundation apps (`mrjthedifferent/laravel-foundation`)
 

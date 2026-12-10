@@ -61,11 +61,7 @@
     <div class="card-header">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div class="d-flex align-items-start gap-2">
-                @if (larafire_ui()->usesHostChrome())
-                    <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-folders') }}"></i></span>
-                @else
-                    <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-folders') }}"></i></span>
-                @endif
+                <x-firewall::icon-tile icon="ph-folders" size="sm" />
                 <div>
                     <div class="card-title mb-1 h6">Rule library</div>
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
@@ -103,9 +99,7 @@
 @if ($ruleCount === 0)
 <div class="card mb-4">
     <div class="card-body text-center py-5">
-        <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:64px;height:64px;">
-            <i class="ph-shield-plus fs-2"></i>
-        </div>
+        <x-firewall::icon-tile icon="ph-shield-plus" size="lg" class="mb-3" style="width:64px;height:64px;font-size:1.75rem;" />
         <h5 class="fw-bold mb-2">No firewall rules yet</h5>
         <p class="text-muted mb-4 mx-auto" style="max-width:420px;">
             Generate the built-in SQLi, XSS, LFI, URL scanner and bot defaults, then customize them to fit your app.
@@ -114,7 +108,7 @@
         <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="d-inline">
             @csrf
             <button type="submit" class="btn btn-primary px-4">
-                <i class="ph-magic-wand me-1"></i> Generate default rules
+                <i class="{{ larafire_icon('ph-magic-wand') }} me-1"></i> Generate default rules
             </button>
         </form>
         @endcan
@@ -157,80 +151,102 @@
     </div>
 </div>
 
-{{-- Group overview + chart --}}
-<div class="row g-3 mb-4">
-    <div class="col-lg-8">
+{{-- Group overview + chart — host grid so Foundation/Tailwind and Bootstrap both layout correctly --}}
+@php
+    $groupTotalMax = max(1, (int) collect($byGroup)->max('total'));
+@endphp
+<div class="{{ larafire_grid() }} mb-4">
+    <div class="{{ larafire_col(12, 8) }}">
         <div class="card h-100">
-            <div class="card-header bg-transparent border-0 pb-0">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="bg-primary bg-opacity-10 text-primary rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
-                        <i class="ph-folders"></i>
-                    </div>
-                    <div>
-                        <div class="fw-semibold">Rule groups</div>
-                        <div class="fs-xs text-muted">Click a group to filter the table</div>
-                    </div>
-                </div>
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <x-firewall::icon-tile icon="ph-folders" size="sm" />
+                <h2 class="card-title mb-0">Rule groups</h2>
+                <span class="text-muted small ms-auto d-none d-md-inline">Click a group to filter the table</span>
+                @if (request()->filled('group'))
+                    <a href="{{ request()->fullUrlWithQuery(['group' => null, 'page' => null]) }}" class="btn btn-sm btn-light">
+                        <i class="{{ larafire_icon('ph-x') }}"></i> Clear
+                    </a>
+                @endif
             </div>
             <div class="card-body">
-                <div class="row g-2">
+                <div class="{{ larafire_grid() }}">
                     @foreach ($byGroup as $row)
-                    @php
-                        $isActive = request('group') === $row->group;
-                        $icon = $groupIcons[$row->group] ?? 'ph-shield';
-                        $href = request()->fullUrlWithQuery(['group' => $isActive ? null : $row->group, 'page' => null]);
-                    @endphp
-                    <div class="col-6 col-md-4 col-xl-3">
-                        <a href="{{ $href }}" class="text-decoration-none">
-                            <div class="border rounded-3 p-3 h-100 transition-all {{ $isActive ? 'border-primary bg-primary bg-opacity-10' : 'bg-body-tertiary' }}"
-                                style="{{ $isActive ? '' : '' }}">
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <span class="rounded d-inline-flex align-items-center justify-content-center {{ $isActive ? 'bg-primary text-white' : 'bg-white text-primary' }}"
-                                        style="width:28px;height:28px;">
-                                        <i class="{{ $icon }}"></i>
-                                    </span>
-                                    <span class="fw-semibold fs-sm text-body text-truncate">
-                                        {{ strtoupper($row->group) }}
-                                    </span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-end">
-                                    <div>
-                                        <div class="fs-4 fw-bold lh-1 text-body">{{ locale_number($row->total) }}</div>
-                                        <div class="fs-xs text-muted">rules</div>
+                        @php
+                            $isActive = request('group') === $row->group;
+                            $icon = $groupIcons[$row->group] ?? 'ph-shield';
+                            $href = request()->fullUrlWithQuery(['group' => $isActive ? null : $row->group, 'page' => null]);
+                            $enabledPct = $row->total > 0
+                                ? (int) round(($row->enabled_count / $row->total) * 100)
+                                : 0;
+                            $sharePct = (int) round(($row->total / $groupTotalMax) * 100);
+                            $label = $ruleLabels[$row->group] ?? strtoupper($row->group);
+                        @endphp
+                        <div class="{{ larafire_col(6, 4) }}">
+                            <a href="{{ $href }}" class="text-decoration-none text-body d-block h-100">
+                                <div @class([
+                                    'card h-100 mb-0',
+                                    'border-primary' => $isActive,
+                                    'bg-primary bg-opacity-10' => $isActive,
+                                ])>
+                                    <div class="card-body py-3">
+                                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                                <x-firewall::icon-tile
+                                                    :icon="$icon"
+                                                    size="sm"
+                                                    :tone="$isActive ? 'info' : 'primary'"
+                                                    @class(['bg-primary text-white border-0' => $isActive])
+                                                />
+                                                <div class="min-w-0">
+                                                    <div class="fw-semibold text-uppercase text-truncate">{{ $row->group }}</div>
+                                                    <div class="small text-muted text-truncate" title="{{ $label }}">{{ $label }}</div>
+                                                </div>
+                                            </div>
+                                            @if ($isActive)
+                                                <span class="badge bg-primary flex-shrink-0">Active</span>
+                                            @endif
+                                        </div>
+
+                                        <div class="d-flex align-items-end justify-content-between gap-2 mb-2">
+                                            <div>
+                                                <div class="fs-4 fw-bold lh-1">{{ locale_number($row->total) }}</div>
+                                                <div class="small text-muted">rules</div>
+                                            </div>
+                                            <span @class([
+                                                'badge',
+                                                'bg-primary' => $isActive,
+                                                'bg-success-subtle text-success border border-success-subtle' => ! $isActive,
+                                            ])>
+                                                {{ locale_number($row->enabled_count) }} on · {{ locale_number($enabledPct) }}%
+                                            </span>
+                                        </div>
+
+                                        <div class="progress" style="height:6px;" title="Share of largest group">
+                                            <div @class(['progress-bar', 'bg-primary' => $isActive, 'bg-success' => ! $isActive])
+                                                role="progressbar"
+                                                style="width: {{ $sharePct }}%;"
+                                                aria-valuenow="{{ $sharePct }}"
+                                                aria-valuemin="0"
+                                                aria-valuemax="100"></div>
+                                        </div>
                                     </div>
-                                    <span class="badge {{ $isActive ? 'bg-primary' : 'bg-success-subtle text-success border border-success-subtle' }}">
-                                        {{ locale_number($row->enabled_count) }} on
-                                    </span>
                                 </div>
-                            </div>
-                        </a>
-                    </div>
+                            </a>
+                        </div>
                     @endforeach
                 </div>
-                @if (request()->filled('group'))
-                    <div class="mt-3">
-                        <a href="{{ request()->fullUrlWithQuery(['group' => null, 'page' => null]) }}" class="btn btn-sm btn-light border">
-                            <i class="ph-x me-1"></i> Clear group filter
-                        </a>
-                    </div>
-                @endif
             </div>
         </div>
     </div>
-    <div class="col-lg-4">
+
+    <div class="{{ larafire_col(12, 4) }}">
         <div class="card h-100">
-            <div class="card-header bg-transparent border-0 pb-0">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="bg-danger bg-opacity-10 text-danger rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
-                        <i class="ph-chart-pie-slice"></i>
-                    </div>
-                    <div>
-                        <div class="fw-semibold">Distribution</div>
-                        <div class="fs-xs text-muted">Rules by detector group</div>
-                    </div>
-                </div>
+            <div class="card-header d-flex align-items-center gap-2">
+                <x-firewall::icon-tile icon="ph-chart-pie-slice" size="sm" tone="danger" />
+                <h2 class="card-title mb-0">Distribution</h2>
             </div>
-            <div class="card-body pt-2">
+            <div class="card-body">
+                <div class="text-muted small mb-2">Rules by detector group</div>
                 <div id="firewall-rules-group-chart" style="height: 280px;"></div>
             </div>
         </div>
@@ -260,9 +276,7 @@
 <div class="card">
     <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
         <div class="d-flex align-items-center gap-2">
-            <div class="bg-primary bg-opacity-10 text-primary rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
-                <i class="ph-list-checks"></i>
-            </div>
+            <x-firewall::icon-tile icon="ph-list-checks" size="sm" style="width:36px;height:36px;" />
             <div>
                 <div class="fw-semibold">
                     Rule catalog
@@ -276,13 +290,13 @@
                 <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-outline-primary">
-                        <i class="ph-magic-wand me-1"></i> Generate defaults
+                        <i class="{{ larafire_icon('ph-magic-wand') }} me-1"></i> Generate defaults
                     </button>
                 </form>
             @endcan
             @can('Create Firewall Rule')
                 <a href="{{ route('admin.firewall.rules.create') }}" class="btn btn-sm btn-primary">
-                    <i class="ph-plus me-1"></i> Add rule
+                    <i class="{{ larafire_icon('ph-plus') }} me-1"></i> Add rule
                 </a>
             @endcan
         </div>
@@ -308,9 +322,11 @@
                     <td class="ps-3 text-muted small">{{ $rule->id }}</td>
                     <td>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="bg-primary bg-opacity-10 text-primary rounded d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:28px;height:28px;">
-                                <i class="{{ $groupIcons[$rule->group] ?? 'ph-shield' }}"></i>
-                            </span>
+                            <x-firewall::icon-tile
+                                :icon="$groupIcons[$rule->group] ?? 'ph-shield'"
+                                size="sm"
+                                style="width:28px;height:28px;font-size:.85rem;"
+                            />
                             <div>
                                 <div class="fw-semibold fs-sm text-uppercase">{{ $rule->group }}</div>
                                 <div class="fs-xs text-muted text-truncate" style="max-width:140px;">
@@ -330,11 +346,11 @@
                     <td>
                         @if ($rule->action === 'allow')
                             <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                <i class="ph-check me-1"></i>Allow
+                                <i class="{{ larafire_icon('ph-check') }} me-1"></i>Allow
                             </span>
                         @else
                             <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
-                                <i class="ph-prohibit me-1"></i>Block
+                                <i class="{{ larafire_icon('ph-prohibit') }} me-1"></i>Block
                             </span>
                         @endif
                     </td>
@@ -363,18 +379,18 @@
                                 class="dropdown-item firewall-rule-toggle"
                                 data-url="{{ route('admin.firewall.rules.toggle', $rule) }}"
                                 data-enabled="{{ $rule->is_enabled ? '1' : '0' }}">
-                                <i class="ph-toggle-{{ $rule->is_enabled ? 'left' : 'right' }} me-2 firewall-rule-toggle-icon"></i>
+                                <i class="{{ larafire_icon('ph-toggle-'.($rule->is_enabled ? 'left' : 'right')) }} me-2 firewall-rule-toggle-icon"></i>
                                 <span class="firewall-rule-toggle-label">{{ $rule->is_enabled ? 'Disable' : 'Enable' }}</span>
                             </button>
                             <x-dropdown-link :url="route('admin.firewall.rules.edit', $rule)">
-                                <i class="ph-pencil-simple me-2"></i> Edit
+                                <i class="{{ larafire_icon('ph-pencil-simple') }} me-2"></i> Edit
                             </x-dropdown-link>
                             @endcan
                             @can('Delete Firewall Rule')
                             <button type="button" class="dropdown-item text-danger swal-delete"
                                 data-url="{{ route('admin.firewall.rules.destroy', $rule) }}"
                                 data-text="Delete this firewall rule?">
-                                <i class="ph-trash me-2"></i> Delete
+                                <i class="{{ larafire_icon('ph-trash') }} me-2"></i> Delete
                             </button>
                             @endcan
                         </x-dropdown-menu>
@@ -383,7 +399,7 @@
                 @empty
                 <tr>
                     <td colspan="8" class="text-center text-muted py-5">
-                        <i class="ph-magnifying-glass fs-1 d-block mb-2 opacity-50"></i>
+                        <i class="{{ larafire_icon('ph-magnifying-glass') }} fs-1 d-block mb-2 opacity-50"></i>
                         No rules match your filters.
                     </td>
                 </tr>
@@ -470,7 +486,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 label.textContent = enabled ? 'Disable' : 'Enable';
             }
             if (icon) {
-                icon.className = `ph-toggle-${enabled ? 'left' : 'right'} me-2 firewall-rule-toggle-icon`;
+                icon.className = `ph ph-toggle-${enabled ? 'left' : 'right'} me-2 firewall-rule-toggle-icon`;
             }
 
             const statusCell = row.querySelector('.firewall-rule-status');

@@ -41,16 +41,20 @@ FIREWALL_UI_LAYOUT=auto
 # FIREWALL_OWN_COMPONENTS=false
 ```
 
-### Host CSS / components
+### Universal UI contract
 
-Firewall pages intentionally reuse Foundation UI primitives so they look like the rest of admin:
+Firewall admin markup is host-agnostic:
 
-- `<x-module-layout>` chrome
-- `<x-page-header>`, `<x-stat-card>`, `<x-form-section>`, `<x-search-card>`, tables
-- Host grid utilities (`grid grid-cols-12`, `col-span-*`)
-- Standard `card` / `badge` / `btn` / `progress` (no Larafire-only skins)
+| Concern | Approach |
+|---------|----------|
+| Chrome | `FIREWALL_UI_LAYOUT=auto` → Foundation `<x-module-layout>` or standalone |
+| Shared widgets | Host owns unprefixed `x-page-header` / `x-stat-card` / … when present |
+| Package primitives | Always `<x-firewall::icon-tile>` (no Foundation-only `fd-*`) |
+| Grids | `larafire_grid()` / `larafire_col()` emit **both** CSS-grid and Bootstrap classes |
+| Icons | `larafire_icon('ph-name')` → `ph ph-name` |
+| Skin | Standard `card` / `badge` / `btn` / `progress` only |
 
-Do **not** publish Larafire views on Foundation hosts unless you need local overrides — published copies freeze old package CSS.
+Do **not** publish Larafire views on Foundation hosts unless you need local overrides — published copies freeze old markup.
 
 ## Automatic bridge (`larafire:install`)
 

@@ -142,22 +142,31 @@ final class UiLayout
         return app(FoundationDetector::class)->present();
     }
 
-    public function gridClass(): string
+    /**
+     * Dual utility classes so both CSS-grid hosts (Foundation/Tailwind)
+     * and Bootstrap hosts layout correctly without branching in every view.
+     */
+    public function gridClass(string $gap = '4'): string
     {
-        return $this->usesHostChrome() ? 'grid grid-cols-12 gap-4' : 'row g-3';
+        return "larafire-grid grid grid-cols-12 gap-{$gap} row g-3";
     }
 
+    /**
+     * Dual column classes for any host.
+     *
+     * Mobile is always full width; `$md` is the desktop span (1–12).
+     * `$span` is kept for call-site readability and equals `$md` when omitted.
+     */
     public function colClass(int $span = 12, ?int $md = null): string
     {
-        $md ??= $span;
+        $md = max(1, min(12, $md ?? $span));
 
-        if ($this->usesHostChrome()) {
-            return $md >= 12
-                ? 'col-span-12'
-                : "col-span-12 md:col-span-{$md}";
+        if ($md >= 12) {
+            return 'larafire-col col-span-12 col-12';
         }
 
-        return $md >= 12 ? 'col-12' : "col-md-{$md}";
+        // CSS-grid/Tailwind + Bootstrap together → whichever the host ships wins.
+        return "larafire-col col-span-12 md:col-span-{$md} col-12 col-md-{$md}";
     }
 
     /**

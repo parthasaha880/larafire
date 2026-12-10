@@ -16,40 +16,47 @@
 <div class="{{ larafire_grid() }}">
     <div class="{{ larafire_col(12, 6) }}">
         <div class="card">
-            <div class="card-header py-2 fw-semibold">Request</div>
+            <div class="card-header d-flex align-items-center gap-2">
+                <x-firewall::icon-tile icon="ph-info" size="sm" />
+                <h2 class="card-title mb-0">Request</h2>
+            </div>
             <div class="card-body">
-                <dl class="row mb-0 fs-sm">
-                    <dt class="col-sm-4 text-muted">Time</dt>
-                    <dd class="col-sm-8">{{ $log->created_at }}</dd>
-                    <dt class="col-sm-4 text-muted">IP</dt>
-                    <dd class="col-sm-8 font-monospace">{{ $log->ip }}</dd>
-                    <dt class="col-sm-4 text-muted">Rule</dt>
-                    <dd class="col-sm-8">{{ $ruleLabel }}</dd>
-                    <dt class="col-sm-4 text-muted">Level</dt>
-                    <dd class="col-sm-8">{{ $log->level }}</dd>
-                    <dt class="col-sm-4 text-muted">Method</dt>
-                    <dd class="col-sm-8">{{ $log->method }}</dd>
-                    <dt class="col-sm-4 text-muted">Response</dt>
-                    <dd class="col-sm-8">{{ $log->response_code }}</dd>
-                    <dt class="col-sm-4 text-muted">User</dt>
-                    <dd class="col-sm-8">{{ $log->user?->name ?? '—' }}</dd>
-                    <dt class="col-sm-4 text-muted">URL</dt>
-                    <dd class="col-sm-8 text-break">{{ $log->url }}</dd>
-                    <dt class="col-sm-4 text-muted">User agent</dt>
-                    <dd class="col-sm-8 text-break">{{ $log->user_agent }}</dd>
-                </dl>
+                <div class="d-flex flex-column gap-3 small">
+                    @foreach ([
+                        'Time' => $log->created_at,
+                        'IP' => $log->ip,
+                        'Rule' => $ruleLabel,
+                        'Level' => $log->level,
+                        'Method' => $log->method,
+                        'Response' => $log->response_code,
+                        'User' => $log->user?->name ?? '—',
+                        'URL' => $log->url,
+                        'User agent' => $log->user_agent,
+                    ] as $label => $value)
+                        <div class="d-flex flex-wrap gap-2">
+                            <div class="text-muted" style="min-width:7rem;">{{ $label }}</div>
+                            <div @class(['text-break flex-grow-1', 'font-monospace' => $label === 'IP'])>{{ $value }}</div>
+                        </div>
+                    @endforeach
+                </div>
             </div>
         </div>
     </div>
     <div class="{{ larafire_col(12, 6) }}">
         <div class="card mb-3">
-            <div class="card-header py-2 fw-semibold">Payload</div>
+            <div class="card-header d-flex align-items-center gap-2">
+                <x-firewall::icon-tile icon="ph-brackets-curly" size="sm" tone="warning" />
+                <h2 class="card-title mb-0">Payload</h2>
+            </div>
             <div class="card-body">
                 <pre class="bg-body-tertiary p-3 rounded small mb-0" style="max-height:280px;overflow:auto;">{{ json_encode($log->request, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
             </div>
         </div>
         <div class="card">
-            <div class="card-header py-2 fw-semibold">Headers</div>
+            <div class="card-header d-flex align-items-center gap-2">
+                <x-firewall::icon-tile icon="ph-list-dashes" size="sm" tone="info" />
+                <h2 class="card-title mb-0">Headers</h2>
+            </div>
             <div class="card-body">
                 <pre class="bg-body-tertiary p-3 rounded small mb-0" style="max-height:280px;overflow:auto;">{{ json_encode($log->headers, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
             </div>

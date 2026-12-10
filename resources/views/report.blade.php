@@ -53,21 +53,21 @@
 
 <div class="card mb-3">
     <div class="card-body py-3">
-        <form method="GET" action="{{ route('admin.firewall.report.show') }}" class="row g-2 align-items-end">
-            <div class="col-sm-4 col-md-3">
-                {!! Form::label('days', 'Period (days)', ['class' => 'form-label fs-sm mb-1']) !!}
-                {!! Form::number('days', $report['period_days'], ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90]) !!}
-            </div>
-            <div class="col-auto">
-                <button type="submit" class="btn btn-sm btn-light border">Refresh</button>
-            </div>
-            <div class="col-auto ms-sm-auto">
-                <div class="fs-xs text-muted">
-                    {{ $report['from']->format('M j, Y') }} – {{ $report['to']->format('M j, Y') }}
-                    · Generated {{ $report['generated_at']->diffForHumans() }}
+        <div class="d-flex flex-wrap align-items-end gap-2">
+            <form method="GET" action="{{ route('admin.firewall.report.show') }}" class="d-flex flex-wrap align-items-end gap-2 flex-grow-1">
+                <div style="min-width: 8rem;">
+                    {!! Form::label('days', 'Period (days)', ['class' => 'form-label fs-sm mb-1']) !!}
+                    {!! Form::number('days', $report['period_days'], ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90]) !!}
                 </div>
+                <div>
+                    <button type="submit" class="btn btn-sm btn-light border">Refresh</button>
+                </div>
+            </form>
+            <div class="ms-sm-auto fs-xs text-muted">
+                {{ $report['from']->format('M j, Y') }} – {{ $report['to']->format('M j, Y') }}
+                · Generated {{ $report['generated_at']->diffForHumans() }}
             </div>
-        </form>
+        </div>
     </div>
 </div>
 
@@ -97,7 +97,7 @@
         <div class="fs-xs text-muted">Executive takeaways for this reporting window</div>
     </div>
     <div class="card-body pt-0">
-        <div class="row g-2">
+        <div class="{{ larafire_grid() }}">
             @foreach ($report['highlights'] as $fact)
                 @php
                     $tone = match ($fact['tone'] ?? 'info') {
@@ -107,7 +107,7 @@
                         default => 'border-primary-subtle bg-primary-subtle bg-opacity-10',
                     };
                 @endphp
-                <div class="col-md-6 col-xl-4">
+                <div class="{{ larafire_col(12, 4) }}">
                     <div class="border rounded-3 h-100 p-3 {{ $tone }}">
                         <div class="fs-xs text-uppercase text-muted fw-semibold mb-1">{{ $fact['label'] }}</div>
                         <div class="fw-bold">{{ $fact['value'] }}</div>
@@ -120,8 +120,8 @@
 </div>
 @endif
 
-<div class="row g-3 mb-3">
-    <div class="col-lg-6">
+<div class="{{ larafire_grid() }} mb-3">
+    <div class="{{ larafire_col(12, 6) }}">
         <div class="card h-100">
             <div class="card-header bg-transparent py-3">
                 <div class="fw-semibold">Top rules</div>
@@ -151,7 +151,7 @@
             </div>
         </div>
     </div>
-    <div class="col-lg-6">
+    <div class="{{ larafire_col(12, 6) }}">
         <div class="card h-100">
             <div class="card-header bg-transparent py-3">
                 <div class="fw-semibold">Top attacking IPs</div>

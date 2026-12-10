@@ -94,8 +94,8 @@
         </div>
     </div>
     <div class="card-body">
-        <div class="row g-4 align-items-center mb-4">
-            <div class="col-md-4 col-lg-3">
+        <div class="{{ larafire_grid() }} align-items-center mb-4">
+            <div class="{{ larafire_col(12, 4) }}">
                 <div class="d-flex align-items-baseline gap-2 mb-2">
                     <span class="display-6 fw-bold mb-0">{{ locale_number($health['score']) }}</span>
                     <span class="text-muted">/ 100</span>
@@ -111,7 +111,7 @@
                     <span class="fw-semibold text-body" id="firewall-live-pressure">{{ locale_number($stats['logs_hour']) }}</span>/hr
                 </div>
             </div>
-            <div class="col-md-8 col-lg-9">
+            <div class="{{ larafire_col(12, 8) }}">
                 <div class="{{ larafire_grid() }}">
                     @foreach ($health['checks'] as $check)
                         @php
@@ -158,11 +158,7 @@
             <div class="card-header">
                 <div class="d-flex align-items-center justify-content-between gap-2">
                     <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
-                        @if (larafire_ui()->usesHostChrome())
-                            <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-chart-line-up') }}"></i></span>
-                        @else
-                            <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-chart-line-up') }}"></i></span>
-                        @endif
+                        <x-firewall::icon-tile icon="ph-chart-line-up" size="sm" />
                         Attack trend
                     </div>
                     <span class="badge bg-light text-muted border">14-day</span>
@@ -179,11 +175,7 @@
             <div class="card-header">
                 <div class="d-flex align-items-center justify-content-between gap-2">
                     <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
-                        @if (larafire_ui()->usesHostChrome())
-                            <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-chart-pie-slice') }}"></i></span>
-                        @else
-                            <span class="rounded d-inline-flex align-items-center justify-content-center text-danger bg-danger bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-chart-pie-slice') }}"></i></span>
-                        @endif
+                        <x-firewall::icon-tile icon="ph-chart-pie-slice" size="sm" tone="danger" />
                         By severity
                     </div>
                     <span class="badge bg-light text-muted border">Levels</span>
@@ -202,11 +194,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
-                    @if (larafire_ui()->usesHostChrome())
-                        <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-target') }}"></i></span>
-                    @else
-                        <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-target') }}"></i></span>
-                    @endif
+                    <x-firewall::icon-tile icon="ph-target" size="sm" />
                     Attacks by rule
                 </div>
                 <div class="text-muted small mb-0 mt-1">Which WAF rules fire most</div>
@@ -220,11 +208,7 @@
         <div class="card h-100">
             <div class="card-header">
                 <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
-                    @if (larafire_ui()->usesHostChrome())
-                        <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-globe') }}"></i></span>
-                    @else
-                        <span class="rounded d-inline-flex align-items-center justify-content-center text-warning bg-warning bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-globe') }}"></i></span>
-                    @endif
+                    <x-firewall::icon-tile icon="ph-globe" size="sm" tone="warning" />
                     Top attacking IPs
                 </div>
                 <div class="text-muted small mb-0 mt-1">Highest hit volume sources</div>
@@ -239,11 +223,7 @@
 <div class="card mb-4">
     <div class="card-header">
         <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
-            @if (larafire_ui()->usesHostChrome())
-                <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-clock-afternoon') }}"></i></span>
-            @else
-                <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-clock-afternoon') }}"></i></span>
-            @endif
+            <x-firewall::icon-tile icon="ph-clock-afternoon" size="sm" />
             Hourly attack pattern
         </div>
         <div class="text-muted small mb-0 mt-1">Distribution by hour of day (last 7 days)</div>
@@ -260,11 +240,7 @@
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <div>
                         <div class="card-title mb-0 h6 d-flex align-items-center gap-2">
-                            @if (larafire_ui()->usesHostChrome())
-                                <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon('ph-broadcast') }}"></i></span>
-                            @else
-                                <span class="rounded d-inline-flex align-items-center justify-content-center text-danger bg-danger bg-opacity-10" style="width:2rem;height:2rem;"><i class="{{ larafire_icon('ph-broadcast') }}"></i></span>
-                            @endif
+                            <x-firewall::icon-tile icon="ph-broadcast" size="sm" tone="danger" />
                             Live attacks
                             <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Live</span>
                         </div>

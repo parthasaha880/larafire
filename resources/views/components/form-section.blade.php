@@ -1,16 +1,14 @@
-@props(['title' => '', 'icon' => 'ph-shield-checkered'])
+@props([
+    'title' => '',
+    'icon' => 'ph-shield-checkered',
+    'tone' => 'primary',
+])
 
-<div class="card mb-3">
+<div {{ $attributes->class(['card mb-4']) }}>
     <div class="card-header">
         <div class="card-title d-flex align-items-center gap-2 mb-0 h6">
-            @if (larafire_ui()->usesHostChrome())
-                <span class="fd-icon-tile fd-icon-tile-sm"><i class="{{ larafire_icon($icon) }}"></i></span>
-            @else
-                <span class="rounded d-inline-flex align-items-center justify-content-center text-primary bg-primary bg-opacity-10" style="width:2rem;height:2rem;">
-                    <i class="{{ larafire_icon($icon) }}"></i>
-                </span>
-            @endif
-            {{ $title }}
+            <x-firewall::icon-tile :icon="$icon" :tone="$tone" size="sm" />
+            <span>{{ $title }}</span>
         </div>
     </div>
     <div class="card-body">

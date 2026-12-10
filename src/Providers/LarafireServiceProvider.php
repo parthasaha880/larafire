@@ -124,8 +124,9 @@ class LarafireServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom($this->packagePath('lang'), $this->nameLower);
         $this->loadJsonTranslationsFrom($this->packagePath('lang'));
 
-        // Always available as <x-firewall::…>. Unprefixed <x-page-header> etc. are
-        // registered only in standalone mode so host themes (Foundation) keep ownership.
+        // Always available as <x-firewall::…> (universal package primitives).
+        // Unprefixed <x-page-header> etc. are registered only in standalone mode
+        // so host themes (Foundation) keep ownership of shared component names.
         Blade::anonymousComponentPath($this->packagePath('resources/views/components'), 'firewall');
 
         if (! app(UiLayout::class)->deferComponentsToHost()) {

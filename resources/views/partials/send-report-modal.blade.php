@@ -10,7 +10,7 @@
                 <div class="d-flex align-items-start gap-3">
                     <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
                         style="width:44px;height:44px;background:rgba(3,105,161,.12);color:#0369a1;">
-                        <i class="ph-paper-plane-tilt fs-4"></i>
+                        <i class="{{ larafire_icon('ph-paper-plane-tilt') }} fs-4"></i>
                     </div>
                     <div class="min-w-0">
                         <h5 class="modal-title fw-bold mb-1" id="firewall-send-report-title">Send firewall report</h5>
@@ -30,40 +30,34 @@
 
                 <div class="modal-body px-4 py-3">
                     <div class="fs-xs text-muted text-uppercase fw-semibold mb-2">Delivery format</div>
-                    <div class="row g-2" id="firewall-report-format-options">
-                        <div class="col-12">
+                    <div class="d-flex flex-column gap-2" id="firewall-report-format-options">
                             <label class="firewall-format-option active">
                                 <input type="radio" name="format" value="both" class="d-none" checked>
-                                <span class="firewall-format-option-icon"><i class="ph-files"></i></span>
+                                <span class="firewall-format-option-icon"><i class="{{ larafire_icon('ph-files') }}"></i></span>
                                 <span class="firewall-format-option-body">
                                     <span class="fw-semibold d-block">HTML + PDF</span>
                                     <span class="fs-xs text-muted">Full report in the email body with a PDF attachment</span>
                                 </span>
-                                <span class="firewall-format-option-check"><i class="ph-check-circle"></i></span>
+                                <span class="firewall-format-option-check"><i class="{{ larafire_icon('ph-check-circle') }}"></i></span>
                             </label>
-                        </div>
-                        <div class="col-12">
                             <label class="firewall-format-option">
                                 <input type="radio" name="format" value="html" class="d-none">
-                                <span class="firewall-format-option-icon"><i class="ph-code"></i></span>
+                                <span class="firewall-format-option-icon"><i class="{{ larafire_icon('ph-code') }}"></i></span>
                                 <span class="firewall-format-option-body">
                                     <span class="fw-semibold d-block">HTML only</span>
                                     <span class="fs-xs text-muted">Formatted report in the email body, no attachment</span>
                                 </span>
-                                <span class="firewall-format-option-check"><i class="ph-check-circle"></i></span>
+                                <span class="firewall-format-option-check"><i class="{{ larafire_icon('ph-check-circle') }}"></i></span>
                             </label>
-                        </div>
-                        <div class="col-12">
                             <label class="firewall-format-option">
                                 <input type="radio" name="format" value="pdf" class="d-none">
-                                <span class="firewall-format-option-icon"><i class="ph-file-pdf"></i></span>
+                                <span class="firewall-format-option-icon"><i class="{{ larafire_icon('ph-file-pdf') }}"></i></span>
                                 <span class="firewall-format-option-body">
                                     <span class="fw-semibold d-block">PDF only</span>
                                     <span class="fs-xs text-muted">Short note in the email with the PDF attached</span>
                                 </span>
-                                <span class="firewall-format-option-check"><i class="ph-check-circle"></i></span>
+                                <span class="firewall-format-option-check"><i class="{{ larafire_icon('ph-check-circle') }}"></i></span>
                             </label>
-                        </div>
                     </div>
 
                     <div class="mt-3 p-3 rounded-3 border bg-body-tertiary">
@@ -79,7 +73,7 @@
                 <div class="modal-footer border-0 px-4 pb-4 pt-0 gap-2">
                     <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary px-4" @disabled($recipients === [])>
-                        <i class="ph-paper-plane-tilt me-1"></i> Send report
+                        <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> Send report
                     </button>
                 </div>
             </form>
