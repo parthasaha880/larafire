@@ -83,28 +83,46 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Middleware groups (informational)
+    | Middleware groups to protect
     |--------------------------------------------------------------------------
     |
-    | Attach WAF in the host app bootstrap/app.php via prependToGroup('web'|'api').
-    | Laravel 12 rebuilds middleware groups after providers boot.
+    | Any Laravel middleware group names: web, mobile, api, admin, sanctum, …
+    | Comma-separated via FIREWALL_MIDDLEWARE_GROUPS, or a PHP array.
+    |
+    | When auto_attach is true, Larafire prepends Firewall to these groups.
+    | You can still wire them manually in bootstrap/app.php if you prefer.
     |
     */
-    'middleware_groups' => ['web', 'api'],
+    'middleware_groups' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('FIREWALL_MIDDLEWARE_GROUPS', 'web,mobile,api'))
+    ))),
+
+    'auto_attach_middleware' => (bool) env('FIREWALL_AUTO_ATTACH', true),
 
     /*
     |--------------------------------------------------------------------------
     | Request channels protected by the firewall
     |--------------------------------------------------------------------------
     |
-    | web / mobile / api. Disabled channels skip WAF checks even when enabled.
+    | Not a closed list. web/mobile/api are defaults only.
+    | Any channel name works via X-Client-Channel (admin, pos, kiosk, …).
+    |
+    | unknown_channels:
+    |   protect — new/unlisted channels are still scanned (default)
+    |   skip    — unlisted channels bypass the WAF
     |
     */
     'channels' => [
         'web' => (bool) env('FIREWALL_CHANNEL_WEB', true),
         'mobile' => (bool) env('FIREWALL_CHANNEL_MOBILE', true),
         'api' => (bool) env('FIREWALL_CHANNEL_API', true),
+        // Add more anytime, e.g.:
+        // 'admin' => true,
+        // 'pos' => true,
     ],
+
+    'unknown_channels' => env('FIREWALL_UNKNOWN_CHANNELS', 'protect'),
 
     /*
     |--------------------------------------------------------------------------

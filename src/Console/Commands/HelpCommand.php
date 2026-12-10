@@ -58,13 +58,16 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('Frontend stack', (string) config('firewall.frontend.stack', 'auto'));
         $this->components->twoColumnDetail('Detected frontend', $frontends->resolve()->label());
         $this->components->twoColumnDetail('Admin prefix', '/'.trim((string) config('firewall.route_prefix', 'admin'), '/').'/firewall');
+        $this->components->twoColumnDetail('Middleware groups', implode(', ', (array) config('firewall.middleware_groups', [])));
+        $this->components->twoColumnDetail('Auto-attach', config('firewall.auto_attach_middleware', true) ? 'yes' : 'no');
         $this->components->twoColumnDetail('Native binary', $runtime->binaryPath() ?: '—');
         $this->newLine();
 
         $this->line('<fg=cyan;options=bold>Quick start</>');
         $this->components->bulletList([
             'php artisan larafire:install',
-            'Prepend \\Larafire\\Http\\Middleware\\Firewall to web + api groups in bootstrap/app.php',
+            'Protects middleware groups from FIREWALL_MIDDLEWARE_GROUPS (default: web,mobile,api)',
+            'Add custom groups/channels in config/firewall.php as needed',
             'Open /admin/firewall',
             'php artisan larafire:uninstall   # when removing',
         ]);

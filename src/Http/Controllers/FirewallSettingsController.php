@@ -31,6 +31,28 @@ class FirewallSettingsController extends Controller
         $channels = $config->channels();
         $report = $reports->reportSettings();
 
+        // Surface channels seen in logs even if not preconfigured.
+        try {
+            $seen = \Larafire\Models\FirewallLog::query()
+                ->whereNotNull('channel')
+                ->distinct()
+                ->orderBy('channel')
+                ->pluck('channel')
+                ->map(fn ($c) => strtolower((string) $c))
+                ->filter()
+                ->all();
+
+            foreach ($seen as $name) {
+                if (! array_key_exists($name, $channels)) {
+                    $channels[$name] = $config->channelEnabled($name);
+                }
+            }
+        } catch (\Throwable) {
+            // Migrations may not have run yet.
+        }
+
+        $customChannelNames = array_values(array_diff(array_keys($channels), ['web', 'mobile', 'api']));
+
         return view('firewall::settings', [
             'enabled' => $config->enabled(),
             'notifyMail' => $mail['enabled'],
@@ -38,6 +60,8 @@ class FirewallSettingsController extends Controller
             'middleware' => $overrides,
             'ruleLabels' => $config->ruleLabels(),
             'channels' => $channels,
+            'customChannelNames' => $customChannelNames,
+            'unknownChannels' => $config->unknownChannelsPolicy(),
             'reportScheduleEnabled' => $report['schedule_enabled'],
             'reportFrequency' => $report['frequency'],
             'reportTime' => $report['time'],
@@ -66,10 +90,26 @@ class FirewallSettingsController extends Controller
         FirewallSetting::putValue('enabled', ['value' => (bool) $data['enabled']]);
 
         $channelInput = (array) ($data['channels'] ?? []);
-        FirewallSetting::putValue('channels', [
-            'web' => (bool) ($channelInput['web'] ?? false),
-            'mobile' => (bool) ($channelInput['mobile'] ?? false),
-            'api' => (bool) ($channelInput['api'] ?? false),
+        $channels = [];
+
+        foreach ($channelInput as $name => $enabled) {
+            $key = strtolower(trim((string) $name));
+
+            if ($key === '' || ! preg_match('/^[a-z][a-z0-9_-]*$/', $key)) {
+                continue;
+            }
+
+            $channels[$key] = (bool) $enabled;
+        }
+
+        // Keep defaults present even if unchecked somehow.
+        foreach (['web', 'mobile', 'api'] as $default) {
+            $channels[$default] = (bool) ($channels[$default] ?? false);
+        }
+
+        FirewallSetting::putValue('channels', $channels);
+        FirewallSetting::putValue('unknown_channels', [
+            'mode' => (string) ($data['unknown_channels'] ?? 'protect'),
         ]);
 
         foreach ($middlewareInput as $name => $settings) {

@@ -33,9 +33,9 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'vpn_block_proxy' => ['nullable', 'boolean'],
             'vpn_block_hosting' => ['nullable', 'boolean'],
             'channels' => ['nullable', 'array'],
-            'channels.web' => ['nullable', 'boolean'],
-            'channels.mobile' => ['nullable', 'boolean'],
-            'channels.api' => ['nullable', 'boolean'],
+            'channels.*' => ['nullable', 'boolean'],
+            'custom_channels' => ['nullable', 'string', 'max:500'],
+            'unknown_channels' => ['nullable', Rule::in(['protect', 'skip'])],
             'report_schedule_enabled' => ['nullable', 'boolean'],
             'report_frequency' => ['nullable', Rule::in(['daily', 'weekly'])],
             'report_time' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
@@ -64,12 +64,33 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'vpn_block_vpn' => $this->boolean('vpn_block_vpn'),
             'vpn_block_proxy' => $this->boolean('vpn_block_proxy'),
             'vpn_block_hosting' => $this->boolean('vpn_block_hosting'),
-            'channels' => [
-                'web' => $this->boolean('channels.web'),
-                'mobile' => $this->boolean('channels.mobile'),
-                'api' => $this->boolean('channels.api'),
-            ],
             'report_schedule_enabled' => $this->boolean('report_schedule_enabled'),
         ]);
+
+        $channels = [];
+
+        foreach ((array) $this->input('channels', []) as $name => $value) {
+            $key = strtolower(trim((string) $name));
+
+            if ($key === '' || ! preg_match('/^[a-z][a-z0-9_-]*$/', $key)) {
+                continue;
+            }
+
+            $channels[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+        }
+
+        foreach (preg_split('/[\s,;]+/', (string) $this->input('custom_channels', '')) ?: [] as $name) {
+            $key = strtolower(trim($name));
+
+            if ($key === '' || ! preg_match('/^[a-z][a-z0-9_-]*$/', $key)) {
+                continue;
+            }
+
+            $channels[$key] = $channels[$key] ?? true;
+        }
+
+        if ($channels !== []) {
+            $this->merge(['channels' => $channels]);
+        }
     }
 }

@@ -5,7 +5,6 @@ namespace Larafire\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Larafire\Enums\RequestChannel;
 use Larafire\Services\FirewallConfig;
 use Larafire\Services\RequestChannelResolver;
 use Larafire\Support\RuntimeManager;
@@ -49,8 +48,8 @@ class Firewall
             return $next($request);
         }
 
-        $channel = $this->resolveChannel($request);
-        if (! $this->config->channelEnabled($channel->value)) {
+        $channel = $this->resolveChannelName($request);
+        if (! $this->config->channelEnabled($channel)) {
             return $next($request);
         }
 
@@ -87,22 +86,20 @@ class Firewall
         return $destination($request);
     }
 
-    private function resolveChannel(Request $request): RequestChannel
+    private function resolveChannelName(Request $request): string
     {
-        $attribute = $request->attributes->get(RequestChannelResolver::ATTRIBUTE_KEY);
-
-        if ($attribute instanceof RequestChannel) {
-            return $attribute;
-        }
-
         try {
-            return app(RequestChannelResolver::class)->detect($request);
+            return app(RequestChannelResolver::class)->detectName($request);
         } catch (\Throwable) {
             if ($request->is('api') || $request->is('api/*')) {
-                return RequestChannel::Api;
+                return 'api';
             }
 
-            return RequestChannel::Web;
+            if ($request->is('mobile') || $request->is('mobile/*')) {
+                return 'mobile';
+            }
+
+            return 'web';
         }
     }
 }

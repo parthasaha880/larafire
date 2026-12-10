@@ -42,14 +42,36 @@ php artisan larafire:install --flavor=go --frontend=api
 
 ### Attach the WAF to HTTP groups (Laravel 11+)
 
-In `bootstrap/app.php`:
+By default Larafire auto-attaches to **`web`**, **`mobile`**, and **`api`** (and any other groups you list).
+
+```env
+FIREWALL_MIDDLEWARE_GROUPS=web,mobile,api
+# FIREWALL_MIDDLEWARE_GROUPS=web,mobile,api,admin,pos
+FIREWALL_AUTO_ATTACH=true
+```
+
+Or wire groups yourself in `bootstrap/app.php`:
 
 ```php
 ->withMiddleware(function (Middleware $middleware) {
-    $middleware->prependToGroup('web', \Larafire\Http\Middleware\Firewall::class);
-    $middleware->prependToGroup('api', \Larafire\Http\Middleware\Firewall::class);
+    foreach (config('firewall.middleware_groups', ['web', 'mobile', 'api']) as $group) {
+        $middleware->prependToGroup($group, \Larafire\Http\Middleware\Firewall::class);
+    }
 })
 ```
+
+Request channels are **not a closed list**. `web` / `mobile` / `api` are defaults only.
+
+Any new channel works via header:
+
+```http
+X-Client-Channel: admin
+X-Client-Channel: pos
+```
+
+- Listed channels can be enabled/disabled in config or Firewall Settings
+- Unlisted channels are still protected by default (`FIREWALL_UNKNOWN_CHANNELS=protect`)
+- Set `FIREWALL_UNKNOWN_CHANNELS=skip` if unlisted channels should bypass the WAF
 
 ### Native binaries (Go / Rust)
 

@@ -46,49 +46,53 @@
 
                             <div class="fw-semibold fs-sm mb-2">Apply to channels</div>
                             <div class="row g-2">
-                                <div class="col-md-4">
-                                    <div class="border rounded-3 p-3 h-100">
-                                        <div class="form-check form-switch mb-0">
-                                            <input type="hidden" name="channels[web]" value="0">
-                                            <input type="checkbox" class="form-check-input" name="channels[web]" id="channel_web" value="1"
-                                                {{ ($channels['web'] ?? true) ? 'checked' : '' }}>
-                                            <label class="form-check-label fw-semibold" for="channel_web">
-                                                <i class="ph-desktop me-1 text-primary"></i> Web
-                                            </label>
+                                @php
+                                    $channelMeta = [
+                                        'web' => ['icon' => 'ph-desktop text-primary', 'hint' => 'Browser / Blade / Inertia sessions'],
+                                        'mobile' => ['icon' => 'ph-device-mobile text-info', 'hint' => 'Apps sending X-Client-Channel: mobile'],
+                                        'api' => ['icon' => 'ph-plugs-connected text-dark', 'hint' => 'JSON / third-party API clients'],
+                                    ];
+                                    $ordered = array_unique(array_merge(['web', 'mobile', 'api'], array_keys($channels)));
+                                @endphp
+                                @foreach ($ordered as $channelName)
+                                    <div class="col-md-4">
+                                        <div class="border rounded-3 p-3 h-100">
+                                            <div class="form-check form-switch mb-0">
+                                                <input type="hidden" name="channels[{{ $channelName }}]" value="0">
+                                                <input type="checkbox" class="form-check-input" name="channels[{{ $channelName }}]" id="channel_{{ $channelName }}" value="1"
+                                                    {{ ($channels[$channelName] ?? true) ? 'checked' : '' }}>
+                                                <label class="form-check-label fw-semibold" for="channel_{{ $channelName }}">
+                                                    <i class="{{ $channelMeta[$channelName]['icon'] ?? 'ph-broadcast me-0 text-secondary' }} me-1"></i>
+                                                    {{ strtoupper($channelName) === $channelName ? $channelName : ucfirst($channelName) }}
+                                                </label>
+                                            </div>
+                                            <div class="fs-xs text-muted mt-1">
+                                                {{ $channelMeta[$channelName]['hint'] ?? ('Custom channel via X-Client-Channel: '.$channelName) }}
+                                            </div>
                                         </div>
-                                        <div class="fs-xs text-muted mt-1">Admin panel & browser sessions</div>
                                     </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="border rounded-3 p-3 h-100">
-                                        <div class="form-check form-switch mb-0">
-                                            <input type="hidden" name="channels[mobile]" value="0">
-                                            <input type="checkbox" class="form-check-input" name="channels[mobile]" id="channel_mobile" value="1"
-                                                {{ ($channels['mobile'] ?? true) ? 'checked' : '' }}>
-                                            <label class="form-check-label fw-semibold" for="channel_mobile">
-                                                <i class="ph-device-mobile me-1 text-info"></i> Mobile
-                                            </label>
-                                        </div>
-                                        <div class="fs-xs text-muted mt-1">Mobile app API calls (`X-Client-Channel: mobile`)</div>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="border rounded-3 p-3 h-100">
-                                        <div class="form-check form-switch mb-0">
-                                            <input type="hidden" name="channels[api]" value="0">
-                                            <input type="checkbox" class="form-check-input" name="channels[api]" id="channel_api" value="1"
-                                                {{ ($channels['api'] ?? true) ? 'checked' : '' }}>
-                                            <label class="form-check-label fw-semibold" for="channel_api">
-                                                <i class="ph-plugs-connected me-1 text-dark"></i> API
-                                            </label>
-                                        </div>
-                                        <div class="fs-xs text-muted mt-1">Third-party / service API clients</div>
-                                    </div>
-                                </div>
+                                @endforeach
                             </div>
+
+                            <div class="mt-3">
+                                <label class="form-label fs-sm fw-semibold" for="custom_channels">Add custom channels</label>
+                                <input type="text" class="form-control form-control-sm" name="custom_channels" id="custom_channels"
+                                    value="{{ old('custom_channels', implode(', ', $customChannelNames ?? [])) }}"
+                                    placeholder="admin, pos, kiosk">
+                                <div class="form-text">Comma-separated. Not limited to web/mobile/api — any name works with <code>X-Client-Channel</code>.</div>
+                            </div>
+
+                            <div class="mt-3">
+                                <label class="form-label fs-sm fw-semibold" for="unknown_channels">Unlisted channels</label>
+                                <select class="form-select form-select-sm" name="unknown_channels" id="unknown_channels">
+                                    <option value="protect" @selected(($unknownChannels ?? 'protect') === 'protect')>Protect (scan new channels)</option>
+                                    <option value="skip" @selected(($unknownChannels ?? 'protect') === 'skip')>Skip (bypass WAF if not in list)</option>
+                                </select>
+                            </div>
+
                             <div class="form-text mt-2">
-                                WAF is attached to both <code>web</code> and <code>api</code> middleware groups. Mobile traffic uses <code>/api/*</code>.
-                                Blocked API/mobile requests receive JSON <code>{"error":"firewall_blocked"}</code>.
+                                Middleware groups come from <code>FIREWALL_MIDDLEWARE_GROUPS</code> (default <code>web,mobile,api</code>).
+                                Blocked SPA/API/mobile requests receive JSON <code>{"error":"firewall_blocked"}</code>.
                             </div>
                         </div>
                     </div>

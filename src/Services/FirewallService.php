@@ -2,9 +2,8 @@
 
 namespace Larafire\Services;
 
-use Larafire\Enums\RequestChannel;
-use Larafire\Services\RequestChannelResolver;
 use Illuminate\Http\Request;
+use Larafire\Services\RequestChannelResolver;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
@@ -185,20 +184,18 @@ final class FirewallService
 
     private function resolveChannel(Request $request): string
     {
-        $attribute = $request->attributes->get(RequestChannelResolver::ATTRIBUTE_KEY);
-
-        if ($attribute instanceof RequestChannel) {
-            return $attribute->value;
-        }
-
         try {
-            return app(RequestChannelResolver::class)->detect($request)->value;
+            return app(RequestChannelResolver::class)->detectName($request);
         } catch (\Throwable) {
             if ($request->is('api') || $request->is('api/*')) {
-                return RequestChannel::Api->value;
+                return 'api';
             }
 
-            return RequestChannel::Web->value;
+            if ($request->is('mobile') || $request->is('mobile/*')) {
+                return 'mobile';
+            }
+
+            return 'web';
         }
     }
 }

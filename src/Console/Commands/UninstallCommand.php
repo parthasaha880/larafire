@@ -37,6 +37,9 @@ class UninstallCommand extends Command
         'FIREWALL_CHANNEL_WEB',
         'FIREWALL_CHANNEL_MOBILE',
         'FIREWALL_CHANNEL_API',
+        'FIREWALL_UNKNOWN_CHANNELS',
+        'FIREWALL_MIDDLEWARE_GROUPS',
+        'FIREWALL_AUTO_ATTACH',
         'FIREWALL_PAGINATION',
         'FIREWALL_USER_MODEL',
     ];
@@ -85,7 +88,7 @@ class UninstallCommand extends Command
         $this->newLine();
         $this->components->info('Manual cleanup still required');
         $this->components->bulletList([
-            'Remove Firewall middleware from bootstrap/app.php (web + api groups)',
+            'Remove Firewall middleware from bootstrap/app.php (any web/mobile/api/custom groups)',
             'composer remove parthasaha880/larafire',
             'php artisan optimize:clear',
         ]);

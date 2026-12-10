@@ -275,10 +275,14 @@ MD;
         $this->newLine();
         $this->components->info('Next steps');
 
+        $groups = implode(', ', (array) config('firewall.middleware_groups', ['web', 'mobile', 'api']));
+
         $steps = [
-            'Prepend WAF middleware in bootstrap/app.php:',
-            '  $middleware->prependToGroup(\'web\', \\Larafire\\Http\\Middleware\\Firewall::class);',
-            '  $middleware->prependToGroup(\'api\', \\Larafire\\Http\\Middleware\\Firewall::class);',
+            'Auto-attach is ON for groups: '.$groups.' (FIREWALL_MIDDLEWARE_GROUPS / FIREWALL_AUTO_ATTACH)',
+            'Or wire manually in bootstrap/app.php:',
+            '  foreach (config(\'firewall.middleware_groups\') as $group) {',
+            '      $middleware->prependToGroup($group, \\Larafire\\Http\\Middleware\\Firewall::class);',
+            '  }',
             'Open admin UI: /admin/firewall (works beside Blade, Vue, React, or API apps)',
         ];
 

@@ -49,6 +49,7 @@ use Larafire\Services\FirewallService;
 use Larafire\Services\RequestChannelResolver;
 use Larafire\Support\FirewallAccess;
 use Larafire\Support\Form;
+use Larafire\Support\MiddlewareGroupAttacher;
 
 class LarafireServiceProvider extends ServiceProvider
 {
@@ -133,6 +134,7 @@ class LarafireServiceProvider extends ServiceProvider
         });
 
         $this->registerMiddleware();
+        $this->attachMiddlewareGroups();
         $this->validateFirewallPatterns();
 
         if ($this->app->runningInConsole()) {
@@ -174,6 +176,13 @@ class LarafireServiceProvider extends ServiceProvider
         foreach ($this->middlewareAliases as $alias => $class) {
             $router->aliasMiddleware($alias, $class);
         }
+    }
+
+    protected function attachMiddlewareGroups(): void
+    {
+        $this->app->booted(function (): void {
+            app(MiddlewareGroupAttacher::class)->attach();
+        });
     }
 
     protected function validateFirewallPatterns(): void

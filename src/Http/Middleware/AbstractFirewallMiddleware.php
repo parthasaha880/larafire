@@ -2,7 +2,6 @@
 
 namespace Larafire\Http\Middleware;
 
-use Larafire\Enums\RequestChannel;
 use Larafire\Services\RequestChannelResolver;
 use Closure;
 use Illuminate\Http\Request;
@@ -28,13 +27,13 @@ abstract class AbstractFirewallMiddleware
             return $next($request);
         }
 
-        $channel = $this->resolveChannel($request);
+        $channel = $this->resolveChannelName($request);
 
-        if (! $this->config->channelEnabled($channel->value)) {
+        if (! $this->config->channelEnabled($channel)) {
             return $next($request);
         }
 
-        if ($this->config->shouldSkipMiddlewareForChannel($this->middleware, $channel->value)) {
+        if ($this->config->shouldSkipMiddlewareForChannel($this->middleware, $channel)) {
             return $next($request);
         }
 
@@ -64,22 +63,20 @@ abstract class AbstractFirewallMiddleware
 
     abstract protected function attackDetected(Request $request): bool;
 
-    protected function resolveChannel(Request $request): RequestChannel
+    protected function resolveChannelName(Request $request): string
     {
-        $attribute = $request->attributes->get(RequestChannelResolver::ATTRIBUTE_KEY);
-
-        if ($attribute instanceof RequestChannel) {
-            return $attribute;
-        }
-
         try {
-            return app(RequestChannelResolver::class)->detect($request);
+            return app(RequestChannelResolver::class)->detectName($request);
         } catch (\Throwable) {
             if ($request->is('api') || $request->is('api/*')) {
-                return RequestChannel::Api;
+                return 'api';
             }
 
-            return RequestChannel::Web;
+            if ($request->is('mobile') || $request->is('mobile/*')) {
+                return 'mobile';
+            }
+
+            return 'web';
         }
     }
 
@@ -246,9 +243,9 @@ abstract class AbstractFirewallMiddleware
             return true;
         }
 
-        $channel = $this->resolveChannel($request);
+        $channel = $this->resolveChannelName($request);
 
-        return in_array($channel, [RequestChannel::Api, RequestChannel::Mobile], true);
+        return in_array($channel, ['api', 'mobile'], true);
     }
 
     private function flatten(mixed $value, array &$values): void

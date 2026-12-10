@@ -83,39 +83,74 @@ final class FirewallConfig
     }
 
     /**
-     * @return array{web: bool, mobile: bool, api: bool}
+     * @return array<string, bool>
      */
     public function channels(): array
     {
-        $base = [
-            'web' => (bool) config('firewall.channels.web', true),
-            'mobile' => (bool) config('firewall.channels.mobile', true),
-            'api' => (bool) config('firewall.channels.api', true),
-        ];
+        $configured = (array) config('firewall.channels', []);
+        $base = [];
+
+        foreach ($configured as $name => $enabled) {
+            $base[strtolower((string) $name)] = (bool) $enabled;
+        }
+
+        if ($base === []) {
+            $base = [
+                'web' => true,
+                'mobile' => true,
+                'api' => true,
+            ];
+        }
 
         $override = FirewallSetting::getValue('channels');
 
         if (is_array($override)) {
-            return [
-                'web' => (bool) ($override['web'] ?? $base['web']),
-                'mobile' => (bool) ($override['mobile'] ?? $base['mobile']),
-                'api' => (bool) ($override['api'] ?? $base['api']),
-            ];
+            foreach ($override as $name => $enabled) {
+                $base[strtolower((string) $name)] = (bool) $enabled;
+            }
         }
 
         return $base;
     }
 
+    /**
+     * @return list<string>
+     */
+    public function middlewareGroups(): array
+    {
+        return array_values(array_filter(array_map(
+            static fn ($group): string => trim((string) $group),
+            (array) config('firewall.middleware_groups', ['web', 'mobile', 'api'])
+        )));
+    }
+
     public function channelEnabled(string $channel): bool
     {
         $channels = $this->channels();
-        $key = strtolower($channel);
+        $key = strtolower(trim($channel));
 
-        if (! array_key_exists($key, $channels)) {
-            return true;
+        if ($key === '') {
+            $key = 'web';
         }
 
-        return (bool) $channels[$key];
+        if (array_key_exists($key, $channels)) {
+            return (bool) $channels[$key];
+        }
+
+        // Channel not in the configured list — still protect by default.
+        return $this->unknownChannelsPolicy() !== 'skip';
+    }
+
+    /**
+     * protect = scan unknown channels; skip = bypass WAF for unlisted names.
+     */
+    public function unknownChannelsPolicy(): string
+    {
+        $stored = FirewallSetting::getValue('unknown_channels');
+        $fromDb = is_array($stored) ? ($stored['mode'] ?? null) : null;
+        $policy = strtolower((string) ($fromDb ?: config('firewall.unknown_channels', 'protect')));
+
+        return in_array($policy, ['protect', 'skip'], true) ? $policy : 'protect';
     }
 
     /**
