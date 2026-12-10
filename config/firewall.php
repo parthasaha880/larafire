@@ -58,7 +58,8 @@ return [
     |
     */
     'route_prefix' => env('FIREWALL_ROUTE_PREFIX', 'admin'),
-    'middleware' => ['web', 'auth'],
+    // Admin UI route middleware (do NOT reuse key "middleware" — that holds WAF detectors).
+    'route_middleware' => ['web', 'auth'],
     'pagination' => (int) env('FIREWALL_PAGINATION', 25),
     'user_model' => env('FIREWALL_USER_MODEL'),
 

@@ -9,7 +9,17 @@ use Larafire\Http\Controllers\FirewallRuleController;
 use Larafire\Http\Controllers\FirewallSettingsController;
 
 $prefix = trim((string) config('firewall.route_prefix', 'admin'), '/');
-$middleware = (array) config('firewall.middleware', ['web', 'auth']);
+$middleware = config('firewall.route_middleware', ['web', 'auth']);
+
+if (! is_array($middleware)) {
+    $middleware = array_values(array_filter(array_map('trim', explode(',', (string) $middleware))));
+}
+
+$middleware = array_values(array_filter($middleware, static fn ($name): bool => is_string($name) && $name !== ''));
+
+if ($middleware === []) {
+    $middleware = ['web', 'auth'];
+}
 
 Route::middleware($middleware)
     ->prefix($prefix === '' ? 'firewall' : $prefix.'/firewall')
