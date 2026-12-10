@@ -13,6 +13,18 @@ php artisan larafire:help        # commands & current status
 php artisan larafire:uninstall   # remove published assets / env keys
 ```
 
+### Foundation apps (`mrjthedifferent/laravel-foundation`)
+
+If Foundation is installed, `larafire:install` **auto-detects** it and creates a thin `Modules/Firewall` bridge (menu + permissions only) so the Firewall group appears in the Foundation sidebar and Role Permission UI.
+
+```bash
+php artisan larafire:install
+# or skip the bridge:
+php artisan larafire:install --skip-foundation
+```
+
+See [docs/foundation.md](docs/foundation.md) for sidebar parent, seeding, Gate/`can()` rules, and config collision notes.
+
 The installer asks for **runtime** and **frontend**:
 
 **Runtime**

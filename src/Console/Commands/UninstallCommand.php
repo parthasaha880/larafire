@@ -3,15 +3,19 @@
 namespace Larafire\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Larafire\Support\EnvEditor;
+use Larafire\Support\FirewallAccess;
+use Larafire\Support\FoundationDetector;
 
 class UninstallCommand extends Command
 {
     protected $signature = 'larafire:uninstall
                             {--force : Skip confirmation prompts}
                             {--keep-data : Do not drop firewall database tables}
-                            {--keep-config : Keep published config and views}';
+                            {--keep-config : Keep published config and views}
+                            {--remove-foundation : Also remove Modules/Firewall bridge and disable module}';
 
     protected $description = 'Uninstall Larafire published assets and env settings';
 
@@ -54,7 +58,7 @@ class UninstallCommand extends Command
         'firewall_settings',
     ];
 
-    public function handle(EnvEditor $env): int
+    public function handle(EnvEditor $env, FoundationDetector $foundation): int
     {
         $this->components->warn('This will uninstall Larafire from the host application.');
 
@@ -79,23 +83,60 @@ class UninstallCommand extends Command
         $this->removeEnvKeys($env);
         $this->removeRuntimeStubs();
 
+        if ($this->option('remove-foundation')) {
+            $this->removeFoundationBridge($foundation);
+        }
+
         if (! $this->option('keep-data')) {
             $this->dropTables();
         } else {
             $this->components->twoColumnDetail('Database tables', 'kept (--keep-data)');
         }
 
+        FirewallAccess::forgetPermissionsCache();
+
         $this->newLine();
         $this->components->info('Manual cleanup still required');
-        $this->components->bulletList([
+        $steps = [
             'Remove Firewall middleware from bootstrap/app.php (any web/mobile/api/custom groups)',
             'composer remove parthasaha880/larafire',
             'php artisan optimize:clear',
-        ]);
+        ];
+
+        if (! $this->option('remove-foundation') && is_dir($foundation->firewallModulePath())) {
+            $steps[] = 'Optional: php artisan larafire:uninstall --remove-foundation';
+        }
+
+        $this->components->bulletList($steps);
 
         $this->components->success('Larafire uninstall finished.');
 
         return self::SUCCESS;
+    }
+
+    private function removeFoundationBridge(FoundationDetector $foundation): void
+    {
+        $modulePath = $foundation->firewallModulePath();
+
+        if (is_dir($modulePath)) {
+            File::deleteDirectory($modulePath);
+            $this->components->twoColumnDetail('Removed', $modulePath);
+        }
+
+        $statusesPath = $foundation->modulesStatusesPath();
+
+        if (is_file($statusesPath)) {
+            $statuses = json_decode((string) file_get_contents($statusesPath), true);
+
+            if (is_array($statuses) && array_key_exists('Firewall', $statuses)) {
+                unset($statuses['Firewall']);
+                file_put_contents(
+                    $statusesPath,
+                    json_encode($statuses, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL
+                );
+                $this->components->twoColumnDetail('modules_statuses.json', 'Firewall removed');
+            }
+        }
     }
 
     private function removePublishedFiles(): void

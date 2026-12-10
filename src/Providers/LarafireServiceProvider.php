@@ -13,6 +13,8 @@ use Larafire\Console\Commands\HelpCommand;
 use Larafire\Console\Commands\InstallCommand;
 use Larafire\Console\Commands\SendFirewallReportCommand;
 use Larafire\Console\Commands\UninstallCommand;
+use Larafire\Support\FoundationBridgeInstaller;
+use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
 use Larafire\Support\RuntimeDetector;
 use Larafire\Support\RuntimeManager;
@@ -100,6 +102,8 @@ class LarafireServiceProvider extends ServiceProvider
         $this->app->singleton(RuntimeDetector::class);
         $this->app->singleton(RuntimeManager::class);
         $this->app->singleton(FrontendDetector::class);
+        $this->app->singleton(FoundationDetector::class);
+        $this->app->singleton(FoundationBridgeInstaller::class);
 
         $this->app->alias(Form::class, 'form');
         if (! class_exists('Form', false)) {
@@ -166,6 +170,10 @@ class LarafireServiceProvider extends ServiceProvider
         $this->publishes([
             $this->packagePath('lang') => lang_path('vendor/firewall'),
         ], 'larafire-lang');
+
+        $this->publishes([
+            $this->packagePath('stubs/foundation') => base_path('Modules/Firewall'),
+        ], 'larafire-foundation');
     }
 
     protected function registerMiddleware(): void

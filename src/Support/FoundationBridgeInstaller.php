@@ -1,0 +1,135 @@
+<?php
+
+namespace Larafire\Support;
+
+use Illuminate\Support\Facades\File;
+
+final class FoundationBridgeInstaller
+{
+    public function __construct(private readonly FoundationDetector $detector) {}
+
+    /**
+     * @return array{module: bool, statuses: bool, sidebar: bool|string, path: string}
+     */
+    public function install(bool $force = false): array
+    {
+        $modulePath = $this->detector->firewallModulePath();
+        $stubPath = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'stubs'.DIRECTORY_SEPARATOR.'foundation';
+
+        $createdModule = false;
+
+        if (! is_dir($modulePath) || $force) {
+            $this->copyStub($stubPath, $modulePath, $force);
+            $createdModule = true;
+        } else {
+            // Refresh menu + permissions from package so they stay in sync.
+            $this->copyFile($stubPath.'/config/menu.php', $modulePath.'/config/menu.php', true);
+            $this->copyFile($stubPath.'/config/permissions.php', $modulePath.'/config/permissions.php', true);
+        }
+
+        $statuses = $this->enableModule();
+        $sidebar = $this->ensureSidebarGroup();
+
+        return [
+            'module' => $createdModule,
+            'statuses' => $statuses,
+            'sidebar' => $sidebar,
+            'path' => $modulePath,
+        ];
+    }
+
+    private function copyStub(string $from, string $to, bool $force): void
+    {
+        if (! is_dir($from)) {
+            throw new \RuntimeException('Foundation stubs missing at '.$from);
+        }
+
+        File::ensureDirectoryExists($to);
+
+        foreach (File::allFiles($from) as $file) {
+            $relative = $file->getRelativePathname();
+            $target = $to.DIRECTORY_SEPARATOR.str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relative);
+
+            File::ensureDirectoryExists(dirname($target));
+
+            if (! $force && is_file($target) && ! str_ends_with($relative, 'menu.php') && ! str_ends_with($relative, 'permissions.php')) {
+                continue;
+            }
+
+            File::copy($file->getPathname(), $target);
+        }
+    }
+
+    private function copyFile(string $from, string $to, bool $force): void
+    {
+        if (! is_file($from)) {
+            return;
+        }
+
+        File::ensureDirectoryExists(dirname($to));
+
+        if ($force || ! is_file($to)) {
+            File::copy($from, $to);
+        }
+    }
+
+    private function enableModule(): bool
+    {
+        $path = $this->detector->modulesStatusesPath();
+        $statuses = [];
+
+        if (is_file($path)) {
+            $decoded = json_decode((string) file_get_contents($path), true);
+            $statuses = is_array($decoded) ? $decoded : [];
+        }
+
+        if (($statuses['Firewall'] ?? false) === true) {
+            return false;
+        }
+
+        $statuses['Firewall'] = true;
+
+        file_put_contents(
+            $path,
+            json_encode($statuses, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL
+        );
+
+        return true;
+    }
+
+    /**
+     * @return bool|string true when patched, false when already present, string message when manual
+     */
+    private function ensureSidebarGroup(): bool|string
+    {
+        $path = $this->detector->sidebarConfigPath();
+
+        if (! is_file($path)) {
+            return 'missing';
+        }
+
+        $contents = (string) file_get_contents($path);
+
+        if (preg_match("/['\"]firewall['\"]\\s*=>/", $contents) === 1) {
+            return false;
+        }
+
+        $snippet = <<<'PHP'
+    'firewall' => [
+        'label' => 'Firewall',
+        'icon' => 'ph ph-shield-warning',
+    ],
+
+PHP;
+
+        // Insert before the closing ]; of the returned array when possible.
+        if (preg_match('/\n\];\s*$/', $contents) === 1) {
+            $contents = preg_replace('/\n\];\s*$/', "\n".$snippet.'];'."\n", $contents, 1) ?? $contents;
+            file_put_contents($path, $contents);
+
+            return true;
+        }
+
+        return 'manual';
+    }
+}

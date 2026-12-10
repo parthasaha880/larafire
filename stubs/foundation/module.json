@@ -1,0 +1,11 @@
+{
+    "name": "Firewall",
+    "alias": "firewall",
+    "description": "Thin Foundation bridge for parthasaha880/larafire (menu + permissions only)",
+    "keywords": ["firewall", "waf", "larafire"],
+    "priority": 0,
+    "providers": [
+        "Modules\\Firewall\\Providers\\FirewallServiceProvider"
+    ],
+    "files": []
+}

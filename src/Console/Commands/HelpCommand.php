@@ -5,6 +5,7 @@ namespace Larafire\Console\Commands;
 use Illuminate\Console\Command;
 use Larafire\Enums\FrontendStack;
 use Larafire\Enums\RuntimeFlavor;
+use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
 use Larafire\Support\RuntimeManager;
 
@@ -14,13 +15,13 @@ class HelpCommand extends Command
 
     protected $description = 'Show Larafire commands, options, and current config';
 
-    public function handle(RuntimeManager $runtime, FrontendDetector $frontends): int
+    public function handle(RuntimeManager $runtime, FrontendDetector $frontends, FoundationDetector $foundation): int
     {
         $this->components->info('Larafire — Web Application Firewall for Laravel');
         $this->newLine();
 
         $this->line('<fg=cyan;options=bold>Commands</>');
-        $this->components->twoColumnDetail('larafire:install', 'Install package (runtime + frontend prompts)');
+        $this->components->twoColumnDetail('larafire:install', 'Install package (runtime + frontend + Foundation bridge)');
         $this->components->twoColumnDetail('larafire:uninstall', 'Remove published assets and env keys');
         $this->components->twoColumnDetail('larafire:help', 'Show this help');
         $this->components->twoColumnDetail('larafire:send-report', 'Email the security report');
@@ -30,7 +31,8 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('--flavor=', 'auto | laravel | go | rust');
         $this->components->twoColumnDetail('--frontend=', 'auto | blade | vue | react | api');
         $this->components->twoColumnDetail('--no-migrate', 'Skip migrations');
-        $this->components->twoColumnDetail('--force', 'Overwrite published files');
+        $this->components->twoColumnDetail('--skip-foundation', 'Skip Modules/Firewall bridge');
+        $this->components->twoColumnDetail('--force', 'Overwrite published files / stubs');
         $this->newLine();
 
         $this->line('<fg=cyan;options=bold>Uninstall options</>');
@@ -61,14 +63,16 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('Middleware groups', implode(', ', (array) config('firewall.middleware_groups', [])));
         $this->components->twoColumnDetail('Auto-attach', config('firewall.auto_attach_middleware', true) ? 'yes' : 'no');
         $this->components->twoColumnDetail('Native binary', $runtime->binaryPath() ?: '—');
+        $this->components->twoColumnDetail('Foundation', $foundation->present() ? 'detected' : 'not present');
+        $this->components->twoColumnDetail('Modules/Firewall', is_dir($foundation->firewallModulePath()) ? 'present' : '—');
         $this->newLine();
 
         $this->line('<fg=cyan;options=bold>Quick start</>');
         $this->components->bulletList([
             'php artisan larafire:install',
+            'Foundation apps: install auto-creates Modules/Firewall menu + permissions bridge',
             'Protects middleware groups from FIREWALL_MIDDLEWARE_GROUPS (default: web,mobile,api)',
-            'Add custom groups/channels in config/firewall.php as needed',
-            'Open /admin/firewall',
+            'See docs/foundation.md for sidebar + Spatie seeding details',
             'php artisan larafire:uninstall   # when removing',
         ]);
 

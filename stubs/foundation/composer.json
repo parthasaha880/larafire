@@ -1,0 +1,21 @@
+{
+    "name": "nwidart/firewall",
+    "description": "Foundation bridge module for Larafire (menu + permissions)",
+    "authors": [
+        {
+            "name": "Larafire",
+            "email": "dev@larafire.test"
+        }
+    ],
+    "extra": {
+        "laravel": {
+            "providers": [],
+            "aliases": {}
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\Firewall\\": "app/"
+        }
+    }
+}

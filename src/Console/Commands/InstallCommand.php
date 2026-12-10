@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Artisan;
 use Larafire\Enums\FrontendStack;
 use Larafire\Enums\RuntimeFlavor;
 use Larafire\Support\EnvEditor;
+use Larafire\Support\FirewallAccess;
+use Larafire\Support\FoundationBridgeInstaller;
+use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
 use Larafire\Support\RuntimeDetector;
 
@@ -16,12 +19,18 @@ class InstallCommand extends Command
                             {--flavor= : auto|laravel|go|rust}
                             {--frontend= : auto|blade|vue|react|api}
                             {--no-migrate : Skip running migrations}
-                            {--force : Overwrite published assets}';
+                            {--skip-foundation : Skip Foundation module bridge even if detected}
+                            {--force : Overwrite published assets / Foundation stubs}';
 
-    protected $description = 'Install Larafire (runtime + Blade/Vue/React/API frontend)';
+    protected $description = 'Install Larafire (runtime + frontend + Foundation bridge when present)';
 
-    public function handle(RuntimeDetector $detector, FrontendDetector $frontends, EnvEditor $env): int
-    {
+    public function handle(
+        RuntimeDetector $detector,
+        FrontendDetector $frontends,
+        FoundationDetector $foundation,
+        FoundationBridgeInstaller $bridge,
+        EnvEditor $env,
+    ): int {
         $this->components->info('Larafire installer');
 
         try {
@@ -56,6 +65,12 @@ class InstallCommand extends Command
             $effectiveFrontend = $frontend;
         }
 
+        $foundationPresent = $foundation->present();
+        $this->components->twoColumnDetail(
+            'mrjthedifferent/laravel-foundation',
+            $foundationPresent ? 'detected' : 'not present'
+        );
+
         $this->publishAssets();
 
         if (! $this->option('no-migrate')) {
@@ -86,13 +101,78 @@ class InstallCommand extends Command
         ]);
 
         $this->prepareRuntime($effective, $detector);
-        $this->printNextSteps($effective, $effectiveFrontend);
+
+        $foundationResult = null;
+
+        if ($foundationPresent && ! $this->option('skip-foundation')) {
+            $foundationResult = $this->installFoundationBridge($bridge);
+        }
+
+        FirewallAccess::forgetPermissionsCache();
+        $this->printNextSteps($effective, $effectiveFrontend, $foundationPresent, $foundationResult);
 
         $this->components->success(
-            'Larafire installed ('.$effective->label().' · '.$effectiveFrontend->label().').'
+            'Larafire installed ('.$effective->label().' · '.$effectiveFrontend->label()
+            .($foundationPresent ? ' · Foundation bridge' : '').').'
         );
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @return array{module: bool, statuses: bool, sidebar: bool|string, path: string}
+     */
+    private function installFoundationBridge(FoundationBridgeInstaller $bridge): array
+    {
+        $this->newLine();
+        $this->components->info('Foundation host detected — installing thin Modules/Firewall bridge');
+
+        $result = $bridge->install(force: (bool) $this->option('force'));
+
+        $this->components->twoColumnDetail(
+            'Modules/Firewall',
+            $result['module'] ? 'created from stubs' : 'refreshed menu + permissions'
+        );
+        $this->components->twoColumnDetail(
+            'modules_statuses.json',
+            $result['statuses'] ? 'Firewall enabled' : 'Firewall already enabled'
+        );
+
+        if ($result['sidebar'] === true) {
+            $this->components->twoColumnDetail('config/sidebar.php', 'firewall group added');
+        } elseif ($result['sidebar'] === false) {
+            $this->components->twoColumnDetail('config/sidebar.php', 'firewall group already present');
+        } elseif ($result['sidebar'] === 'missing') {
+            $this->components->warn('config/sidebar.php not found — add a firewall parent group manually.');
+        } else {
+            $this->components->warn('Could not auto-patch config/sidebar.php — add:');
+            $this->line("  'firewall' => ['label' => 'Firewall', 'icon' => 'ph ph-shield-warning'],");
+        }
+
+        $this->components->task('composer dump-autoload', function (): void {
+            if (function_exists('passthru')) {
+                passthru('composer dump-autoload -o', $code);
+                if ($code !== 0) {
+                    throw new \RuntimeException('composer dump-autoload failed');
+                }
+            }
+        });
+
+        $seeder = 'Modules\\RolePermission\\Database\\Seeders\\RolePermissionPermissionsSeeder';
+
+        if (class_exists($seeder)) {
+            $this->components->task('Seeding RolePermission permissions', function () use ($seeder): void {
+                Artisan::call('db:seed', ['--class' => $seeder, '--force' => true], $this->output);
+            });
+        } else {
+            $this->components->warn('RolePermissionPermissionsSeeder not found — seed Firewall permissions manually.');
+        }
+
+        $this->components->task('optimize:clear', function (): void {
+            Artisan::call('optimize:clear', [], $this->output);
+        });
+
+        return $result;
     }
 
     private function resolveFlavor(): RuntimeFlavor
@@ -270,8 +350,15 @@ MD;
         }
     }
 
-    private function printNextSteps(RuntimeFlavor $effective, FrontendStack $frontend): void
-    {
+    /**
+     * @param  array{module: bool, statuses: bool, sidebar: bool|string, path: string}|null  $foundationResult
+     */
+    private function printNextSteps(
+        RuntimeFlavor $effective,
+        FrontendStack $frontend,
+        bool $foundationPresent = false,
+        ?array $foundationResult = null,
+    ): void {
         $this->newLine();
         $this->components->info('Next steps');
 
@@ -283,8 +370,18 @@ MD;
             '  foreach (config(\'firewall.middleware_groups\') as $group) {',
             '      $middleware->prependToGroup($group, \\Larafire\\Http\\Middleware\\Firewall::class);',
             '  }',
-            'Open admin UI: /admin/firewall (works beside Blade, Vue, React, or API apps)',
         ];
+
+        if ($foundationPresent) {
+            $steps[] = 'Foundation sidebar: hard-refresh admin — look for Firewall group';
+            $steps[] = 'Verify: php artisan module:list && php artisan route:list --name=admin.firewall.dashboard';
+            $steps[] = 'Do NOT @include Larafire\'s Blade sidebar into Foundation — the thin module owns chrome';
+            if (is_array($foundationResult) && in_array($foundationResult['sidebar'], ['missing', 'manual'], true)) {
+                $steps[] = "Add to config/sidebar.php: 'firewall' => ['label' => 'Firewall', 'icon' => 'ph ph-shield-warning']";
+            }
+        } else {
+            $steps[] = 'Open admin UI: /admin/firewall (Larafire self-contained layout)';
+        }
 
         if ($frontend->isSpa()) {
             $steps[] = 'SPA/API clients receive JSON block responses ({"error":"firewall_blocked"})';

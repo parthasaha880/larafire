@@ -12,6 +12,8 @@ final class FirewallAccess
      * Hybrid access:
      * - No Spatie / permissions not seeded → any authenticated user
      * - Spatie present and Firewall permissions exist → enforce those permissions
+     *
+     * Prefer Gate/$user->can() so Foundation Super Admin (Gate::before) works.
      */
     public static function check(?Authenticatable $user, string $permission): bool
     {
@@ -25,10 +27,10 @@ final class FirewallAccess
             return true;
         }
 
-        $hasSpatie = method_exists($user, 'hasPermissionTo') || method_exists($user, 'can');
+        $canUseGate = method_exists($user, 'can');
 
         if ($mode === 'permissions') {
-            return $hasSpatie ? self::spatieAllows($user, $permission) : false;
+            return $canUseGate ? self::gateAllows($user, $permission) : false;
         }
 
         // hybrid
@@ -36,18 +38,26 @@ final class FirewallAccess
             return true;
         }
 
-        return self::spatieAllows($user, $permission);
+        return self::gateAllows($user, $permission);
     }
 
-    private static function spatieAllows(Authenticatable $user, string $permission): bool
+    /**
+     * Always prefer Authorizable::can() so Laravel Gate (and Foundation Gate::before) runs.
+     * Only fall back to Spatie helpers when can() is unavailable.
+     */
+    private static function gateAllows(Authenticatable $user, string $permission): bool
     {
         try {
-            if (method_exists($user, 'hasPermissionTo')) {
-                return (bool) $user->hasPermissionTo($permission);
+            if (method_exists($user, 'can')) {
+                return (bool) $user->can($permission);
             }
 
             if (method_exists($user, 'checkPermissionTo')) {
                 return (bool) $user->checkPermissionTo($permission);
+            }
+
+            if (method_exists($user, 'hasPermissionTo')) {
+                return (bool) $user->hasPermissionTo($permission);
             }
         } catch (\Throwable) {
             return false;
@@ -71,6 +81,14 @@ final class FirewallAccess
 
         if (! self::permissionsActive() && (string) config('firewall.auth.mode', 'hybrid') !== 'permissions') {
             return true;
+        }
+
+        try {
+            if (method_exists($user, 'canAny')) {
+                return (bool) $user->canAny($permissions);
+            }
+        } catch (\Throwable) {
+            // fall through to per-permission checks
         }
 
         foreach ($permissions as $permission) {
@@ -113,6 +131,11 @@ final class FirewallAccess
                 return false;
             }
         });
+    }
+
+    public static function forgetPermissionsCache(): void
+    {
+        Cache::forget('larafire.permissions_active');
     }
 
     /**
