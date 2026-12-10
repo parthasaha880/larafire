@@ -999,7 +999,7 @@
 <script src="{{ asset('assets/js/vendor/visualization/echarts/echarts.min.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const useBanglaDigits = @json(is_bangla_locale());
+    const useBanglaDigits = @json(larafire_is_bangla_locale());
     const toLocaleDigits = (value) => {
         if (! useBanglaDigits) {
             return String(value);

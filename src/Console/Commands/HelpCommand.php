@@ -30,6 +30,7 @@ class HelpCommand extends Command
         $this->line('<fg=cyan;options=bold>Install options</>');
         $this->components->twoColumnDetail('--flavor=', 'auto | laravel | go | rust');
         $this->components->twoColumnDetail('--frontend=', 'auto | blade | vue | react | api');
+        $this->components->twoColumnDetail('--locales=', 'en | en,bn (English always included)');
         $this->components->twoColumnDetail('--no-migrate', 'Skip migrations');
         $this->components->twoColumnDetail('--skip-foundation', 'Skip Modules/Firewall bridge');
         $this->components->twoColumnDetail('--force', 'Overwrite published files / stubs');
@@ -65,6 +66,11 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('Native binary', $runtime->binaryPath() ?: '—');
         $this->components->twoColumnDetail('Foundation', $foundation->present() ? 'detected' : 'not present');
         $this->components->twoColumnDetail('Modules/Firewall', is_dir($foundation->firewallModulePath()) ? 'present' : '—');
+        $this->components->twoColumnDetail(
+            'Languages',
+            implode(', ', (array) config('firewall.languages.available', ['en']))
+            .' (default: '.(string) config('firewall.languages.default', 'en').')'
+        );
         $this->newLine();
 
         $this->line('<fg=cyan;options=bold>Quick start</>');

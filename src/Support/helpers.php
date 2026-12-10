@@ -2,14 +2,83 @@
 
 use Larafire\Support\FirewallAccess;
 
+if (! function_exists('larafire_locale')) {
+    function larafire_locale(): string
+    {
+        $available = array_values(array_filter(array_map(
+            'strtolower',
+            (array) config('firewall.languages.available', ['en'])
+        )));
+
+        if ($available === []) {
+            $available = ['en'];
+        }
+
+        $preferred = strtolower((string) (
+            app()->getLocale()
+            ?: config('firewall.languages.default', 'en')
+            ?: 'en'
+        ));
+
+        $short = substr($preferred, 0, 2);
+
+        if (in_array($preferred, $available, true)) {
+            return $preferred;
+        }
+
+        if (in_array($short, $available, true)) {
+            return $short;
+        }
+
+        return strtolower((string) config('firewall.languages.default', 'en'));
+    }
+}
+
+if (! function_exists('larafire_is_bangla_locale')) {
+    /**
+     * Bangla UI/digits only when "bn" was enabled at install and the active locale is bn.
+     * Never requires a host helper.
+     */
+    function larafire_is_bangla_locale(): bool
+    {
+        $available = array_map('strtolower', (array) config('firewall.languages.available', ['en']));
+
+        if (! in_array('bn', $available, true)) {
+            return false;
+        }
+
+        return larafire_locale() === 'bn';
+    }
+}
+
+if (! function_exists('is_bangla_locale')) {
+    /**
+     * Safe polyfill for hosts that do not ship is_bangla_locale().
+     * If the host already defines it, that implementation wins.
+     */
+    function is_bangla_locale(): bool
+    {
+        return larafire_is_bangla_locale();
+    }
+}
+
 if (! function_exists('larafire_number')) {
     function larafire_number(int|float|string|null $value, int $decimals = 0): string
     {
         if ($value === null || $value === '') {
-            return '0';
+            return larafire_is_bangla_locale() ? '০' : '0';
         }
 
-        return number_format((float) $value, $decimals);
+        $formatted = number_format((float) $value, $decimals);
+
+        if (! larafire_is_bangla_locale() || ! config('firewall.languages.native_digits', true)) {
+            return $formatted;
+        }
+
+        return strtr($formatted, [
+            '0' => '০', '1' => '১', '2' => '২', '3' => '৩', '4' => '৪',
+            '5' => '৫', '6' => '৬', '7' => '৭', '8' => '৮', '9' => '৯',
+        ]);
     }
 }
 

@@ -42,11 +42,18 @@ The installer asks for **runtime** and **frontend**:
 
 The Firewall **admin UI is self-contained Blade**, so it works even when your app is Vue/React/Inertia. Blocked SPA/API requests get JSON (`{"error":"firewall_blocked"}`).
 
+**Languages** (asked during install; English is always default):
+
+- `en` — English (required / default)
+- `bn` — Bangla (optional; native digits only when enabled and app locale is `bn`)
+
+Bangla is never assumed. Hosts without Bangla helpers still work.
+
 Non-interactive / CI:
 
 ```bash
-php artisan larafire:install --flavor=auto --frontend=auto
-php artisan larafire:install --flavor=laravel --frontend=blade
+php artisan larafire:install --flavor=auto --frontend=auto --locales=en
+php artisan larafire:install --flavor=laravel --frontend=blade --locales=en,bn
 php artisan larafire:install --flavor=laravel --frontend=vue
 php artisan larafire:install --flavor=laravel --frontend=react
 php artisan larafire:install --flavor=go --frontend=api

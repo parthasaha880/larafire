@@ -50,6 +50,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Languages (chosen by `php artisan larafire:install`)
+    |--------------------------------------------------------------------------
+    |
+    | English is always available. Bangla (bn) is optional — never required.
+    | Digits/UI only switch to Bangla when "bn" is listed and the app locale is bn.
+    |
+    */
+    'languages' => [
+        'default' => env('FIREWALL_LOCALE', 'en'),
+        'available' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('FIREWALL_LOCALES', 'en'))
+        ))),
+        'native_digits' => (bool) env('FIREWALL_NATIVE_DIGITS', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Admin UI routing
     |--------------------------------------------------------------------------
     |

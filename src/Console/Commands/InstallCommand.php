@@ -18,6 +18,7 @@ class InstallCommand extends Command
     protected $signature = 'larafire:install
                             {--flavor= : auto|laravel|go|rust}
                             {--frontend= : auto|blade|vue|react|api}
+                            {--locales= : Comma-separated locales, e.g. en or en,bn (default: en)}
                             {--no-migrate : Skip running migrations}
                             {--skip-foundation : Skip Foundation module bridge even if detected}
                             {--force : Overwrite published assets / Foundation stubs}';
@@ -36,6 +37,7 @@ class InstallCommand extends Command
         try {
             $flavor = $this->resolveFlavor();
             $frontend = $this->resolveFrontend();
+            $locales = $this->resolveLocales();
         } catch (\InvalidArgumentException $exception) {
             $this->components->error($exception->getMessage());
 
@@ -65,6 +67,9 @@ class InstallCommand extends Command
             $effectiveFrontend = $frontend;
         }
 
+        $defaultLocale = in_array('en', $locales, true) ? 'en' : ($locales[0] ?? 'en');
+        $this->components->twoColumnDetail('Languages', implode(', ', $locales).' (default: '.$defaultLocale.')');
+
         $foundationPresent = $foundation->present();
         $this->components->twoColumnDetail(
             'mrjthedifferent/laravel-foundation',
@@ -82,15 +87,18 @@ class InstallCommand extends Command
         $written = $env->set('FIREWALL_RUNTIME', $flavor->value);
         $env->set('FIREWALL_RUNTIME_ENGINE', $effective->engine()->value);
         $env->set('FIREWALL_FRONTEND', $frontend->value);
+        $env->set('FIREWALL_LOCALES', implode(',', $locales));
+        $env->set('FIREWALL_LOCALE', $defaultLocale);
+        $env->set('FIREWALL_NATIVE_DIGITS', in_array('bn', $locales, true) ? 'true' : 'false');
 
         if ($effectiveFrontend->isSpa()) {
             $env->set('FIREWALL_JSON_BLOCK', 'true');
         }
 
         if ($written) {
-            $this->components->info('Updated .env (runtime + frontend).');
+            $this->components->info('Updated .env (runtime + frontend + languages).');
         } else {
-            $this->components->warn('Could not write .env — set FIREWALL_RUNTIME / FIREWALL_FRONTEND manually.');
+            $this->components->warn('Could not write .env — set FIREWALL_RUNTIME / FIREWALL_FRONTEND / FIREWALL_LOCALES manually.');
         }
 
         config([
@@ -98,6 +106,9 @@ class InstallCommand extends Command
             'firewall.runtime.engine' => $effective->engine()->value,
             'firewall.frontend.stack' => $effectiveFrontend->value,
             'firewall.frontend.json_block_responses' => $effectiveFrontend->isSpa() || (bool) config('firewall.frontend.json_block_responses', true),
+            'firewall.languages.available' => $locales,
+            'firewall.languages.default' => $defaultLocale,
+            'firewall.languages.native_digits' => in_array('bn', $locales, true),
         ]);
 
         $this->prepareRuntime($effective, $detector);
@@ -221,6 +232,73 @@ class InstallCommand extends Command
         );
 
         return RuntimeFlavor::tryFrom($picked) ?? RuntimeFlavor::Auto;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveLocales(): array
+    {
+        $option = strtolower((string) $this->option('locales'));
+
+        if ($option !== '') {
+            $locales = array_values(array_unique(array_filter(array_map(
+                'trim',
+                explode(',', $option)
+            ))));
+
+            foreach ($locales as $locale) {
+                if (! in_array($locale, ['en', 'bn'], true)) {
+                    throw new \InvalidArgumentException('Invalid --locales. Supported: en, bn');
+                }
+            }
+
+            if ($locales === []) {
+                $locales = ['en'];
+            }
+
+            if (! in_array('en', $locales, true)) {
+                array_unshift($locales, 'en');
+            }
+
+            return $locales;
+        }
+
+        if (! $this->input->isInteractive()) {
+            return ['en'];
+        }
+
+        if (function_exists('Laravel\\Prompts\\multiselect')) {
+            $selected = \Laravel\Prompts\multiselect(
+                label: 'Which languages should Larafire support?',
+                options: [
+                    'en' => 'English (default)',
+                    'bn' => 'Bangla (optional)',
+                ],
+                default: ['en'],
+                hint: 'English is always included. Bangla is optional and not required.',
+                required: true,
+            );
+
+            $locales = array_values(array_unique(array_map('strval', $selected)));
+        } else {
+            $choice = (string) $this->choice(
+                'Which languages should Larafire support?',
+                [
+                    'en' => 'English only (default)',
+                    'en,bn' => 'English + Bangla',
+                ],
+                'en'
+            );
+
+            $locales = array_values(array_filter(array_map('trim', explode(',', $choice))));
+        }
+
+        if (! in_array('en', $locales, true)) {
+            array_unshift($locales, 'en');
+        }
+
+        return array_values(array_unique($locales));
     }
 
     private function resolveFrontend(): FrontendStack
