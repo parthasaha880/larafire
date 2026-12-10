@@ -1,0 +1,11 @@
+<?php
+
+return [
+    'firewall' => 'Firewall',
+    'firewall_dashboard' => 'Dashboard',
+    'firewall_rules' => 'Rules',
+    'firewall_ips' => 'IP lists',
+    'firewall_logs' => 'Attack logs',
+    'firewall_report' => 'Report',
+    'firewall_settings' => 'Settings',
+];

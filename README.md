@@ -1,2 +1,123 @@
-# larafire
-A self firewall system for Laravel application
+# Larafire
+
+Standalone Web Application Firewall (WAF) package for **Laravel 11+** (11 / 12 / 13 / 14) on **PHP 8.2+**.
+
+Works as pure Laravel PHP, or with optional **Go** / **Rust** sidecar engines. Includes its own **Firewall** admin menu and hybrid auth (Spatie optional).
+
+## Install
+
+```bash
+composer require meoseba/larafire
+php artisan larafire:install
+php artisan larafire:help        # commands & current status
+php artisan larafire:uninstall   # remove published assets / env keys
+```
+
+The installer asks for **runtime** and **frontend**:
+
+**Runtime**
+1. Auto detect (default) — Rust/Go binary when present, otherwise Laravel PHP  
+2. Laravel — pure PHP WAF  
+3. Laravel with GO  
+4. Laravel with RUST  
+
+**Frontend** (host app — WAF works with all of these)
+1. Auto detect (default)  
+2. Blade  
+3. Vue (Inertia / SPA)  
+4. React (Inertia / SPA)  
+5. API only  
+
+The Firewall **admin UI is self-contained Blade**, so it works even when your app is Vue/React/Inertia. Blocked SPA/API requests get JSON (`{"error":"firewall_blocked"}`).
+
+Non-interactive / CI:
+
+```bash
+php artisan larafire:install --flavor=auto --frontend=auto
+php artisan larafire:install --flavor=laravel --frontend=blade
+php artisan larafire:install --flavor=laravel --frontend=vue
+php artisan larafire:install --flavor=laravel --frontend=react
+php artisan larafire:install --flavor=go --frontend=api
+```
+
+### Attach the WAF to HTTP groups (Laravel 11+)
+
+In `bootstrap/app.php`:
+
+```php
+->withMiddleware(function (Middleware $middleware) {
+    $middleware->prependToGroup('web', \Larafire\Http\Middleware\Firewall::class);
+    $middleware->prependToGroup('api', \Larafire\Http\Middleware\Firewall::class);
+})
+```
+
+### Native binaries (Go / Rust)
+
+Place the engine in the app `bin/` folder (or set env paths):
+
+| Flavor | Binary |
+|--------|--------|
+| Go | `bin/larafire-go` (or `.exe`) |
+| Rust | `bin/larafire-rust` (or `.exe`) |
+
+```env
+FIREWALL_RUNTIME=auto
+FIREWALL_RUNTIME_BINARY_GO=bin/larafire-go
+FIREWALL_RUNTIME_BINARY_RUST=bin/larafire-rust
+FIREWALL_RUNTIME_FALLBACK=true
+```
+
+If the native binary is missing, Larafire falls back to Laravel PHP middleware.
+
+## Admin UI
+
+- URL: `/{FIREWALL_ROUTE_PREFIX}/firewall` (default `/admin/firewall`)
+- Route names: `admin.firewall.*`
+- Top-level **Firewall** sidebar: Dashboard, Rules, IPs, Logs, Report, Settings
+
+```bash
+php artisan vendor:publish --tag=larafire-views
+```
+
+## Auth (hybrid)
+
+| Mode | Behavior |
+|------|----------|
+| `hybrid` (default) | If Spatie is installed **and** Firewall permissions exist → enforce them. Otherwise any authenticated user. |
+| `auth` | Any authenticated user |
+| `permissions` | Always require Spatie Firewall permissions |
+
+```env
+FIREWALL_AUTH_MODE=hybrid
+FIREWALL_ROUTE_PREFIX=admin
+```
+
+## Config highlights
+
+```env
+FIREWALL_ENABLED=true
+FIREWALL_WHITELIST=
+TRUSTED_PROXIES=*
+FIREWALL_IPINFO_TOKEN=
+FIREWALL_NOTIFY_MAIL=false
+FIREWALL_CHANNEL_WEB=true
+FIREWALL_CHANNEL_MOBILE=true
+FIREWALL_CHANNEL_API=true
+```
+
+## Middleware aliases
+
+`firewall.all`, `firewall.ip`, `firewall.country`, `firewall.vpn`, `firewall.agent`, `firewall.bot`, `firewall.lfi`, `firewall.php`, `firewall.referrer`, `firewall.rfi`, `firewall.session`, `firewall.sqli`, `firewall.swear`, `firewall.url`, `firewall.xss`, `firewall.whitelist`, `firewall.login`
+
+## Local path develop
+
+```json
+{
+  "repositories": [
+    { "type": "path", "url": "../larafire", "options": { "symlink": true } }
+  ],
+  "require": {
+    "meoseba/larafire": "*"
+  }
+}
+```

@@ -1,0 +1,84 @@
+@php
+    $current_route = $current_route ?? (request()->route()?->getName() ?? '');
+    $canFirewallMenu = larafire_can_any([
+        'View Firewall Dashboard',
+        'View Firewall IPs',
+        'Create Firewall IP',
+        'Edit Firewall IP',
+        'Delete Firewall IP',
+        'View Firewall Logs',
+        'Delete Firewall Logs',
+        'View Firewall Rules',
+        'Create Firewall Rule',
+        'Edit Firewall Rule',
+        'Delete Firewall Rule',
+        'Generate Firewall Rules',
+        'Edit Firewall Settings',
+    ]);
+@endphp
+
+@if ($canFirewallMenu)
+<ul class="lf-nav">
+    <li class="nav-section">{{ __('firewall::menu.firewall') }}</li>
+
+    @if (larafire_can('View Firewall Dashboard') || larafire_can('View Firewall Logs'))
+    <li>
+        <a href="{{ route('admin.firewall.dashboard') }}"
+           class="{{ $current_route === 'admin.firewall.dashboard' ? 'active' : '' }}">
+            <i class="ph-gauge"></i>
+            <span>{{ __('firewall::menu.firewall_dashboard') }}</span>
+        </a>
+    </li>
+    @endif
+
+    @if (larafire_can_any(['View Firewall Rules', 'Create Firewall Rule', 'Edit Firewall Rule', 'Delete Firewall Rule', 'Generate Firewall Rules']))
+    <li>
+        <a href="{{ route('admin.firewall.rules.index') }}"
+           class="{{ str_starts_with($current_route, 'admin.firewall.rules.') ? 'active' : '' }}">
+            <i class="ph-shield-plus"></i>
+            <span>{{ __('firewall::menu.firewall_rules') }}</span>
+        </a>
+    </li>
+    @endif
+
+    @if (larafire_can_any(['View Firewall IPs', 'Create Firewall IP', 'Edit Firewall IP', 'Delete Firewall IP']))
+    <li>
+        <a href="{{ route('admin.firewall.ips.index') }}"
+           class="{{ str_starts_with($current_route, 'admin.firewall.ips.') ? 'active' : '' }}">
+            <i class="ph-globe-hemisphere-west"></i>
+            <span>{{ __('firewall::menu.firewall_ips') }}</span>
+        </a>
+    </li>
+    @endif
+
+    @if (larafire_can_any(['View Firewall Logs', 'Delete Firewall Logs']))
+    <li>
+        <a href="{{ route('admin.firewall.logs.index') }}"
+           class="{{ str_starts_with($current_route, 'admin.firewall.logs.') ? 'active' : '' }}">
+            <i class="ph-list-bullets"></i>
+            <span>{{ __('firewall::menu.firewall_logs') }}</span>
+        </a>
+    </li>
+    @endif
+
+    @if (larafire_can_any(['View Firewall Dashboard', 'View Firewall Logs', 'Edit Firewall Settings']))
+    <li>
+        <a href="{{ route('admin.firewall.report.show') }}"
+           class="{{ $current_route === 'admin.firewall.report.show' ? 'active' : '' }}">
+            <i class="ph-chart-bar"></i>
+            <span>{{ __('firewall::menu.firewall_report') }}</span>
+        </a>
+    </li>
+    @endif
+
+    @if (larafire_can('Edit Firewall Settings'))
+    <li>
+        <a href="{{ route('admin.firewall.settings.index') }}"
+           class="{{ $current_route === 'admin.firewall.settings.index' ? 'active' : '' }}">
+            <i class="ph-gear"></i>
+            <span>{{ __('firewall::menu.firewall_settings') }}</span>
+        </a>
+    </li>
+    @endif
+</ul>
+@endif

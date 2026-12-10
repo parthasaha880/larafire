@@ -1,0 +1,75 @@
+<?php
+
+namespace Larafire\Http\Requests;
+
+use Larafire\Support\FirewallAccess;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class UpdateFirewallSettingsRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return FirewallAccess::check($this->user(), 'Edit Firewall Settings');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'enabled' => ['required', 'boolean'],
+            'notify_mail' => ['nullable', 'boolean'],
+            'notify_mail_to' => ['nullable', 'string', 'max:1000'],
+            'middleware' => ['nullable', 'array'],
+            'middleware.*.enabled' => ['nullable', 'boolean'],
+            'country_mode' => ['nullable', Rule::in(['disabled', 'blocklist', 'allowlist'])],
+            'country_block' => ['nullable', 'string', 'max:1000'],
+            'country_allow' => ['nullable', 'string', 'max:1000'],
+            'country_block_unknown' => ['nullable', 'boolean'],
+            'vpn_block_vpn' => ['nullable', 'boolean'],
+            'vpn_block_proxy' => ['nullable', 'boolean'],
+            'vpn_block_hosting' => ['nullable', 'boolean'],
+            'channels' => ['nullable', 'array'],
+            'channels.web' => ['nullable', 'boolean'],
+            'channels.mobile' => ['nullable', 'boolean'],
+            'channels.api' => ['nullable', 'boolean'],
+            'report_schedule_enabled' => ['nullable', 'boolean'],
+            'report_frequency' => ['nullable', Rule::in(['daily', 'weekly'])],
+            'report_time' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'report_day_of_week' => ['nullable', 'integer', 'min:0', 'max:6'],
+            'report_period_days' => ['nullable', 'integer', 'min:1', 'max:90'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'enabled.required' => 'Firewall enabled state is required.',
+            'country_mode.in' => 'Country mode must be disabled, blocklist, or allowlist.',
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'enabled' => $this->boolean('enabled'),
+            'notify_mail' => $this->boolean('notify_mail'),
+            'country_block_unknown' => $this->boolean('country_block_unknown'),
+            'vpn_block_vpn' => $this->boolean('vpn_block_vpn'),
+            'vpn_block_proxy' => $this->boolean('vpn_block_proxy'),
+            'vpn_block_hosting' => $this->boolean('vpn_block_hosting'),
+            'channels' => [
+                'web' => $this->boolean('channels.web'),
+                'mobile' => $this->boolean('channels.mobile'),
+                'api' => $this->boolean('channels.api'),
+            ],
+            'report_schedule_enabled' => $this->boolean('report_schedule_enabled'),
+        ]);
+    }
+}

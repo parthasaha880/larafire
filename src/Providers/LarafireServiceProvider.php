@@ -1,0 +1,194 @@
+<?php
+
+namespace Larafire\Providers;
+
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\ServiceProvider;
+use Larafire\Console\Commands\HelpCommand;
+use Larafire\Console\Commands\InstallCommand;
+use Larafire\Console\Commands\SendFirewallReportCommand;
+use Larafire\Console\Commands\UninstallCommand;
+use Larafire\Support\FrontendDetector;
+use Larafire\Support\RuntimeDetector;
+use Larafire\Support\RuntimeManager;
+use Larafire\Http\Middleware\Agent;
+use Larafire\Http\Middleware\Bot;
+use Larafire\Http\Middleware\Country;
+use Larafire\Http\Middleware\Firewall;
+use Larafire\Http\Middleware\Ip;
+use Larafire\Http\Middleware\Lfi;
+use Larafire\Http\Middleware\Login;
+use Larafire\Http\Middleware\Php;
+use Larafire\Http\Middleware\Referrer;
+use Larafire\Http\Middleware\Rfi;
+use Larafire\Http\Middleware\Session;
+use Larafire\Http\Middleware\Sqli;
+use Larafire\Http\Middleware\Swear;
+use Larafire\Http\Middleware\Url;
+use Larafire\Http\Middleware\Vpn;
+use Larafire\Http\Middleware\Whitelist;
+use Larafire\Http\Middleware\Xss;
+use Larafire\Listeners\FailedLoginListener;
+use Larafire\Models\FirewallIp;
+use Larafire\Models\FirewallLog;
+use Larafire\Models\FirewallRule;
+use Larafire\Policies\FirewallIpPolicy;
+use Larafire\Policies\FirewallLogPolicy;
+use Larafire\Policies\FirewallRulePolicy;
+use Larafire\Services\FirewallConfig;
+use Larafire\Services\FirewallGeoService;
+use Larafire\Services\FirewallPatternValidator;
+use Larafire\Services\FirewallReportService;
+use Larafire\Services\FirewallRuleService;
+use Larafire\Services\FirewallService;
+use Larafire\Services\RequestChannelResolver;
+use Larafire\Support\FirewallAccess;
+use Larafire\Support\Form;
+
+class LarafireServiceProvider extends ServiceProvider
+{
+    protected string $nameLower = 'firewall';
+
+    /**
+     * @var array<string, class-string>
+     */
+    protected array $middlewareAliases = [
+        'firewall.all' => Firewall::class,
+        'firewall.ip' => Ip::class,
+        'firewall.country' => Country::class,
+        'firewall.vpn' => Vpn::class,
+        'firewall.agent' => Agent::class,
+        'firewall.bot' => Bot::class,
+        'firewall.lfi' => Lfi::class,
+        'firewall.php' => Php::class,
+        'firewall.referrer' => Referrer::class,
+        'firewall.rfi' => Rfi::class,
+        'firewall.session' => Session::class,
+        'firewall.sqli' => Sqli::class,
+        'firewall.swear' => Swear::class,
+        'firewall.url' => Url::class,
+        'firewall.xss' => Xss::class,
+        'firewall.whitelist' => Whitelist::class,
+        'firewall.login' => Login::class,
+    ];
+
+    public function register(): void
+    {
+        $this->mergeConfigFrom($this->packagePath('config/firewall.php'), 'firewall');
+
+        if (is_file($this->packagePath('config/permissions.php'))) {
+            $this->mergeConfigFrom($this->packagePath('config/permissions.php'), 'firewall.permissions_list');
+            $this->app['config']->set(
+                'firewall.permissions',
+                require $this->packagePath('config/permissions.php')
+            );
+        }
+
+        $this->app->singleton(FirewallConfig::class);
+        $this->app->singleton(FirewallService::class);
+        $this->app->singleton(FirewallRuleService::class);
+        $this->app->singleton(FirewallGeoService::class);
+        $this->app->singleton(FirewallReportService::class);
+        $this->app->singleton(FirewallPatternValidator::class);
+        $this->app->singleton(RequestChannelResolver::class);
+        $this->app->singleton(RuntimeDetector::class);
+        $this->app->singleton(RuntimeManager::class);
+        $this->app->singleton(FrontendDetector::class);
+
+        $this->app->alias(Form::class, 'form');
+        if (! class_exists('Form', false)) {
+            class_alias(Form::class, 'Form');
+        }
+
+        $this->app->register(EventServiceProvider::class);
+        $this->app->register(RouteServiceProvider::class);
+    }
+
+    public function boot(): void
+    {
+        $this->registerPublishing();
+        $this->loadMigrationsFrom($this->packagePath('database/migrations'));
+        $this->loadViewsFrom($this->packagePath('resources/views'), $this->nameLower);
+        $this->loadTranslationsFrom($this->packagePath('lang'), $this->nameLower);
+        $this->loadJsonTranslationsFrom($this->packagePath('lang'));
+
+        Blade::anonymousComponentPath($this->packagePath('resources/views/components'), 'firewall');
+        Blade::anonymousComponentPath($this->packagePath('resources/views/components'));
+
+        Gate::policy(FirewallIp::class, FirewallIpPolicy::class);
+        Gate::policy(FirewallLog::class, FirewallLogPolicy::class);
+        Gate::policy(FirewallRule::class, FirewallRulePolicy::class);
+
+        Gate::before(function ($user, string $ability) {
+            if (! str_contains($ability, 'Firewall')) {
+                return null;
+            }
+
+            return FirewallAccess::check($user, $ability);
+        });
+
+        $this->registerMiddleware();
+        $this->validateFirewallPatterns();
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                HelpCommand::class,
+                InstallCommand::class,
+                UninstallCommand::class,
+                SendFirewallReportCommand::class,
+            ]);
+        }
+
+        Event::listen(Failed::class, FailedLoginListener::class);
+    }
+
+    protected function registerPublishing(): void
+    {
+        if (! $this->app->runningInConsole()) {
+            return;
+        }
+
+        $this->publishes([
+            $this->packagePath('config/firewall.php') => config_path('firewall.php'),
+        ], 'larafire-config');
+
+        $this->publishes([
+            $this->packagePath('resources/views') => resource_path('views/vendor/firewall'),
+        ], 'larafire-views');
+
+        $this->publishes([
+            $this->packagePath('lang') => lang_path('vendor/firewall'),
+        ], 'larafire-lang');
+    }
+
+    protected function registerMiddleware(): void
+    {
+        /** @var Router $router */
+        $router = $this->app['router'];
+
+        foreach ($this->middlewareAliases as $alias => $class) {
+            $router->aliasMiddleware($alias, $class);
+        }
+    }
+
+    protected function validateFirewallPatterns(): void
+    {
+        try {
+            app(FirewallPatternValidator::class)->validateAndRepair();
+        } catch (\Throwable $exception) {
+            Log::warning('Firewall pattern validation skipped: '.$exception->getMessage());
+        }
+    }
+
+    protected function packagePath(string $path = ''): string
+    {
+        $base = dirname(__DIR__, 2);
+
+        return $path === '' ? $base : $base.DIRECTORY_SEPARATOR.ltrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path), DIRECTORY_SEPARATOR);
+    }
+}
