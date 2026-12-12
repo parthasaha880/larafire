@@ -16,7 +16,8 @@ use Throwable;
  */
 final class LegacyFirewallModule
 {
-    public const BRIDGE_DESCRIPTION = 'Thin Foundation bridge for parthasaha880/larafire';
+    /** Both bridge stubs (Foundation and plain nwidart) carry this in module.json's description. */
+    public const BRIDGE_DESCRIPTION = 'bridge for parthasaha880/larafire';
 
     private const LEGACY_MIDDLEWARE = 'Modules\\Firewall\\Http\\Middleware\\Firewall';
 
@@ -47,7 +48,7 @@ final class LegacyFirewallModule
 
         $manifest = json_decode((string) @file_get_contents($path.DIRECTORY_SEPARATOR.'module.json'), true);
 
-        if (is_array($manifest) && str_starts_with((string) ($manifest['description'] ?? ''), self::BRIDGE_DESCRIPTION)) {
+        if (is_array($manifest) && str_contains((string) ($manifest['description'] ?? ''), self::BRIDGE_DESCRIPTION)) {
             return true;
         }
 

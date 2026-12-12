@@ -730,6 +730,14 @@ final class LarafireUpdateService
             $done[] = 'Foundation menu refreshed';
         }
 
+        // Bridge modules carry a copy of the permission list for host permission seeders.
+        $hostPermissions = base_path('Modules/Firewall/config/permissions.php');
+        $packagePermissions = ($path = LarafireVersion::installPath()) ? $path.'/config/permissions.php' : null;
+        if ($packagePermissions && is_file($hostPermissions) && is_file($packagePermissions) && LegacyFirewallModule::isBridge()) {
+            File::copy($packagePermissions, $hostPermissions);
+            $done[] = 'module permissions refreshed';
+        }
+
         if (is_file(public_path('vendor/larafire/echarts.min.js'))) {
             $this->artisan(['vendor:publish', '--tag=larafire-assets', '--force']);
             $done[] = 'published assets refreshed';

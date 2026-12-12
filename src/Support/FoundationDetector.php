@@ -34,6 +34,21 @@ final class FoundationDetector
         return isset($require['mrjthedifferent/laravel-foundation']);
     }
 
+    /**
+     * nwidart/laravel-modules without Foundation: the host sidebar usually includes
+     * `{module}::partials.menu` for each enabled module.
+     */
+    public function modulesPackagePresent(): bool
+    {
+        if (class_exists(\Nwidart\Modules\LaravelModulesServiceProvider::class)) {
+            return true;
+        }
+
+        $json = json_decode((string) @file_get_contents(base_path('composer.json')), true);
+
+        return is_array($json) && (isset($json['require']['nwidart/laravel-modules']) || isset($json['require-dev']['nwidart/laravel-modules']));
+    }
+
     public function modulesPath(): string
     {
         return base_path('Modules');

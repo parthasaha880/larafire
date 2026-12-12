@@ -139,8 +139,12 @@ class InstallCommand extends Command
 
         $foundationResult = null;
 
+        $modulesBridge = false;
+
         if ($foundationPresent && ! $this->option('skip-foundation')) {
             $foundationResult = $this->installFoundationBridge($bridge);
+        } elseif ($foundation->modulesPackagePresent() && ! $this->option('skip-foundation')) {
+            $modulesBridge = $this->installModulesBridge($bridge);
         }
 
         if ($legacy !== null) {
@@ -153,7 +157,7 @@ class InstallCommand extends Command
 
         $this->components->success(
             'Larafire installed ('.$effective->label().' · '.$effectiveFrontend->label()
-            .($foundationPresent ? ' · Foundation bridge' : '').').'
+            .($foundationPresent ? ' · Foundation bridge' : ($modulesBridge ? ' · Modules/Firewall menu' : '')).').'
         );
 
         return self::SUCCESS;
@@ -213,7 +217,66 @@ class InstallCommand extends Command
             $this->components->warn('composer dump-autoload failed — run manually: composer dump-autoload -o --no-scripts');
         }
 
+        $this->seedModulePermissions();
+        $this->clearCaches();
+
+        $this->components->warn(
+            'If your app still runs scripts/patch-larafire-super-admin.php, remove it — Larafire already uses Gate/$user->can() for Super Admin.'
+        );
+
+        return $result;
+    }
+
+    /**
+     * nwidart host without Foundation: its sidebar includes `{module}::partials.menu` for each
+     * enabled module, so an enabled (code-free) Modules/Firewall makes the Firewall group appear.
+     */
+    private function installModulesBridge(FoundationBridgeInstaller $bridge): bool
+    {
+        $this->newLine();
+        $this->components->info('nwidart/laravel-modules detected — adding Modules/Firewall (sidebar menu + permissions)');
+
+        $result = $bridge->installModulesBridge();
+
+        if ($result['legacy'] ?? false) {
+            $this->components->warn('Modules/Firewall is still the old full module, so the menu module was not installed. '
+                .'Close programs using that folder and run php artisan larafire:install again.');
+
+            return false;
+        }
+
+        $this->components->twoColumnDetail('Modules/Firewall', $result['module'] ? 'created' : 'refreshed');
+        $this->components->twoColumnDetail('modules_statuses.json', $result['statuses'] ? 'Firewall enabled' : 'Firewall already enabled');
+
+        // Caches first, then seed in a fresh process: this one may already hold the old module statuses.
+        $this->clearCaches();
+        $this->seedModulePermissions(freshProcess: true);
+
+        return true;
+    }
+
+    private function seedModulePermissions(bool $freshProcess = false): void
+    {
         $seeder = 'Modules\\RolePermission\\Database\\Seeders\\RolePermissionPermissionsSeeder';
+
+        if (class_exists($seeder) && $freshProcess) {
+            $this->components->task('Seeding RolePermission permissions', function () use ($seeder): bool {
+                $php = (new \Symfony\Component\Process\PhpExecutableFinder)->find(false) ?: 'php';
+                $process = new \Symfony\Component\Process\Process(
+                    [$php, base_path('artisan'), 'db:seed', '--class='.$seeder, '--force', '--no-interaction'],
+                    base_path(), null, null, 300.0,
+                );
+                $process->run();
+
+                if (! $process->isSuccessful()) {
+                    $this->components->warn('Permission seeder failed: '.trim($process->getErrorOutput() ?: $process->getOutput()));
+                }
+
+                return $process->isSuccessful();
+            });
+
+            return;
+        }
 
         if (class_exists($seeder)) {
             try {
@@ -226,7 +289,10 @@ class InstallCommand extends Command
         } else {
             $this->components->warn('RolePermissionPermissionsSeeder not found — seed Firewall permissions manually.');
         }
+    }
 
+    private function clearCaches(): void
+    {
         try {
             $this->components->task('optimize:clear', function (): void {
                 Artisan::call('optimize:clear', [], $this->output);
@@ -234,12 +300,6 @@ class InstallCommand extends Command
         } catch (\Throwable $exception) {
             $this->components->warn('optimize:clear failed: '.$exception->getMessage());
         }
-
-        $this->components->warn(
-            'If your app still runs scripts/patch-larafire-super-admin.php, remove it — Larafire already uses Gate/$user->can() for Super Admin.'
-        );
-
-        return $result;
     }
 
     /**

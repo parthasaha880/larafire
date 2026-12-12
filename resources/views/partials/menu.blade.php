@@ -1,15 +1,25 @@
 @php
     /**
      * One menu per install:
-     * - Foundation + Modules/Firewall → sidebar from config/menu.php only
-     * - Standalone / non-Foundation → this lf-nav
+     * - Foundation + Modules/Firewall  → sidebar from config/menu.php only (this renders nothing)
+     * - LaraFire's own standalone shell → lf-nav
+     * - Any other host sidebar that includes `firewall::partials.menu` (e.g. nwidart hosts that
+     *   loop over enabled modules) → a host-style "nav-item-submenu" group
      */
     $foundationMenuOwnsNav = app(\Larafire\Support\FoundationDetector::class)->present()
         && is_file(base_path('Modules/Firewall/config/menu.php'));
+    $lfNavMode = match (true) {
+        (bool) ($lfStandaloneNav ?? false) => 'standalone',
+        $foundationMenuOwnsNav => 'none',
+        ! app(\Larafire\Support\UiLayout::class)->usesHostChrome() && request()->routeIs('admin.firewall.*') => 'standalone',
+        default => 'host',
+    };
 @endphp
 
-@if ($foundationMenuOwnsNav)
+@if ($lfNavMode === 'none')
     {{-- Intentionally empty: Foundation sidebar already lists Firewall from Modules/Firewall/config/menu.php --}}
+@elseif ($lfNavMode === 'host')
+    @include('firewall::partials.menu-host')
 @else
 @php
     $current_route = $current_route ?? (request()->route()?->getName() ?? '');

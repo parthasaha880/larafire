@@ -57,6 +57,40 @@ final class FoundationBridgeInstaller
         ];
     }
 
+    /**
+     * Plain nwidart host (no Foundation): an enabled, code-free Modules/Firewall so the host
+     * sidebar includes firewall::partials.menu and permission seeders find config/permissions.php.
+     *
+     * @return array{module: bool, statuses: bool, path: string, legacy?: bool}
+     */
+    public function installModulesBridge(): array
+    {
+        $modulePath = $this->detector->firewallModulePath();
+        $packagePath = dirname(__DIR__, 2);
+
+        if (is_dir($modulePath) && ! LegacyFirewallModule::isBridge($modulePath)) {
+            return ['module' => false, 'statuses' => false, 'path' => $modulePath, 'legacy' => true];
+        }
+
+        $created = ! is_dir($modulePath);
+
+        // A Foundation bridge left from an earlier install has a provider class that needs Foundation.
+        if (! $created && is_file($modulePath.'/app/Providers/FirewallServiceProvider.php') && ! $this->detector->present()) {
+            File::deleteDirectory($modulePath);
+            $created = true;
+        }
+
+        $this->copyFile($packagePath.'/stubs/modules/module.json', $modulePath.'/module.json', true);
+        $this->copyFile($packagePath.'/stubs/modules/README.md', $modulePath.'/README.md', true);
+        $this->copyFile($packagePath.'/config/permissions.php', $modulePath.'/config/permissions.php', true);
+
+        return [
+            'module' => $created,
+            'statuses' => $this->enableModule(),
+            'path' => $modulePath,
+        ];
+    }
+
     private function copyStub(string $from, string $to, bool $force): void
     {
         if (! is_dir($from)) {

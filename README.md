@@ -44,6 +44,11 @@ php artisan larafire:install
 php artisan larafire:install --skip-foundation
 ```
 
+**nwidart/laravel-modules apps (without Foundation):** `larafire:install` adds a code-free, enabled `Modules/Firewall`
+(module.json + `config/permissions.php`). Sidebars that include `{module}::partials.menu` for every enabled module then show
+the Firewall group (Bootstrap/Limitless `nav-item-submenu` markup), and permission seeders that read
+`Modules/*/config/permissions.php` pick up the Firewall permissions.
+
 **Upgrading from the old in-app `Modules/Firewall` module** (the full module with its own controllers and routes):
 while that module is enabled, the package stays dormant (commands only), so the two never register the same
 `admin.firewall.*` routes and `php artisan route:cache` keeps working. Run `php artisan larafire:install` to switch:

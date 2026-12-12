@@ -117,7 +117,7 @@
             </span>
         </a>
         {{-- Standalone shell only: under Foundation this partial is empty and sidebar comes from Modules/Firewall/config/menu.php --}}
-        @include('firewall::partials.menu')
+        @include('firewall::partials.menu', ['lfStandaloneNav' => true])
     </aside>
     <div class="lf-main">
         <div class="lf-topbar">
