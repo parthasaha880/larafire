@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/parthasaha880/larafire/main/resources/assets/image/LaraFireLogo.png" alt="LaraFire" width="240">
+  <img src="https://raw.githubusercontent.com/parthasaha880/larafire/main/resources/assets/image/LaraFireLogoBack.jpg" alt="LaraFire" width="150">
 </p>
 
 # Larafire
