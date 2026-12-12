@@ -12,7 +12,7 @@ use Composer\InstalledVersions;
  */
 final class LarafireVersion
 {
-    public const VERSION = '1.0.8';
+    public const VERSION = '1.0.9';
 
     public const PACKAGE = 'parthasaha880/larafire';
 
