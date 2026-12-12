@@ -182,10 +182,15 @@
     ];
 @endphp
 
-<x-page-header
-    title="LaraFire Manual"
-    :subtitle="'Everything you need to understand and configure the firewall · v'.$version"
-    icon="ph ph-book-open" />
+<div class="lf-manual-header d-flex align-items-center gap-3 mb-3">
+    @if ($lfLogo = larafire_logo_src())
+        <img src="{{ $lfLogo }}" alt="LaraFire" class="lf-manual-logo flex-shrink-0" width="200" height="66">
+    @endif
+    <div class="min-w-0">
+        <h5 class="mb-0 fw-bold lh-sm">LaraFire Manual <span class="lf-manual-version">v{{ $version }}</span></h5>
+        <div class="text-muted fs-xs mt-1">Everything you need to understand and configure the firewall</div>
+    </div>
+</div>
 
 <div class="{{ larafire_grid() }} lf-manual">
     {{-- Table of contents --}}
@@ -462,6 +467,10 @@
     .lf-manual-toc .nav-link.active { font-weight: 600; color: var(--bs-primary, #0d6efd); }
     .lf-manual-section { scroll-margin-top: 1rem; }
     .lf-manual mark { padding: 0 .1em; }
+    .lf-manual-logo { height: 44px; width: auto; }
+    .lf-manual-header h5 { font-size: 1.15rem; }
+    .lf-manual-version { display: inline-block; margin-left: .4rem; padding: .1rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 600; vertical-align: middle; color: #c2410c; background: rgba(249, 115, 22, .12); }
+    @media (max-width: 575.98px) { .lf-manual-logo { height: 34px; } }
 </style>
 
 <script>

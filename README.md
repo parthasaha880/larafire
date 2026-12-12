@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/parthasaha880/larafire/main/resources/assets/image/LaraFireLogo.png" alt="LaraFire" width="240">
+</p>
+
 # Larafire
 
 Standalone Web Application Firewall (WAF) package for **Laravel 11+** (11 / 12 / 13 / 14) on **PHP 8.2+**.
