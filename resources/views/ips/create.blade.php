@@ -6,7 +6,7 @@
 @endsection
 
 @section('content')
-{{ Form::open(['route' => 'admin.firewall.ips.store', 'method' => 'post']) }}
+{{ \Larafire\Support\Form::open(['route' => 'admin.firewall.ips.store', 'method' => 'post']) }}
 
     <x-page-header
         title="Add Firewall IP"
@@ -18,21 +18,21 @@
     <x-form-section title="IP details" icon="ph ph-shield-checkered">
         <div class="{{ larafire_grid() }}">
             <div class="{{ larafire_col(6) }}">
-                {!! Form::label('ip', 'IP address <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-                {!! Form::text('ip', old('ip'), ['class' => 'form-control form-control-sm', 'placeholder' => '203.0.113.10', 'required']) !!}
+                {!! \Larafire\Support\Form::label('ip', 'IP address <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+                {!! \Larafire\Support\Form::text('ip', old('ip'), ['class' => 'form-control form-control-sm', 'placeholder' => '203.0.113.10', 'required']) !!}
             </div>
             <div class="{{ larafire_col(6) }}">
-                {!! Form::label('type', 'Type <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-                {!! Form::select('type', ['blacklist' => 'Blacklist', 'whitelist' => 'Whitelist'], old('type', 'blacklist'), ['class' => 'form-control form-control-sm select', 'required']) !!}
+                {!! \Larafire\Support\Form::label('type', 'Type <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+                {!! \Larafire\Support\Form::select('type', ['blacklist' => 'Blacklist', 'whitelist' => 'Whitelist'], old('type', 'blacklist'), ['class' => 'form-control form-control-sm select', 'required']) !!}
             </div>
             <div class="{{ larafire_col(6) }}">
-                {!! Form::label('blocked_until', 'Blocked until', ['class' => 'form-label fw-semibold fs-sm']) !!}
-                {!! Form::datetimeLocal('blocked_until', old('blocked_until'), ['class' => 'form-control form-control-sm']) !!}
+                {!! \Larafire\Support\Form::label('blocked_until', 'Blocked until', ['class' => 'form-label fw-semibold fs-sm']) !!}
+                {!! \Larafire\Support\Form::datetimeLocal('blocked_until', old('blocked_until'), ['class' => 'form-control form-control-sm']) !!}
                 <div class="form-text">Optional. Leave empty for permanent blacklist. Ignored for whitelist.</div>
             </div>
             <div class="{{ larafire_col(12) }}">
-                {!! Form::label('reason', 'Reason', ['class' => 'form-label fw-semibold fs-sm']) !!}
-                {!! Form::text('reason', old('reason'), ['class' => 'form-control form-control-sm', 'placeholder' => 'Why this IP was listed']) !!}
+                {!! \Larafire\Support\Form::label('reason', 'Reason', ['class' => 'form-label fw-semibold fs-sm']) !!}
+                {!! \Larafire\Support\Form::text('reason', old('reason'), ['class' => 'form-control form-control-sm', 'placeholder' => 'Why this IP was listed']) !!}
             </div>
         </div>
     </x-form-section>
@@ -46,5 +46,5 @@
         </x-primary-button>
     </div>
 
-{!! Form::close() !!}
+{!! \Larafire\Support\Form::close() !!}
 @endsection

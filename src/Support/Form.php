@@ -10,7 +10,7 @@ use Illuminate\Support\ViewErrorBag;
  */
 final class Form
 {
-    private static ?object $model = null;
+    private static object|array|null $model = null;
 
     /**
      * @param  array<string, mixed>  $options
@@ -40,13 +40,17 @@ final class Form
     }
 
     /**
+     * Same contract as laravelcollective: the model may be an object, an array (e.g. $_REQUEST) or null.
+     *
+     * @param  object|array<string, mixed>|null  $model
      * @param  array<string, mixed>  $options
      */
-    public static function model(object $model, array $options = []): HtmlString
+    public static function model(object|array|null $model, array $options = []): HtmlString
     {
+        $html = self::open($options);
         self::$model = $model;
 
-        return self::open($options);
+        return $html;
     }
 
     public static function close(): HtmlString

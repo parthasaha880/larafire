@@ -7,12 +7,12 @@
 @section('content')
 <x-search-card>
     <div class="{{ larafire_col(4) }}">
-        {!! Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
-        {!! Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'IP or reason…']) !!}
+        {!! \Larafire\Support\Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'IP or reason…']) !!}
     </div>
     <div class="{{ larafire_col(3) }}">
-        {!! Form::label('type', 'Type', ['class' => 'form-label fs-sm']) !!}
-        {!! Form::select('type', ['' => 'All', 'blacklist' => 'Blacklist', 'whitelist' => 'Whitelist'], request('type'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('type', 'Type', ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('type', ['' => 'All', 'blacklist' => 'Blacklist', 'whitelist' => 'Whitelist'], request('type'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
 </x-search-card>
 

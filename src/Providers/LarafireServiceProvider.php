@@ -113,10 +113,7 @@ class LarafireServiceProvider extends ServiceProvider
         $this->app->singleton(FoundationBridgeInstaller::class);
         $this->app->singleton(UiLayout::class);
 
-        $this->app->alias(Form::class, 'form');
-        if (! class_exists('Form', false)) {
-            class_alias(Form::class, 'Form');
-        }
+        $this->registerFormFallback();
 
         if ($this->legacyModuleActive()) {
             // An old full Modules/Firewall module is still enabled and registers the same routes,
@@ -172,6 +169,35 @@ class LarafireServiceProvider extends ServiceProvider
         $this->registerCommands();
 
         Event::listen(Failed::class, FailedLoginListener::class);
+    }
+
+    /**
+     * Package views call \Larafire\Support\Form directly. The global Form / app('form') names are
+     * only a fallback for hosts without their own builder: never take them over from
+     * laravelcollective/html, konekt/html, spatie/laravel-html etc. (their Form alias is lazy, so
+     * check it with autoloading on, which also covers config/app.php aliases).
+     */
+    protected function registerFormFallback(): void
+    {
+        // Decide after every provider has registered, so a host builder registered later still wins.
+        $this->app->booting(function (): void {
+            if (! $this->app->bound('form')) {
+                $this->app->alias(Form::class, 'form');
+            }
+
+            if (! $this->hostAliases('Form') && ! class_exists('Form')) {
+                class_alias(Form::class, 'Form');
+            }
+        });
+    }
+
+    protected function hostAliases(string $alias): bool
+    {
+        try {
+            return array_key_exists($alias, \Illuminate\Foundation\AliasLoader::getInstance()->getAliases());
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**

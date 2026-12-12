@@ -101,22 +101,22 @@
                     <label class="form-check-label fw-semibold" for="mw_country">Enable country filter</label>
                 </div>
 
-                {!! Form::label('country_mode', 'Mode', ['class' => 'form-label fs-sm']) !!}
-                {!! Form::select('country_mode', [
+                {!! \Larafire\Support\Form::label('country_mode', 'Mode', ['class' => 'form-label fs-sm']) !!}
+                {!! \Larafire\Support\Form::select('country_mode', [
                     'disabled' => 'Disabled (ignore lists)',
                     'blocklist' => 'Blocklist — block listed countries',
                     'allowlist' => 'Allowlist — allow only listed countries',
                 ], old('country_mode', $countryMode), ['class' => 'form-control form-control-sm mb-3']) !!}
 
-                {!! Form::label('country_block', 'Block countries (ISO codes)', ['class' => 'form-label fs-sm']) !!}
-                {!! Form::text('country_block', old('country_block', $countryBlock), [
+                {!! \Larafire\Support\Form::label('country_block', 'Block countries (ISO codes)', ['class' => 'form-label fs-sm']) !!}
+                {!! \Larafire\Support\Form::text('country_block', old('country_block', $countryBlock), [
                     'class' => 'form-control form-control-sm',
                     'placeholder' => 'CN, RU, KP',
                 ]) !!}
                 <div class="form-text mb-3">Comma-separated ISO 3166-1 alpha-2 codes used in blocklist mode.</div>
 
-                {!! Form::label('country_allow', 'Allow countries (ISO codes)', ['class' => 'form-label fs-sm']) !!}
-                {!! Form::text('country_allow', old('country_allow', $countryAllow), [
+                {!! \Larafire\Support\Form::label('country_allow', 'Allow countries (ISO codes)', ['class' => 'form-label fs-sm']) !!}
+                {!! \Larafire\Support\Form::text('country_allow', old('country_allow', $countryAllow), [
                     'class' => 'form-control form-control-sm',
                     'placeholder' => 'BD, US, GB',
                 ]) !!}
@@ -193,8 +193,8 @@
                         {{ $notifyMail ? 'checked' : '' }}>
                     <label class="form-check-label" for="notify_mail">Notify on attack</label>
                 </div>
-                {!! Form::label('notify_mail_to', 'Recipients (comma-separated)', ['class' => 'form-label fs-sm']) !!}
-                {!! Form::text('notify_mail_to', old('notify_mail_to', $notifyMailTo), ['class' => 'form-control form-control-sm', 'placeholder' => 'security@example.com']) !!}
+                {!! \Larafire\Support\Form::label('notify_mail_to', 'Recipients (comma-separated)', ['class' => 'form-label fs-sm']) !!}
+                {!! \Larafire\Support\Form::text('notify_mail_to', old('notify_mail_to', $notifyMailTo), ['class' => 'form-control form-control-sm', 'placeholder' => 'security@example.com']) !!}
                 <div class="form-text mb-3">Used for instant attack alerts and security reports.</div>
 
                 <div class="border rounded p-3 bg-body-tertiary bg-opacity-50">
@@ -210,21 +210,21 @@
                     <div class="collapse {{ old('report_schedule_enabled', $reportScheduleEnabled) ? 'show' : '' }}" id="firewall-report-schedule">
                         <div class="{{ larafire_grid() }}">
                             <div class="{{ larafire_col(6) }}">
-                                {!! Form::label('report_frequency', 'Frequency', ['class' => 'form-label fs-sm']) !!}
-                                {!! Form::select('report_frequency', [
+                                {!! \Larafire\Support\Form::label('report_frequency', 'Frequency', ['class' => 'form-label fs-sm']) !!}
+                                {!! \Larafire\Support\Form::select('report_frequency', [
                                     'daily' => 'Daily',
                                     'weekly' => 'Weekly',
                                 ], old('report_frequency', $reportFrequency), ['class' => 'form-control form-control-sm', 'id' => 'report_frequency']) !!}
                             </div>
                             <div class="{{ larafire_col(6) }}">
-                                {!! Form::label('report_time', 'Send at', ['class' => 'form-label fs-sm']) !!}
+                                {!! \Larafire\Support\Form::label('report_time', 'Send at', ['class' => 'form-label fs-sm']) !!}
                                 <input type="time" name="report_time" id="report_time"
                                     value="{{ old('report_time', $reportTime) }}"
                                     class="form-control form-control-sm">
                             </div>
                             <div class="{{ larafire_col(6) }}" id="report_day_wrap">
-                                {!! Form::label('report_day_of_week', 'Weekday', ['class' => 'form-label fs-sm']) !!}
-                                {!! Form::select('report_day_of_week', [
+                                {!! \Larafire\Support\Form::label('report_day_of_week', 'Weekday', ['class' => 'form-label fs-sm']) !!}
+                                {!! \Larafire\Support\Form::select('report_day_of_week', [
                                     0 => 'Sunday',
                                     1 => 'Monday',
                                     2 => 'Tuesday',
@@ -235,8 +235,8 @@
                                 ], old('report_day_of_week', $reportDayOfWeek), ['class' => 'form-control form-control-sm']) !!}
                             </div>
                             <div class="{{ larafire_col(6) }}">
-                                {!! Form::label('report_period_days', 'Report covers (days)', ['class' => 'form-label fs-sm']) !!}
-                                {!! Form::number('report_period_days', old('report_period_days', $reportPeriodDays), ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90]) !!}
+                                {!! \Larafire\Support\Form::label('report_period_days', 'Report covers (days)', ['class' => 'form-label fs-sm']) !!}
+                                {!! \Larafire\Support\Form::number('report_period_days', old('report_period_days', $reportPeriodDays), ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90]) !!}
                             </div>
                         </div>
                         <div class="fs-xs text-muted mt-2">

@@ -254,20 +254,20 @@
 {{-- Filters + table --}}
 <x-search-card>
     <div class="{{ larafire_col(3) }}">
-        {!! Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
-        {!! Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'Name or pattern…']) !!}
+        {!! \Larafire\Support\Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'Name or pattern…']) !!}
     </div>
     <div class="{{ larafire_col(3) }}">
-        {!! Form::label('group', 'Group', ['class' => 'form-label fs-sm']) !!}
-        {!! Form::select('group', ['' => 'All'] + $ruleLabels, request('group'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('group', 'Group', ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('group', ['' => 'All'] + $ruleLabels, request('group'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! Form::label('action', 'Action', ['class' => 'form-label fs-sm']) !!}
-        {!! Form::select('action', ['' => 'All', 'block' => 'Block', 'allow' => 'Allow'], request('action'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('action', 'Action', ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('action', ['' => 'All', 'block' => 'Block', 'allow' => 'Allow'], request('action'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! Form::label('enabled', 'Status', ['class' => 'form-label fs-sm']) !!}
-        {!! Form::select('enabled', ['' => 'All', '1' => 'Enabled', '0' => 'Disabled'], request('enabled'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('enabled', 'Status', ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('enabled', ['' => 'All', '1' => 'Enabled', '0' => 'Disabled'], request('enabled'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
 </x-search-card>
 

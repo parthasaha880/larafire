@@ -6,7 +6,7 @@
 @endsection
 
 @section('content')
-{{ Form::model($rule, ['route' => ['admin.firewall.rules.update', $rule], 'method' => 'put']) }}
+{{ \Larafire\Support\Form::model($rule, ['route' => ['admin.firewall.rules.update', $rule], 'method' => 'put']) }}
 
     <x-page-header
         title="Edit Firewall Rule"
@@ -26,5 +26,5 @@
         </x-primary-button>
     </div>
 
-{!! Form::close() !!}
+{!! \Larafire\Support\Form::close() !!}
 @endsection

@@ -5,33 +5,33 @@
 <x-form-section title="Rule details" icon="ph ph-shield-checkered">
     <div class="{{ larafire_grid() }}">
         <div class="{{ larafire_col(6) }}">
-            {!! Form::label('group', 'Group <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-            {!! Form::select('group', $ruleLabels, old('group', $rule->group ?? 'xss'), ['class' => 'form-control form-control-sm select', 'required']) !!}
+            {!! \Larafire\Support\Form::label('group', 'Group <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+            {!! \Larafire\Support\Form::select('group', $ruleLabels, old('group', $rule->group ?? 'xss'), ['class' => 'form-control form-control-sm select', 'required']) !!}
             <div class="form-text">Which WAF detector this pattern belongs to.</div>
         </div>
         <div class="{{ larafire_col(6) }}">
-            {!! Form::label('name', 'Name <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-            {!! Form::text('name', old('name', $rule->name ?? null), ['class' => 'form-control form-control-sm', 'placeholder' => 'e.g. Block script tags', 'required']) !!}
+            {!! \Larafire\Support\Form::label('name', 'Name <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+            {!! \Larafire\Support\Form::text('name', old('name', $rule->name ?? null), ['class' => 'form-control form-control-sm', 'placeholder' => 'e.g. Block script tags', 'required']) !!}
         </div>
         <div class="{{ larafire_col(4) }}">
-            {!! Form::label('action', 'Action <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-            {!! Form::select('action', ['block' => 'Block', 'allow' => 'Allow'], old('action', $rule->action ?? 'block'), ['class' => 'form-control form-control-sm select', 'required']) !!}
+            {!! \Larafire\Support\Form::label('action', 'Action <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+            {!! \Larafire\Support\Form::select('action', ['block' => 'Block', 'allow' => 'Allow'], old('action', $rule->action ?? 'block'), ['class' => 'form-control form-control-sm select', 'required']) !!}
         </div>
         <div class="{{ larafire_col(4) }}">
-            {!! Form::label('match_type', 'Match type <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-            {!! Form::select('match_type', [
+            {!! \Larafire\Support\Form::label('match_type', 'Match type <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+            {!! \Larafire\Support\Form::select('match_type', [
                 'regex' => 'Regex (PCRE)',
                 'contains' => 'Contains (case-insensitive)',
                 'wildcard' => 'Wildcard (* and ?)',
             ], old('match_type', $rule->match_type ?? 'regex'), ['class' => 'form-control form-control-sm select', 'required']) !!}
         </div>
         <div class="{{ larafire_col(4) }}">
-            {!! Form::label('sort_order', 'Sort order', ['class' => 'form-label fw-semibold fs-sm']) !!}
-            {!! Form::number('sort_order', old('sort_order', $rule->sort_order ?? 0), ['class' => 'form-control form-control-sm', 'min' => 0]) !!}
+            {!! \Larafire\Support\Form::label('sort_order', 'Sort order', ['class' => 'form-label fw-semibold fs-sm']) !!}
+            {!! \Larafire\Support\Form::number('sort_order', old('sort_order', $rule->sort_order ?? 0), ['class' => 'form-control form-control-sm', 'min' => 0]) !!}
         </div>
         <div class="{{ larafire_col(12) }}">
-            {!! Form::label('pattern', 'Pattern / value <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-            {!! Form::textarea('pattern', old('pattern', $rule->pattern ?? null), ['class' => 'form-control form-control-sm font-monospace', 'rows' => 3, 'placeholder' => '#<\\s*script\\b#i  or  wp-admin*', 'required']) !!}
+            {!! \Larafire\Support\Form::label('pattern', 'Pattern / value <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+            {!! \Larafire\Support\Form::textarea('pattern', old('pattern', $rule->pattern ?? null), ['class' => 'form-control form-control-sm font-monospace', 'rows' => 3, 'placeholder' => '#<\\s*script\\b#i  or  wp-admin*', 'required']) !!}
             <div class="form-text">
                 Regex examples: <code>#union\s+select#i</code> · Contains: <code>HTTrack</code> · Wildcard: <code>wp-admin*</code>
             </div>

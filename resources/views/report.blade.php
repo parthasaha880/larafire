@@ -55,8 +55,8 @@
             <form method="GET" action="{{ route('admin.firewall.report.show') }}"
                   class="d-inline-flex inline-flex flex-row flex-wrap align-items-end items-end gap-2">
                 <div style="width: 7.5rem;">
-                    {!! Form::label('days', 'Period (days)', ['class' => 'form-label fs-sm mb-1']) !!}
-                    {!! Form::number('days', $report['period_days'], ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90, 'style' => 'width:100%;']) !!}
+                    {!! \Larafire\Support\Form::label('days', 'Period (days)', ['class' => 'form-label fs-sm mb-1']) !!}
+                    {!! \Larafire\Support\Form::number('days', $report['period_days'], ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90, 'style' => 'width:100%;']) !!}
                 </div>
                 <button type="submit" class="btn btn-sm btn-light border">Refresh</button>
             </form>

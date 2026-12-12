@@ -6,7 +6,7 @@
 @endsection
 
 @section('content')
-{{ Form::model($ip, ['route' => ['admin.firewall.ips.update', $ip], 'method' => 'put']) }}
+{{ \Larafire\Support\Form::model($ip, ['route' => ['admin.firewall.ips.update', $ip], 'method' => 'put']) }}
 
     <x-page-header
         title="Edit Firewall IP"
@@ -18,20 +18,20 @@
     <x-form-section title="IP details" icon="ph ph-shield-checkered">
         <div class="{{ larafire_grid() }}">
             <div class="{{ larafire_col(6) }}">
-                {!! Form::label('ip', 'IP address <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-                {!! Form::text('ip', old('ip', $ip->ip), ['class' => 'form-control form-control-sm', 'required']) !!}
+                {!! \Larafire\Support\Form::label('ip', 'IP address <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+                {!! \Larafire\Support\Form::text('ip', old('ip', $ip->ip), ['class' => 'form-control form-control-sm', 'required']) !!}
             </div>
             <div class="{{ larafire_col(6) }}">
-                {!! Form::label('type', 'Type <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
-                {!! Form::select('type', ['blacklist' => 'Blacklist', 'whitelist' => 'Whitelist'], old('type', $ip->type), ['class' => 'form-control form-control-sm select', 'required']) !!}
+                {!! \Larafire\Support\Form::label('type', 'Type <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
+                {!! \Larafire\Support\Form::select('type', ['blacklist' => 'Blacklist', 'whitelist' => 'Whitelist'], old('type', $ip->type), ['class' => 'form-control form-control-sm select', 'required']) !!}
             </div>
             <div class="{{ larafire_col(6) }}">
-                {!! Form::label('blocked_until', 'Blocked until', ['class' => 'form-label fw-semibold fs-sm']) !!}
-                {!! Form::datetimeLocal('blocked_until', old('blocked_until', optional($ip->blocked_until)->format('Y-m-d\TH:i')), ['class' => 'form-control form-control-sm']) !!}
+                {!! \Larafire\Support\Form::label('blocked_until', 'Blocked until', ['class' => 'form-label fw-semibold fs-sm']) !!}
+                {!! \Larafire\Support\Form::datetimeLocal('blocked_until', old('blocked_until', optional($ip->blocked_until)->format('Y-m-d\TH:i')), ['class' => 'form-control form-control-sm']) !!}
             </div>
             <div class="{{ larafire_col(12) }}">
-                {!! Form::label('reason', 'Reason', ['class' => 'form-label fw-semibold fs-sm']) !!}
-                {!! Form::text('reason', old('reason', $ip->reason), ['class' => 'form-control form-control-sm']) !!}
+                {!! \Larafire\Support\Form::label('reason', 'Reason', ['class' => 'form-label fw-semibold fs-sm']) !!}
+                {!! \Larafire\Support\Form::text('reason', old('reason', $ip->reason), ['class' => 'form-control form-control-sm']) !!}
             </div>
         </div>
     </x-form-section>
@@ -45,5 +45,5 @@
         </x-primary-button>
     </div>
 
-{!! Form::close() !!}
+{!! \Larafire\Support\Form::close() !!}
 @endsection

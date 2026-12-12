@@ -7,20 +7,20 @@
 @section('content')
 <x-search-card>
     <div class="{{ larafire_col(3) }}">
-        {!! Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
-        {!! Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'IP, URL, rule…']) !!}
+        {!! \Larafire\Support\Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'IP, URL, rule…']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! Form::label('ip', 'IP', ['class' => 'form-label fs-sm']) !!}
-        {!! Form::text('ip', request('ip'), ['class' => 'form-control form-control-sm']) !!}
+        {!! \Larafire\Support\Form::label('ip', 'IP', ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::text('ip', request('ip'), ['class' => 'form-control form-control-sm']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! Form::label('middleware', 'Rule', ['class' => 'form-label fs-sm']) !!}
-        {!! Form::select('middleware', ['' => 'All'] + $middlewareOptions, request('middleware'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('middleware', 'Rule', ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('middleware', ['' => 'All'] + $middlewareOptions, request('middleware'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! Form::label('level', 'Level', ['class' => 'form-label fs-sm']) !!}
-        {!! Form::select('level', ['' => 'All', 'low' => 'Low', 'medium' => 'Medium', 'high' => 'High'], request('level'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('level', 'Level', ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('level', ['' => 'All', 'low' => 'Low', 'medium' => 'Medium', 'high' => 'High'], request('level'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
 </x-search-card>
 

@@ -6,7 +6,7 @@
 @endsection
 
 @section('content')
-{{ Form::open(['route' => 'admin.firewall.rules.store', 'method' => 'post']) }}
+{{ \Larafire\Support\Form::open(['route' => 'admin.firewall.rules.store', 'method' => 'post']) }}
 
     <x-page-header
         title="Add Firewall Rule"
@@ -26,5 +26,5 @@
         </x-primary-button>
     </div>
 
-{!! Form::close() !!}
+{!! \Larafire\Support\Form::close() !!}
 @endsection
