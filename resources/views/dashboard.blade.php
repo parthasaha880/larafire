@@ -23,7 +23,7 @@
 @endphp
 
 <x-page-header
-    title="Firewall Overview"
+    :title="'LaraFire Overview v'.($update['current'] ?? \Larafire\Support\LarafireVersion::current())"
     subtitle="Live WAF posture, attack trends, and blocked traffic"
     icon="ph ph-shield-checkered">
     <x-slot name="actions">
@@ -44,6 +44,8 @@
         @endcan
     </x-slot>
 </x-page-header>
+
+@include('firewall::partials.update-banner', ['update' => $update ?? []])
 
 <div class="{{ larafire_grid() }} mb-4">
     <div class="{{ larafire_col(3, 3) }}">

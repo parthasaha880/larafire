@@ -15,6 +15,7 @@ use Larafire\Console\Commands\LoadFakeDataCommand;
 use Larafire\Console\Commands\RemoveFakeDataCommand;
 use Larafire\Console\Commands\SendFirewallReportCommand;
 use Larafire\Console\Commands\UninstallCommand;
+use Larafire\Console\Commands\UpdateCommand;
 use Larafire\Support\FoundationBridgeInstaller;
 use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
@@ -51,6 +52,7 @@ use Larafire\Services\FirewallPatternValidator;
 use Larafire\Services\FirewallReportService;
 use Larafire\Services\FirewallRuleService;
 use Larafire\Services\FirewallService;
+use Larafire\Services\LarafireUpdateService;
 use Larafire\Services\RequestChannelResolver;
 use Larafire\Support\FirewallAccess;
 use Larafire\Support\Form;
@@ -101,6 +103,7 @@ class LarafireServiceProvider extends ServiceProvider
         $this->app->singleton(FirewallGeoService::class);
         $this->app->singleton(FirewallReportService::class);
         $this->app->singleton(FirewallPatternValidator::class);
+        $this->app->singleton(LarafireUpdateService::class);
         $this->app->singleton(RequestChannelResolver::class);
         $this->app->singleton(RuntimeDetector::class);
         $this->app->singleton(RuntimeManager::class);
@@ -159,6 +162,7 @@ class LarafireServiceProvider extends ServiceProvider
                 LoadFakeDataCommand::class,
                 RemoveFakeDataCommand::class,
                 SendFirewallReportCommand::class,
+                UpdateCommand::class,
             ]);
         }
 

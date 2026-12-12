@@ -93,6 +93,14 @@
         </a>
     </li>
     @endif
+
+    <li>
+        <a href="{{ route('admin.firewall.manual') }}"
+           class="{{ $current_route === 'admin.firewall.manual' ? 'active' : '' }}">
+            <i class="{{ larafire_icon('ph-book-open') }}"></i>
+            <span>{{ __('firewall::menu.firewall_manual') }}</span>
+        </a>
+    </li>
 </ul>
 @endif
 @endif

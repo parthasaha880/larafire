@@ -16,6 +16,8 @@ use Larafire\Support\RuntimeDetector;
 class InstallCommand extends Command
 {
     protected $signature = 'larafire:install
+                            {--custom : Ask for runtime, frontend and languages instead of using Auto defaults}
+                            {--mode= : auto (default, no questions) | custom (same as --custom)}
                             {--flavor= : auto|laravel|go|rust}
                             {--frontend= : auto|blade|vue|react|api}
                             {--locales= : Comma-separated locales, e.g. en or en,bn (default: en)}
@@ -35,9 +37,13 @@ class InstallCommand extends Command
         $this->components->info('Larafire installer');
 
         try {
-            $flavor = $this->resolveFlavor();
-            $frontend = $this->resolveFrontend();
-            $locales = $this->resolveLocales();
+            $mode = $this->resolveMode();
+            $custom = $mode === 'custom';
+
+            // Auto: recommended defaults, no questions. Explicit --flavor/--frontend/--locales still win.
+            $flavor = $this->resolveFlavor($custom);
+            $frontend = $this->resolveFrontend($custom);
+            $locales = $this->resolveLocales($custom);
         } catch (\InvalidArgumentException $exception) {
             $this->components->error($exception->getMessage());
 
@@ -45,6 +51,12 @@ class InstallCommand extends Command
         }
 
         $this->line('');
+        $fromOptions = array_filter([$this->option('flavor'), $this->option('frontend'), $this->option('locales')]) !== [];
+        $this->components->twoColumnDetail('Setup', match (true) {
+            $custom => 'Custom',
+            $fromOptions => 'Command-line options (others use defaults)',
+            default => 'Auto (recommended defaults)',
+        });
         $this->components->twoColumnDetail('Runtime', $flavor->label());
         $this->components->twoColumnDetail('About', $flavor->description());
 
@@ -76,7 +88,7 @@ class InstallCommand extends Command
             $foundationPresent ? 'detected' : 'not present'
         );
 
-        $this->publishAssets();
+        $this->publishAssets($custom);
 
         if (! $this->option('no-migrate')) {
             $this->components->task('Running migrations', function (): void {
@@ -208,7 +220,30 @@ class InstallCommand extends Command
         return $result;
     }
 
-    private function resolveFlavor(): RuntimeFlavor
+    /**
+     * auto (default)  — no questions: Runtime and Frontend auto-detected, English.
+     * custom          — `--custom` / `--mode=custom`: ask runtime, frontend, languages, views.
+     */
+    private function resolveMode(): string
+    {
+        if ($this->option('custom')) {
+            return 'custom';
+        }
+
+        $option = strtolower(trim((string) $this->option('mode')));
+
+        if ($option === '') {
+            return 'auto';
+        }
+
+        if (! in_array($option, ['auto', 'custom'], true)) {
+            throw new \InvalidArgumentException('Invalid --mode. Use: auto, custom');
+        }
+
+        return $option;
+    }
+
+    private function resolveFlavor(bool $ask = true): RuntimeFlavor
     {
         $option = strtolower((string) $this->option('flavor'));
 
@@ -222,7 +257,7 @@ class InstallCommand extends Command
             return $flavor;
         }
 
-        if (! $this->input->isInteractive()) {
+        if (! $ask || ! $this->input->isInteractive()) {
             return RuntimeFlavor::Auto;
         }
 
@@ -259,7 +294,7 @@ class InstallCommand extends Command
     /**
      * @return list<string>
      */
-    private function resolveLocales(): array
+    private function resolveLocales(bool $ask = true): array
     {
         $option = strtolower((string) $this->option('locales'));
 
@@ -286,7 +321,7 @@ class InstallCommand extends Command
             return $locales;
         }
 
-        if (! $this->input->isInteractive()) {
+        if (! $ask || ! $this->input->isInteractive()) {
             return ['en'];
         }
 
@@ -323,7 +358,7 @@ class InstallCommand extends Command
         return array_values(array_unique($locales));
     }
 
-    private function resolveFrontend(): FrontendStack
+    private function resolveFrontend(bool $ask = true): FrontendStack
     {
         $option = strtolower((string) $this->option('frontend'));
 
@@ -337,7 +372,7 @@ class InstallCommand extends Command
             return $stack;
         }
 
-        if (! $this->input->isInteractive()) {
+        if (! $ask || ! $this->input->isInteractive()) {
             return FrontendStack::Auto;
         }
 
@@ -373,7 +408,7 @@ class InstallCommand extends Command
         return FrontendStack::tryFrom($picked) ?? FrontendStack::Auto;
     }
 
-    private function publishAssets(): void
+    private function publishAssets(bool $askViews = true): void
     {
         $params = [
             '--provider' => 'Larafire\\Providers\\LarafireServiceProvider',
@@ -395,7 +430,7 @@ class InstallCommand extends Command
 
         $publishViews = false;
 
-        if ($this->input->isInteractive()) {
+        if ($askViews && $this->input->isInteractive()) {
             $publishViews = function_exists('Laravel\\Prompts\\confirm')
                 ? (bool) \Laravel\Prompts\confirm('Publish Firewall views for customization?', false)
                 : (bool) $this->confirm('Publish Firewall views for customization?', false);

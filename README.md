@@ -44,7 +44,17 @@ php artisan larafire:install --skip-foundation
 
 See [docs/foundation.md](docs/foundation.md) for sidebar parent, seeding, Gate/`can()` rules, layout inheritance, and config collision notes.
 
-The installer asks for **runtime** and **frontend**:
+`php artisan larafire:install` installs with **Auto** settings and asks no questions:
+Runtime **Auto detect**, Frontend **Auto detect**, Languages **English**.
+
+To choose each option yourself, run the installer in **Custom** mode:
+
+```bash
+php artisan larafire:install            # Auto (default) — no questions
+php artisan larafire:install --custom   # Custom — asks runtime, frontend, languages, views
+```
+
+In **Custom** you choose:
 
 **Runtime**
 1. Auto detect (default) — Rust/Go binary when present, otherwise Laravel PHP  
@@ -61,14 +71,14 @@ The installer asks for **runtime** and **frontend**:
 
 The Firewall **admin UI is Blade** (host layout when available, otherwise self-contained), so it works even when your app is Vue/React/Inertia. Blocked SPA/API requests get JSON (`{"error":"firewall_blocked"}`).
 
-**Languages** (asked during install; English is always default):
+**Languages** (English is always included and default):
 
 - `en` — English (required / default)
 - `bn` — Bangla (optional; native digits only when enabled and app locale is `bn`)
 
 Bangla is never assumed. Hosts without Bangla helpers still work.
 
-Non-interactive / CI:
+Set options directly (no prompts; unset ones use the Auto defaults):
 
 ```bash
 php artisan larafire:install --flavor=auto --frontend=auto --locales=en
@@ -152,12 +162,65 @@ FIREWALL_AUTH_MODE=hybrid
 FIREWALL_ROUTE_PREFIX=admin
 ```
 
+## Protection profiles
+
+Pick one in **Settings → Protection profile** (or `FIREWALL_PROFILE`). Settings saved in the UI win over the env value.
+
+| | Basic *(default)* | Standard | Advanced | Custom |
+|---|---|---|---|---|
+| | Essential protection | Balanced protection | Enhanced protection | Full control |
+| IP blacklist, SQLi, XSS, LFI, PHP, URL scanner, failed logins | ✓ | ✓ | ✓ | Your choice |
+| Bot, User-Agent, Session/cookie | — | ✓ | ✓ | Your choice |
+| RFI, Referrer\*, Swear\* | — | — | ✓ | Your choice |
+| Auto-block (attack detectors) | 5 hits / 5m → 15m | 3 hits / 5m → 30m | 2 hits / 10m → 1d | From config |
+| Auto-block (failed logins) | 10 / 15m → 15m | 5 / 15m → 1h | 3 / 15m → 1d | From config |
+| Risk of blocking real visitors | Very low | Low | Medium | Depends |
+| Best for | Most sites | Business sites, logged-in users | Admin panels, high-risk apps | Security admins |
+
+\* Referrer and Swear only act once you add a list. Country / VPN restrictions are configured separately and apply in every profile.
+Presets live in `Larafire\Support\ProtectionProfiles`.
+
+**Upgrading keeps your settings.** If an install already has saved Firewall settings (or a
+`config/firewall.php` published before profiles existed), it starts on **Custom**, so every rule
+toggle and threshold behaves exactly as before. Fresh installs start on **Basic**. Choosing a preset
+never deletes saved toggles: switch back to **Custom** and they return. Only an explicit
+`FIREWALL_PROFILE` value overrides this.
+
+## Updates
+
+LaraFire checks Packagist for new releases (cached, every 12h) and shows a notice on the
+Overview page. **Settings → Updates** has **Check for updates** and **Update now**:
+
+1. Shows exactly what will change (package version, composer files, migrations, caches).
+2. Backs up `firewall_settings`, `firewall_rules`, `composer.json`/`.lock` and a published
+   `config/firewall.php` to `storage/app/larafire/updates/backup-*` (last 3 kept).
+3. Runs `composer require parthasaha880/larafire:^X.Y.Z`, the new LaraFire migrations and
+   cache refresh, then verifies the app boots, with a live step-by-step progress view.
+4. On any failure it restores the previous package version and settings automatically.
+
+```bash
+php artisan larafire:update --check     # is a new version available?
+php artisan larafire:update             # same flow from the terminal
+php artisan larafire:update --rollback  # restore after an interrupted update
+```
+
+```env
+FIREWALL_UPDATE_CHECK=true     # look for new releases
+FIREWALL_WEB_UPDATE=true       # allow "Update now" in the browser
+FIREWALL_COMPOSER=             # path to composer / composer.phar (auto-detected)
+FIREWALL_PHP_BINARY=           # PHP CLI binary (auto-detected; needed under some PHP-FPM setups)
+```
+
+The web server user needs write access to `composer.json`, `composer.lock` and `vendor/`.
+If it doesn't have it (common in production), use `php artisan larafire:update` over SSH.
+
 ## Config highlights
 
 ```env
+FIREWALL_PROFILE=         # optional: basic | standard | advanced | custom
 FIREWALL_ENABLED=true
 FIREWALL_WHITELIST=
-TRUSTED_PROXIES=*
+# Behind a proxy/CDN, trust it in bootstrap/app.php: $middleware->trustProxies(at: '*');
 FIREWALL_IPINFO_TOKEN=
 FIREWALL_NOTIFY_MAIL=false
 FIREWALL_CHANNEL_WEB=true

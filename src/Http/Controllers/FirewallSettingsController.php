@@ -11,10 +11,13 @@ use Larafire\Http\Requests\UpdateFirewallSettingsRequest;
 use Larafire\Models\FirewallSetting;
 use Larafire\Services\FirewallConfig;
 use Larafire\Services\FirewallReportService;
+use Larafire\Support\ProtectionProfiles;
+use Larafire\Services\LarafireUpdateService;
+use Larafire\Support\LarafireVersion;
 
 class FirewallSettingsController extends Controller
 {
-    public function index(FirewallConfig $config, FirewallReportService $reports): View
+    public function index(FirewallConfig $config, FirewallReportService $reports, LarafireUpdateService $updates): View
     {
         abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
 
@@ -53,8 +56,35 @@ class FirewallSettingsController extends Controller
 
         $customChannelNames = array_values(array_diff(array_keys($channels), ['web', 'mobile', 'api']));
 
+        // Per-rule state as saved for "custom" (config + DB override, without any preset applied).
+        $customRules = [];
+        foreach (array_keys($middleware) as $name) {
+            $saved = FirewallSetting::getValue('middleware.'.$name);
+            $customRules[$name] = (bool) (is_array($saved) && array_key_exists('enabled', $saved)
+                ? $saved['enabled']
+                : ($middleware[$name]['enabled'] ?? false));
+        }
+
+        try {
+            $update = $updates->status();
+            $updatePlan = $update['available'] ? $updates->plan() : [];
+            $updateProgress = $updates->progress();
+        } catch (\Throwable $e) {
+            $update = ['enabled' => true, 'current' => LarafireVersion::current(), 'latest' => null, 'available' => false,
+                'checked_at' => null, 'error' => $e->getMessage(), 'web_update' => false, 'dev_install' => false,
+                'release_url' => null, 'compare_url' => null];
+            $updatePlan = [];
+            $updateProgress = ['status' => 'idle'];
+        }
+
         return view('firewall::settings', [
+            'update' => $update,
+            'updatePlan' => $updatePlan,
+            'updateProgress' => $updateProgress,
             'enabled' => $config->enabled(),
+            'profile' => $config->profile(),
+            'profiles' => ProtectionProfiles::all(),
+            'customRules' => $customRules,
             'notifyMail' => $mail['enabled'],
             'notifyMailTo' => implode(', ', $mail['to']),
             'middleware' => $overrides,
@@ -112,8 +142,12 @@ class FirewallSettingsController extends Controller
             'mode' => (string) ($data['unknown_channels'] ?? 'protect'),
         ]);
 
+        $profile = (string) ($data['profile'] ?? ProtectionProfiles::DEFAULT);
+        FirewallSetting::putValue('profile', ['value' => $profile]);
+
         foreach ($middlewareInput as $name => $settings) {
-            if (in_array($name, ['country', 'vpn'], true)) {
+            // Presets own the rule toggles — only persist them in Custom so saved choices survive.
+            if (in_array($name, ['country', 'vpn'], true) || ProtectionProfiles::isPreset($profile)) {
                 continue;
             }
 

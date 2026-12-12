@@ -108,4 +108,15 @@ return [
         ],
         'order' => 60,
     ],
+    [
+        'group' => 'firewall',
+        'label' => 'Manual',
+        'icon' => 'ph ph-book-open',
+        'route' => 'admin.firewall.manual',
+        'routes' => [
+            'admin.firewall.manual',
+        ],
+        'permissions' => \Larafire\Http\Controllers\FirewallManualController::PERMISSIONS,
+        'order' => 70,
+    ],
 ];

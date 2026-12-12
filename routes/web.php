@@ -4,9 +4,11 @@ use Illuminate\Support\Facades\Route;
 use Larafire\Http\Controllers\FirewallDashboardController;
 use Larafire\Http\Controllers\FirewallIpController;
 use Larafire\Http\Controllers\FirewallLogController;
+use Larafire\Http\Controllers\FirewallManualController;
 use Larafire\Http\Controllers\FirewallReportController;
 use Larafire\Http\Controllers\FirewallRuleController;
 use Larafire\Http\Controllers\FirewallSettingsController;
+use Larafire\Http\Controllers\FirewallUpdateController;
 
 // Bundled chart library — works offline (no CDN / host vendor copy required).
 Route::get('larafire/assets/echarts.min.js', function () {
@@ -39,9 +41,20 @@ Route::middleware($middleware)
     ->group(function (): void {
         Route::get('/', FirewallDashboardController::class)->name('dashboard');
         Route::get('live-attacks', [FirewallDashboardController::class, 'liveAttacks'])->name('live-attacks');
+        Route::get('manual', FirewallManualController::class)->name('manual');
 
         Route::get('settings', [FirewallSettingsController::class, 'index'])->name('settings.index');
         Route::post('settings', [FirewallSettingsController::class, 'update'])->name('settings.update');
+
+        Route::prefix('updates')->name('updates.')->controller(FirewallUpdateController::class)->group(function (): void {
+            Route::get('status', 'status')->name('status');
+            Route::post('check', 'check')->name('check');
+            Route::post('start', 'start')->name('start');
+            Route::post('step/{step}', 'step')->whereAlpha('step')->name('step');
+            Route::get('progress', 'progress')->name('progress');
+            Route::post('rollback', 'rollback')->name('rollback');
+            Route::post('dismiss', 'dismiss')->name('dismiss');
+        });
 
         Route::get('report', [FirewallReportController::class, 'show'])->name('report.show');
         Route::get('report/print', [FirewallReportController::class, 'print'])->name('report.print');

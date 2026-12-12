@@ -8,4 +8,5 @@ return [
     'firewall_logs' => 'Attack logs',
     'firewall_report' => 'Report',
     'firewall_settings' => 'Settings',
+    'firewall_manual' => 'Manual',
 ];

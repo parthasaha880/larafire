@@ -3,6 +3,7 @@
 namespace Larafire\Http\Requests;
 
 use Larafire\Support\FirewallAccess;
+use Larafire\Support\ProtectionProfiles;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,6 +22,7 @@ class UpdateFirewallSettingsRequest extends FormRequest
     {
         return [
             'enabled' => ['required', 'boolean'],
+            'profile' => ['required', Rule::in(ProtectionProfiles::keys())],
             'notify_mail' => ['nullable', 'boolean'],
             'notify_mail_to' => ['nullable', 'string', 'max:1000'],
             'middleware' => ['nullable', 'array'],
@@ -51,6 +53,7 @@ class UpdateFirewallSettingsRequest extends FormRequest
     {
         return [
             'enabled.required' => 'Firewall enabled state is required.',
+            'profile.in' => 'Choose Basic, Standard, Advanced or Custom protection.',
             'country_mode.in' => 'Country mode must be disabled, blocklist, or allowlist.',
         ];
     }
@@ -58,6 +61,7 @@ class UpdateFirewallSettingsRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
+            'profile' => strtolower((string) $this->input('profile', ProtectionProfiles::DEFAULT)),
             'enabled' => $this->boolean('enabled'),
             'notify_mail' => $this->boolean('notify_mail'),
             'country_block_unknown' => $this->boolean('country_block_unknown'),

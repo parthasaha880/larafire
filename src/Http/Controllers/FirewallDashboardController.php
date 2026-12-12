@@ -13,10 +13,12 @@ use Larafire\Models\FirewallIp;
 use Larafire\Models\FirewallLog;
 use Larafire\Models\FirewallRule;
 use Larafire\Services\FirewallConfig;
+use Larafire\Services\LarafireUpdateService;
+use Larafire\Support\LarafireVersion;
 
 class FirewallDashboardController extends Controller
 {
-    public function __invoke(FirewallConfig $config): View
+    public function __invoke(FirewallConfig $config, LarafireUpdateService $updates): View
     {
         $this->authorize('viewAny', FirewallLog::class);
 
@@ -109,7 +111,15 @@ class FirewallDashboardController extends Controller
             'values' => $attacksByHour->pluck('count')->all(),
         ];
 
+        try {
+            // Remote check at most once per FIREWALL_UPDATE_INTERVAL (cached; 6s timeout).
+            $update = $updates->status();
+        } catch (\Throwable) {
+            $update = ['available' => false, 'current' => LarafireVersion::current()];
+        }
+
         return view('firewall::dashboard', [
+            'update' => $update,
             'stats' => $stats,
             'health' => $health,
             'recentLogs' => $recentLogs,

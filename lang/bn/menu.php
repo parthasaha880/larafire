@@ -8,4 +8,5 @@ return [
     'firewall_logs' => 'অ্যাটাক লগ',
     'firewall_report' => 'রিপোর্ট',
     'firewall_settings' => 'সেটিংস',
+    'firewall_manual' => 'ম্যানুয়াল',
 ];

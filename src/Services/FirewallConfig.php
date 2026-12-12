@@ -5,9 +5,12 @@ namespace Larafire\Services;
 use Illuminate\Support\Str;
 use Larafire\Models\FirewallRule;
 use Larafire\Models\FirewallSetting;
+use Larafire\Support\ProtectionProfiles;
 
 final class FirewallConfig
 {
+    private ?bool $publishedConfigPredatesProfiles = null;
+
     public function enabled(): bool
     {
         $override = FirewallSetting::getValue('enabled');
@@ -31,7 +34,61 @@ final class FirewallConfig
             $base = array_replace_recursive($base, $override);
         }
 
+        // A preset profile owns rule on/off + auto-block thresholds; "custom" keeps the overrides.
+        $base = ProtectionProfiles::apply($this->profile(), $name, $base);
+
         return $this->applyDatabaseRules($name, $base);
+    }
+
+    /**
+     * Active protection profile: basic | standard | advanced | custom.
+     */
+    public function profile(): string
+    {
+        // 1. Chosen in Settings.
+        $stored = FirewallSetting::getValue('profile');
+        $profile = strtolower((string) (is_array($stored) ? ($stored['value'] ?? '') : ''));
+
+        if (ProtectionProfiles::isValid($profile)) {
+            return $profile;
+        }
+
+        // 2. Set explicitly via FIREWALL_PROFILE / config.
+        $configured = strtolower(trim((string) config('firewall.profile', '')));
+
+        if (ProtectionProfiles::isValid($configured)) {
+            return $configured;
+        }
+
+        // 3. Upgrades never lose their tuning: an install that already has settings keeps
+        //    behaving exactly as before (Custom) until an admin picks a preset.
+        return $this->hasPreProfileSettings() ? ProtectionProfiles::CUSTOM : ProtectionProfiles::DEFAULT;
+    }
+
+    /**
+     * True when this install was configured before protection profiles existed:
+     * settings were saved in the admin UI, or config/firewall.php was published from
+     * an older version (it has no "profile" key, so its per-rule flags are the user's).
+     */
+    public function hasPreProfileSettings(): bool
+    {
+        try {
+            if (FirewallSetting::cached() !== []) {
+                return true;
+            }
+        } catch (\Throwable) {
+            // Table missing (migrations not run yet) — fall through to the file check.
+        }
+
+        return $this->publishedConfigPredatesProfiles ??= (static function (): bool {
+            $path = function_exists('config_path') ? config_path('firewall.php') : null;
+
+            if ($path === null || ! is_file($path)) {
+                return false;
+            }
+
+            return ! str_contains((string) file_get_contents($path), "'profile'");
+        })();
     }
 
     public function middlewareEnabled(string $name): bool

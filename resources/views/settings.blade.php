@@ -87,6 +87,8 @@
         </div>
     </x-form-section>
 
+    @include('firewall::settings._profile')
+
     <div class="{{ larafire_grid() }}">
         <div class="{{ larafire_col(6) }}">
             <x-form-section title="Country restriction" :icon="larafire_icon('ph-globe-hemisphere-west')">
@@ -255,7 +257,15 @@
         </div>
 
         <div class="{{ larafire_col(6) }}">
+            @php
+                $isPreset = \Larafire\Support\ProtectionProfiles::isPreset(old('profile', $profile));
+            @endphp
             <x-form-section title="Detection rules" :icon="larafire_icon('ph-sliders-horizontal')">
+                <div id="lf_rules_managed" class="alert alert-info py-2 fs-sm {{ $isPreset ? '' : 'd-none' }}">
+                    <i class="{{ larafire_icon('ph-info') }} me-1"></i>
+                    Managed by the <strong id="lf_rules_profile">{{ $profiles[old('profile', $profile)]['label'] ?? '' }}</strong> profile.
+                    Choose <strong>Custom</strong> above to change individual rules.
+                </div>
                 <div class="{{ larafire_grid() }}">
                     @foreach ($middleware as $name => $rule)
                         @if (in_array($name, ['country', 'vpn'], true))
@@ -266,8 +276,9 @@
                             <input type="hidden" name="middleware[{{ $name }}][enabled]" value="0">
                             <input type="checkbox" class="form-check-input"
                                 name="middleware[{{ $name }}][enabled]"
-                                id="mw_{{ $name }}" value="1"
-                                {{ ($rule['enabled'] ?? false) ? 'checked' : '' }}>
+                                id="mw_{{ $name }}" value="1" data-rule-toggle="{{ $name }}"
+                                {{ ($rule['enabled'] ?? false) ? 'checked' : '' }}
+                                @disabled($isPreset)>
                             <label class="form-check-label" for="mw_{{ $name }}">
                                 {{ $ruleLabels[$name] ?? strtoupper($name) }}
                             </label>
@@ -275,7 +286,7 @@
                     </div>
                     @endforeach
                 </div>
-                <div class="form-text mt-2">Country and VPN are configured in the cards above. Pattern thresholds remain in <code>config/firewall.php</code> / env.</div>
+                <div class="form-text mt-2">Country and VPN are configured in the cards above and apply in every profile. Patterns remain in <code>config/firewall.php</code>; in Custom, auto-block thresholds do too.</div>
             </x-form-section>
         </div>
     </div>
@@ -286,6 +297,10 @@
         </x-primary-button>
     </div>
 </form>
+
+<div class="mt-4">
+    @include('firewall::settings._updates')
+</div>
 
 @include('firewall::partials.send-report-modal', [
     'recipients' => $reportRecipients ?? [],
@@ -306,6 +321,48 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     frequency?.addEventListener('change', syncDay);
     syncDay();
+
+    // Protection profile: presets drive (and lock) the rule toggles; Custom restores saved choices.
+    const presets = @json(collect($profiles)->map(fn ($p) => $p['rules'])->all());
+    const labels = @json(collect($profiles)->map(fn ($p) => $p['label'])->all());
+    const customRules = @json($customRules);
+    const managedNote = document.getElementById('lf_rules_managed');
+    const managedName = document.getElementById('lf_rules_profile');
+
+    const applyProfile = (key) => {
+        const preset = presets[key] || null;
+
+        document.querySelectorAll('.lf-profile').forEach((card) => {
+            card.classList.toggle('is-active', card.getAttribute('for') === 'profile_' + key);
+        });
+        document.querySelectorAll('.lf-matrix [data-profile-col]').forEach((cell) => {
+            cell.classList.toggle('is-active', cell.dataset.profileCol === key);
+        });
+
+        document.querySelectorAll('[data-rule-toggle]').forEach((input) => {
+            const rule = input.dataset.ruleToggle;
+            if (preset) {
+                input.checked = !! preset[rule];
+                input.disabled = true;
+            } else {
+                input.checked = !! customRules[rule];
+                input.disabled = false;
+            }
+        });
+
+        managedNote?.classList.toggle('d-none', ! preset);
+        if (managedName) {
+            managedName.textContent = labels[key] || '';
+        }
+    };
+
+    document.querySelectorAll('input[name="profile"]').forEach((radio) => {
+        radio.addEventListener('change', () => radio.checked && applyProfile(radio.value));
+    });
+    const current = document.querySelector('input[name="profile"]:checked');
+    if (current) {
+        applyProfile(current.value);
+    }
 });
 </script>
 @endpush

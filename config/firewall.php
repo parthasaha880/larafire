@@ -10,6 +10,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Protection profile
+    |--------------------------------------------------------------------------
+    |
+    | basic    — Essential protection: injection attacks only, lenient blocking (default)
+    | standard — Balanced: + bot / user-agent / cookie checks, moderate blocking
+    | advanced — Enhanced: every detector, strict 24h blocks
+    | custom   — Full control: per-rule toggles below + Settings page
+    |
+    | Presets set each rule's "enabled" flag and auto_block thresholds; patterns,
+    | lists and country/VPN restrictions are always taken from this file / Settings.
+    | Definitions: Larafire\Support\ProtectionProfiles. Can be changed in Settings.
+    |
+    | Left empty: fresh installs use "basic"; installs upgraded with existing
+    | settings (or an older published config) stay on "custom", unchanged.
+    |
+    */
+    'profile' => env('FIREWALL_PROFILE'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Runtime flavor (chosen by `php artisan larafire:install`)
     |--------------------------------------------------------------------------
     |
@@ -221,7 +241,8 @@ return [
     |
     | Loopback is whitelisted only in local/development so Herd/dev traffic is
     | not blocked. Production defaults to empty — set FIREWALL_WHITELIST explicitly
-    | for office/VPN egress IPs. Behind a reverse proxy, also set TRUSTED_PROXIES.
+    | for office/VPN egress IPs. Behind a reverse proxy/CDN, trust it in
+    | bootstrap/app.php ($middleware->trustProxies(at: '*')) so real client IPs are seen.
     |
     */
     'whitelist' => array_values(array_filter(array_map(
@@ -293,6 +314,31 @@ return [
     'geo' => [
         'ipinfo_token' => env('FIREWALL_IPINFO_TOKEN'),
         'cache_hours' => 12,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Updates
+    |--------------------------------------------------------------------------
+    |
+    | check        — look for new LaraFire releases (Packagist) and show a notice
+    | web_update   — allow "Update now" from Settings (runs Composer on the server)
+    | composer     — Composer command; auto-detects `composer` on PATH or composer.phar
+    | php          — PHP CLI binary used for composer.phar / artisan (auto when empty)
+    | keep_backups — temporary pre-update backups kept in storage/app/larafire/updates
+    |
+    | CLI alternative: php artisan larafire:update
+    |
+    */
+    'updates' => [
+        'check' => (bool) env('FIREWALL_UPDATE_CHECK', true),
+        'web_update' => (bool) env('FIREWALL_WEB_UPDATE', true),
+        'check_interval_hours' => (int) env('FIREWALL_UPDATE_INTERVAL', 12),
+        'metadata_url' => env('FIREWALL_UPDATE_URL', 'https://repo.packagist.org/p2/parthasaha880/larafire.json'),
+        'composer' => env('FIREWALL_COMPOSER'),
+        'php' => env('FIREWALL_PHP_BINARY'),
+        'timeout' => (int) env('FIREWALL_UPDATE_TIMEOUT', 900),
+        'keep_backups' => (int) env('FIREWALL_UPDATE_KEEP_BACKUPS', 3),
     ],
 
     'rule_labels' => [
@@ -440,7 +486,8 @@ return [
             'enabled' => true,
             'methods' => ['*'],
             'patterns' => [
-                '#(<script|javascript:|on\w+\s*=)#i',
+                // Event handlers only count after an HTML-ish delimiter (never inside base64 tokens).
+                '#(<script|javascript:|[\s"\'<>;]on\w+\s*=)#i',
             ],
             'auto_block' => ['attempts' => 3, 'frequency' => 300, 'period' => 1800],
         ],
@@ -454,9 +501,12 @@ return [
                 '#\b(or|and)\b[\s/*()]*([\'"]?\d+[\'"]?|[\'"]\w+[\'"])\s*\)?\s*=\s*\(?\s*\2?#i',
                 // Time / error based helpers (WAITFOR DELAY is not a function call)
                 '#\b(sleep|benchmark|pg_sleep|extractvalue|updatexml)\s*\(|\bwaitfor\s+delay\b#i',
-                // Trailing comments / stacked queries (tilde delimiter — # cannot be delimiter)
-                '~(--|\#|/\*|\*/|;)\s*$~m',
+                // Comment / stacked query right after a closing quote or paren: admin'-- , 1');--
+                // (a bare trailing ";" or "#" is normal text and common at the end of passwords)
+                '~[\'")]\s*(--|\#|/\*|;)~',
             ],
+            // Passwords are hashed, never interpolated into SQL — don't block "P@ss#;".
+            'except_inputs' => ['password', 'password_confirmation', 'current_password', 'new_password'],
             'auto_block' => ['attempts' => 3, 'frequency' => 300, 'period' => 1800],
         ],
         'swear' => [
@@ -490,6 +540,7 @@ return [
                 '#<\s*embed\b#i',
                 '#expression\s*\(#i',
             ],
+            'except_inputs' => ['password', 'password_confirmation', 'current_password', 'new_password'],
             'auto_block' => ['attempts' => 3, 'frequency' => 300, 'period' => 1800],
         ],
         'login' => [
