@@ -44,6 +44,14 @@ php artisan larafire:install
 php artisan larafire:install --skip-foundation
 ```
 
+**Host layout and CSS (Auto install):** without Foundation, `larafire:install` looks for your `<x-app-layout>` component.
+If your layout is Bootstrap-based (a `bootstrap` npm dependency, or Bootstrap theme assets / `data-bs-*` in `resources/views/layouts`),
+it sets `FIREWALL_UI_LAYOUT=host`. The admin pages then render inside your layout, with your CSS, sidebar, navbar and
+breadcrumb slot (`$breadcrumbs` / `$header` are detected). Your own components such as `<x-page-header>` are used wherever they
+exist. Tailwind and other non-Bootstrap hosts keep LaraFire's standalone shell, because LaraFire's pages are Bootstrap 5.
+Override with `php artisan larafire:install --ui=host|standalone`, or with `FIREWALL_UI_LAYOUT`, `FIREWALL_HOST_COMPONENT`
+and `FIREWALL_HOST_SLOT`.
+
 **nwidart/laravel-modules apps (without Foundation):** `larafire:install` adds a code-free, enabled `Modules/Firewall`
 (module.json + `config/permissions.php`). Sidebars that include `{module}::partials.menu` for every enabled module then show
 the Firewall group (Bootstrap/Limitless `nav-item-submenu` markup), and permission seeders that read

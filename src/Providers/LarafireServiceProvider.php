@@ -112,6 +112,7 @@ class LarafireServiceProvider extends ServiceProvider
         $this->app->singleton(FoundationDetector::class);
         $this->app->singleton(FoundationBridgeInstaller::class);
         $this->app->singleton(UiLayout::class);
+        $this->app->singleton(\Larafire\Support\HostThemeDetector::class);
 
         $this->registerFormFallback();
 

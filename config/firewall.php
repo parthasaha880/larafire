@@ -95,8 +95,12 @@ return [
     |   auto        — use Foundation / host chrome when detected, else standalone
     |   standalone  — Larafire's self-contained Blade shell (own sidebar)
     |   foundation  — force <x-module-layout> (requires laravel-foundation)
+    |   host        — the host app's own <x-app-layout> (host CSS, sidebar, navbar).
+    |                 larafire:install picks this when the host layout is Bootstrap-based.
     |   {view}      — any Blade view that @yields("content") (and breadcrumb)
     |
+    | host_component — layout component used by "host" (default app-layout → <x-app-layout>)
+    | host_slot      — its named slot for breadcrumbs: auto (detected) | breadcrumbs | header | none
     | host_view     — optional explicit yield-based layout when layout=auto
     | own_components — auto|true|false — when host chrome is used, Larafire
     |                  does not register unprefixed x-page-header etc., so the
@@ -106,6 +110,8 @@ return [
     'ui' => [
         'layout' => env('FIREWALL_UI_LAYOUT', 'auto'),
         'host_view' => env('FIREWALL_HOST_LAYOUT'),
+        'host_component' => env('FIREWALL_HOST_COMPONENT', 'app-layout'),
+        'host_slot' => env('FIREWALL_HOST_SLOT', 'auto'),
         'module_route' => env('FIREWALL_UI_MODULE_ROUTE', 'admin.firewall.dashboard'),
         'module_label' => env('FIREWALL_UI_MODULE_LABEL'),
         'own_components' => (($__fwOwnUi = env('FIREWALL_OWN_COMPONENTS')) === null

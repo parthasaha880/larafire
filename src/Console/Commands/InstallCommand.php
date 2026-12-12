@@ -27,6 +27,7 @@ class InstallCommand extends Command
                             {--locales= : Comma-separated locales, e.g. en or en,bn (default: en)}
                             {--no-migrate : Skip running migrations}
                             {--skip-foundation : Skip Foundation module bridge even if detected}
+                            {--ui= : Admin UI layout: auto (default: host layout when it is Bootstrap) | host | standalone}
                             {--force : Overwrite published assets / Foundation stubs}';
 
     protected $description = 'Install Larafire (runtime + frontend + Foundation bridge when present)';
@@ -98,6 +99,8 @@ class InstallCommand extends Command
             return self::FAILURE;
         }
 
+        $uiLayout = $this->resolveUiLayout($foundationPresent, $custom);
+
         $this->publishAssets($custom);
 
         if (! $this->option('no-migrate')) {
@@ -112,7 +115,7 @@ class InstallCommand extends Command
         $env->set('FIREWALL_LOCALES', implode(',', $locales));
         $env->set('FIREWALL_LOCALE', $defaultLocale);
         $env->set('FIREWALL_NATIVE_DIGITS', in_array('bn', $locales, true) ? 'true' : 'false');
-        $env->set('FIREWALL_UI_LAYOUT', 'auto');
+        $env->set('FIREWALL_UI_LAYOUT', $uiLayout);
 
         if ($effectiveFrontend->isSpa()) {
             $env->set('FIREWALL_JSON_BLOCK', 'true');
@@ -132,7 +135,7 @@ class InstallCommand extends Command
             'firewall.languages.available' => $locales,
             'firewall.languages.default' => $defaultLocale,
             'firewall.languages.native_digits' => in_array('bn', $locales, true),
-            'firewall.ui.layout' => 'auto',
+            'firewall.ui.layout' => $uiLayout,
         ]);
 
         $this->prepareRuntime($effective, $detector);
@@ -410,6 +413,46 @@ class InstallCommand extends Command
 
         $this->components->warn('Duplicate route names: '.implode(', ', array_slice(array_keys($duplicates), 0, 5))
             .'. Another module still defines LaraFire routes; route:cache will fail until it is removed or disabled.');
+    }
+
+    /**
+     * Admin pages inside the host's own layout (its CSS, sidebar, navbar) when that layout is
+     * Bootstrap-based like LaraFire's pages; otherwise LaraFire's standalone shell.
+     */
+    private function resolveUiLayout(bool $foundationPresent, bool $custom): string
+    {
+        $option = strtolower(trim((string) $this->option('ui')));
+
+        if (in_array($option, ['host', 'standalone'], true)) {
+            $this->components->twoColumnDetail('Admin UI layout', $option === 'host' ? 'Host app layout (--ui)' : 'LaraFire standalone (--ui)');
+
+            return $option;
+        }
+
+        if ($foundationPresent) {
+            $this->components->twoColumnDetail('Admin UI layout', 'Foundation <x-module-layout>');
+
+            return 'auto';
+        }
+
+        $host = app(\Larafire\Support\HostThemeDetector::class)->detect();
+
+        if (! $host['usable']) {
+            $this->components->twoColumnDetail('Admin UI layout', 'LaraFire standalone ('.$host['reason'].')');
+
+            return 'auto';
+        }
+
+        if ($custom && ! $this->confirm('Show LaraFire inside your app layout ('.$host['reason'].')?', true)) {
+            $this->components->twoColumnDetail('Admin UI layout', 'LaraFire standalone');
+
+            return 'standalone';
+        }
+
+        $this->components->twoColumnDetail('Admin UI layout', 'Host app — '.$host['reason']
+            .($host['slot'] ? ', breadcrumbs in $'.$host['slot'] : ''));
+
+        return 'host';
     }
 
     /**
@@ -716,7 +759,9 @@ MD;
                 $steps[] = "Add to config/sidebar.php: 'firewall' => ['label' => 'Firewall', 'icon' => 'ph ph-shield-warning']";
             }
         } else {
-            $steps[] = 'Open admin UI: /admin/firewall (standalone layout; set FIREWALL_HOST_LAYOUT to reuse your app layout)';
+            $steps[] = config('firewall.ui.layout') === 'host'
+                ? 'Open admin UI: /admin/firewall (inside your app layout and CSS; FIREWALL_UI_LAYOUT=standalone for LaraFire\'s own shell)'
+                : 'Open admin UI: /admin/firewall (standalone layout; FIREWALL_UI_LAYOUT=host to use your <x-app-layout>)';
         }
 
         if ($frontend->isSpa()) {

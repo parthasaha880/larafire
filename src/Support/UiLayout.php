@@ -18,6 +18,11 @@ final class UiLayout
 
     public const MODE_FOUNDATION = 'foundation';
 
+    /** The host app's own <x-app-layout> (its CSS, sidebar and navbar). */
+    public const MODE_HOST = 'host';
+
+    private ?string $resolvedHostSlot = null;
+
     public function configured(): string
     {
         $value = strtolower(trim((string) config('firewall.ui.layout', self::MODE_AUTO)));
@@ -34,6 +39,10 @@ final class UiLayout
 
         if ($configured === self::MODE_STANDALONE) {
             return self::MODE_STANDALONE;
+        }
+
+        if ($configured === self::MODE_HOST) {
+            return $this->hostComponent() !== null ? self::MODE_HOST : self::MODE_STANDALONE;
         }
 
         if ($configured === self::MODE_FOUNDATION) {
@@ -78,6 +87,12 @@ final class UiLayout
             return true;
         }
 
+        // Host layout mode: keep LaraFire's components as a fallback. The host's own
+        // resources/views/components (same names) still win wherever they exist.
+        if ($this->driver() === self::MODE_HOST) {
+            return false;
+        }
+
         return $this->usesHostChrome();
     }
 
@@ -88,6 +103,7 @@ final class UiLayout
     {
         return match ($this->driver()) {
             self::MODE_FOUNDATION => 'firewall::layouts.foundation',
+            self::MODE_HOST => 'firewall::layouts.host',
             'view' => (string) $this->hostView(),
             default => 'firewall::layouts.standalone',
         };
@@ -97,13 +113,41 @@ final class UiLayout
     {
         $configured = $this->configured();
 
-        if (! in_array($configured, [self::MODE_AUTO, self::MODE_STANDALONE, self::MODE_FOUNDATION], true)) {
+        if (! in_array($configured, [self::MODE_AUTO, self::MODE_STANDALONE, self::MODE_FOUNDATION, self::MODE_HOST], true)) {
             return $configured;
         }
 
         $explicit = trim((string) config('firewall.ui.host_view', ''));
 
         return $explicit !== '' ? $explicit : null;
+    }
+
+    public function hostComponent(): ?string
+    {
+        return app(HostThemeDetector::class)->layoutComponent();
+    }
+
+    /**
+     * Named slot of the host layout that prints breadcrumbs (null = none).
+     */
+    public function hostSlot(): ?string
+    {
+        $configured = strtolower(trim((string) config('firewall.ui.host_slot', 'auto')));
+
+        if ($configured === 'none' || $configured === 'false') {
+            return null;
+        }
+
+        if ($configured !== '' && $configured !== 'auto') {
+            return $configured;
+        }
+
+        if ($this->resolvedHostSlot === null) {
+            $component = $this->hostComponent();
+            $this->resolvedHostSlot = ($component ? app(HostThemeDetector::class)->breadcrumbSlot($component) : null) ?? '';
+        }
+
+        return $this->resolvedHostSlot !== '' ? $this->resolvedHostSlot : null;
     }
 
     public function moduleRoute(): string
