@@ -200,7 +200,21 @@ final class UiLayout
      */
     public function gridClass(string $gap = '4'): string
     {
+        // Bootstrap hosts/shell: Bootstrap's own .gap-N utility would add gaps on top of the
+        // row gutters (4 × col-md-3 + gaps > 100%) and wrap the last column — gutters only.
+        if (! $this->usesCssGridUtilities()) {
+            return 'larafire-grid row g-3';
+        }
+
         return "larafire-grid grid grid-cols-12 gap-{$gap} row g-3";
+    }
+
+    /**
+     * Foundation/Tailwind hosts lay pages out with CSS-grid utilities; Bootstrap ones with rows.
+     */
+    public function usesCssGridUtilities(): bool
+    {
+        return $this->driver() === self::MODE_FOUNDATION;
     }
 
     /**
@@ -212,6 +226,10 @@ final class UiLayout
     public function colClass(int $span = 12, ?int $md = null): string
     {
         $md = max(1, min(12, $md ?? $span));
+
+        if (! $this->usesCssGridUtilities()) {
+            return $md >= 12 ? 'larafire-col col-12' : "larafire-col col-12 col-md-{$md}";
+        }
 
         if ($md >= 12) {
             return 'larafire-col col-span-12 col-12';

@@ -93,6 +93,10 @@
         }
         .lf-content { padding: 0 1.5rem 2rem; }
         .font-monospace { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+        /* Limitless-style font-size utilities the pages use (host themes ship their own) */
+        .fs-lg { font-size: 1rem !important; }
+        .fs-sm { font-size: .75rem !important; }
+        .fs-xs { font-size: .625rem !important; }
         @media (max-width: 991.98px) {
             .lf-shell { flex-direction: column; }
             .lf-sidebar { width: 100%; }
