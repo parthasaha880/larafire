@@ -193,6 +193,30 @@ if (! function_exists('larafire_level_badge_class')) {
     }
 }
 
+if (! function_exists('larafire_logo_src')) {
+    /**
+     * LaraFire logo URL: a published copy (php artisan vendor:publish --tag=larafire-assets) when
+     * present, otherwise the 3 KB package file inlined as a data URI (no route or publish needed).
+     */
+    function larafire_logo_src(): string
+    {
+        static $src = null;
+
+        if ($src !== null) {
+            return $src;
+        }
+
+        if (is_file(public_path('vendor/larafire/LaraFireLogo.avif'))) {
+            return $src = asset('vendor/larafire/LaraFireLogo.avif');
+        }
+
+        $file = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'assets'.DIRECTORY_SEPARATOR.'image'.DIRECTORY_SEPARATOR.'LaraFireLogo.avif';
+        $bytes = is_file($file) ? (string) file_get_contents($file) : '';
+
+        return $src = $bytes !== '' ? 'data:image/avif;base64,'.base64_encode($bytes) : '';
+    }
+}
+
 if (! function_exists('larafire_echarts_src')) {
     /**
      * ECharts script URL — offline-first.

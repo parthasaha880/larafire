@@ -254,6 +254,7 @@ class LarafireServiceProvider extends ServiceProvider
 
         $this->publishes([
             $this->packagePath('resources/assets/js/echarts.min.js') => public_path('vendor/larafire/echarts.min.js'),
+            $this->packagePath('resources/assets/image/LaraFireLogo.avif') => public_path('vendor/larafire/LaraFireLogo.avif'),
         ], 'larafire-assets');
     }
 

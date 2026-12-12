@@ -12,30 +12,35 @@
         : 0;
 @endphp
 
-<x-page-header
-    :title="'LaraFire Overview v'.($update['current'] ?? \Larafire\Support\LarafireVersion::current())"
-    subtitle="Live WAF posture, attack trends, and blocked traffic"
-    icon="ph-shield-checkered">
-    <x-slot name="actions">
-        <div class="d-flex flex-wrap gap-2">
-            @if (larafire_can('View Firewall Logs'))
-                <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border">
-                    <i class="ph ph-list-bullets me-1"></i> Attack Logs
-                </a>
-            @endif
-            @if (larafire_can('View Firewall IPs'))
-                <a href="{{ route('admin.firewall.ips.index') }}" class="btn btn-sm btn-light border">
-                    <i class="ph ph-globe-hemisphere-west me-1"></i> IP Lists
-                </a>
-            @endif
-            @if (larafire_can('Edit Firewall Settings'))
-                <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-primary">
-                    <i class="ph ph-gear me-1"></i> Settings
-                </a>
-            @endif
+{{-- Header with the LaraFire logo (host <x-page-header> components only take an icon name) --}}
+<div class="larafire-overview-header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        @if ($lfLogo = larafire_logo_src())
+            <img src="{{ $lfLogo }}" alt="LaraFire" class="larafire-overview-logo flex-shrink-0" width="200" height="66">
+        @endif
+        <div class="min-w-0">
+            <h5 class="mb-0 fw-bold lh-sm">LaraFire Overview <span class="larafire-overview-version">v{{ $update['current'] ?? \Larafire\Support\LarafireVersion::current() }}</span></h5>
+            <div class="text-muted fs-xs mt-1">Live WAF posture, attack trends, and blocked traffic</div>
         </div>
-    </x-slot>
-</x-page-header>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (larafire_can('View Firewall Logs'))
+            <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border">
+                <i class="ph ph-list-bullets me-1"></i> Attack Logs
+            </a>
+        @endif
+        @if (larafire_can('View Firewall IPs'))
+            <a href="{{ route('admin.firewall.ips.index') }}" class="btn btn-sm btn-light border">
+                <i class="ph ph-globe-hemisphere-west me-1"></i> IP Lists
+            </a>
+        @endif
+        @if (larafire_can('Edit Firewall Settings'))
+            <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-primary">
+                <i class="ph ph-gear me-1"></i> Settings
+            </a>
+        @endif
+    </div>
+</div>
 
 @include('firewall::partials.update-banner', ['update' => $update ?? []])
 
@@ -538,6 +543,15 @@
 
 @push('styles')
 <style>
+.larafire-dashboard .larafire-overview-logo { height: 44px; width: auto; display: block; }
+.larafire-dashboard .larafire-overview-header h5 { font-size: 1.15rem; color: #0f172a; }
+.larafire-dashboard .larafire-overview-version {
+    display: inline-block; margin-left: .35rem; padding: .1rem .5rem; border-radius: 999px;
+    font-size: .72rem; font-weight: 600; vertical-align: middle;
+    color: #c2410c; background: rgba(249, 115, 22, .12); border: 1px solid rgba(249, 115, 22, .25);
+}
+[data-color-theme="dark"] .larafire-dashboard .larafire-overview-header h5 { color: var(--body-color, #e2e8f0); }
+@media (max-width: 575.98px) { .larafire-dashboard .larafire-overview-logo { height: 34px; } }
 /* KPI cards (shipped with LaraFire so the design does not depend on the host's CSS) */
 .larafire-dashboard .dash-stat-card {
     position: relative;
