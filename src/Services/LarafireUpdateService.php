@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Larafire\Models\FirewallRule;
 use Larafire\Models\FirewallSetting;
 use Larafire\Support\LarafireVersion;
+use Larafire\Support\LegacyFirewallModule;
 use Larafire\Support\VersionConstraint;
 use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
@@ -475,7 +476,7 @@ final class LarafireUpdateService
     private function preloadForSwap(): void
     {
         foreach ([
-            LarafireVersion::class, FirewallSetting::class, FirewallRule::class,
+            LarafireVersion::class, LegacyFirewallModule::class, FirewallSetting::class, FirewallRule::class,
             Process::class, PhpExecutableFinder::class, ExecutableFinder::class,
             \Symfony\Component\Process\Exception\ProcessFailedException::class,
             \Symfony\Component\Process\Exception\ProcessTimedOutException::class,
@@ -647,7 +648,7 @@ final class LarafireUpdateService
             $files[] = 'config/firewall.php';
         }
 
-        if (is_file(base_path('Modules/Firewall/config/menu.php'))) {
+        if (is_file(base_path('Modules/Firewall/config/menu.php')) && LegacyFirewallModule::isBridge()) {
             File::copy(base_path('Modules/Firewall/config/menu.php'), "{$dir}/foundation-menu.php");
             $files[] = 'Modules/Firewall/config/menu.php';
         }
@@ -723,7 +724,8 @@ final class LarafireUpdateService
         // so new pages (e.g. Manual) appear after an update.
         $hostMenu = base_path('Modules/Firewall/config/menu.php');
         $stubMenu = ($path = LarafireVersion::installPath()) ? $path.'/stubs/foundation/config/menu.php' : null;
-        if ($stubMenu && is_file($hostMenu) && is_file($stubMenu)) {
+        // Only LaraFire's own bridge: a full (legacy) Firewall module keeps its own menu.
+        if ($stubMenu && is_file($hostMenu) && is_file($stubMenu) && LegacyFirewallModule::isBridge()) {
             File::copy($stubMenu, $hostMenu);
             $done[] = 'Foundation menu refreshed';
         }
@@ -929,9 +931,11 @@ final class LarafireUpdateService
     }
 
     /**
+     * Composer invocation for this host (also used by larafire:uninstall).
+     *
      * @return list<string>
      */
-    private function composerCommand(): array
+    public function composerCommand(): array
     {
         $configured = trim((string) config('firewall.updates.composer', ''));
 

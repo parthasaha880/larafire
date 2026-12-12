@@ -5,9 +5,14 @@ namespace Larafire\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Larafire\Services\LarafireUpdateService;
 use Larafire\Support\EnvEditor;
 use Larafire\Support\FirewallAccess;
 use Larafire\Support\FoundationDetector;
+use Larafire\Support\LarafireVersion;
+use Larafire\Support\LegacyFirewallModule;
+use Symfony\Component\Process\Process;
+use Throwable;
 
 class UninstallCommand extends Command
 {
@@ -15,9 +20,11 @@ class UninstallCommand extends Command
                             {--force : Skip confirmation prompts}
                             {--keep-data : Do not drop firewall database tables}
                             {--keep-config : Keep published config and views}
-                            {--remove-foundation : Also remove Modules/Firewall bridge and disable module}';
+                            {--remove-foundation : Also remove Modules/Firewall bridge and disable module}
+                            {--keep-package : Keep parthasaha880/larafire in composer.json (do not run composer remove)}
+                            {--restore-legacy-module : Put back the old Modules/Firewall module that larafire:install replaced}';
 
-    protected $description = 'Uninstall Larafire published assets and env settings';
+    protected $description = 'Uninstall Larafire: published files, env settings, tables and the Composer package';
 
     /**
      * @var list<string>
@@ -68,7 +75,10 @@ class UninstallCommand extends Command
 
     public function handle(EnvEditor $env, FoundationDetector $foundation): int
     {
-        $this->components->warn('This will uninstall Larafire from the host application.');
+        $removePackage = ! $this->option('keep-package');
+
+        $this->components->warn('This will uninstall Larafire from the host application'
+            .($removePackage ? ' and remove '.LarafireVersion::PACKAGE.' from composer.json.' : '.'));
 
         if (! $this->option('force')) {
             $confirmed = function_exists('Laravel\\Prompts\\confirm')
@@ -91,11 +101,27 @@ class UninstallCommand extends Command
         $this->removeEnvKeys($env);
         $this->removeRuntimeStubs();
 
-        if ($this->option('remove-foundation')) {
+        $legacyBackup = $this->legacyBackupToRestore();
+
+        // The bridge's sidebar links point at package routes, so it goes with the package.
+        if ($this->option('remove-foundation') || $removePackage || $legacyBackup !== null) {
             $this->removeFoundationBridge($foundation);
         }
 
-        if (! $this->option('keep-data')) {
+        if ($legacyBackup !== null) {
+            if (LegacyFirewallModule::restore($legacyBackup)) {
+                $this->components->twoColumnDetail('Old Modules/Firewall module', 'restored and enabled');
+                $this->components->twoColumnDetail('bootstrap/app.php', 'middleware back to Modules\\Firewall\\…\\Firewall');
+            } else {
+                $this->components->warn('Could not restore the old module from '.$legacyBackup.' (Modules/Firewall still exists?).');
+                $legacyBackup = null;
+            }
+        }
+
+        if ($legacyBackup !== null) {
+            // The restored module uses the same tables.
+            $this->components->twoColumnDetail('Database tables', 'kept (used by the restored module)');
+        } elseif (! $this->option('keep-data')) {
             $this->dropTables();
         } else {
             $this->components->twoColumnDetail('Database tables', 'kept (--keep-data)');
@@ -103,18 +129,23 @@ class UninstallCommand extends Command
 
         FirewallAccess::forgetPermissionsCache();
 
-        $this->newLine();
-        $this->components->info('Manual cleanup still required');
-        $steps = [
-            'Remove Firewall middleware from bootstrap/app.php (any web/mobile/api/custom groups)',
-            'composer remove parthasaha880/larafire',
-            'php artisan optimize:clear',
-        ];
+        $steps = [];
 
-        if (! $this->option('remove-foundation') && is_dir($foundation->firewallModulePath())) {
-            $steps[] = 'Optional: php artisan larafire:uninstall --remove-foundation';
+        if ($legacyBackup === null && is_file(base_path('bootstrap/app.php')) && str_contains((string) file_get_contents(base_path('bootstrap/app.php')), 'Larafire\\')) {
+            $steps[] = 'Remove the Larafire middleware lines from bootstrap/app.php';
         }
 
+        // Last step: it deletes the code that is running right now.
+        $packageRemoved = $removePackage ? $this->removeComposerPackage() : null;
+
+        if ($packageRemoved === false) {
+            $steps[] = 'composer remove '.LarafireVersion::PACKAGE;
+        }
+
+        $steps[] = 'php artisan optimize:clear';
+
+        $this->newLine();
+        $this->components->info('Remaining steps');
         $this->components->bulletList($steps);
 
         $this->components->success('Larafire uninstall finished.');
@@ -122,9 +153,97 @@ class UninstallCommand extends Command
         return self::SUCCESS;
     }
 
+    /**
+     * Run `composer remove` when the package is in the root composer.json.
+     * Returns null when there was nothing to remove, false when it failed.
+     */
+    private function removeComposerPackage(): ?bool
+    {
+        $package = LarafireVersion::PACKAGE;
+        $json = json_decode((string) @file_get_contents(base_path('composer.json')), true);
+        $inRequire = isset($json['require'][$package]);
+        $inDev = isset($json['require-dev'][$package]);
+
+        if (! $inRequire && ! $inDev) {
+            $this->components->twoColumnDetail('composer.json', "{$package} not listed — nothing to remove");
+
+            return null;
+        }
+
+        // Make sure everything this process still needs is loaded before the files disappear.
+        foreach ([Process::class, \Symfony\Component\Process\Pipes\WindowsPipes::class, \Symfony\Component\Process\Pipes\UnixPipes::class,
+            \Symfony\Component\Process\ExecutableFinder::class, \Symfony\Component\Process\PhpExecutableFinder::class] as $class) {
+            class_exists($class);
+        }
+
+        try {
+            $command = array_merge(
+                app(LarafireUpdateService::class)->composerCommand(),
+                ['remove', $package, '--no-interaction', '--no-ansi'],
+                $inDev && ! $inRequire ? ['--dev'] : [],
+            );
+
+            $this->components->info('Removing '.$package.' with Composer…');
+            $process = new Process($command, base_path(), ['COMPOSER_NO_INTERACTION' => '1'], null, 900.0);
+            $process->run(function (string $type, string $buffer): void {
+                $this->output->write($buffer);
+            });
+
+            if (! $process->isSuccessful()) {
+                $this->components->error('composer remove failed (exit code '.$process->getExitCode().').');
+
+                return false;
+            }
+
+            $this->components->twoColumnDetail('composer.json', "{$package} removed");
+
+            return true;
+        } catch (Throwable $e) {
+            $this->components->error('Could not run Composer: '.$e->getMessage());
+
+            return false;
+        }
+    }
+
+    /**
+     * Backup folder of the old module larafire:install replaced, when it should be put back.
+     */
+    private function legacyBackupToRestore(): ?string
+    {
+        $backup = LegacyFirewallModule::latestBackup();
+
+        if ($backup === null) {
+            if ($this->option('restore-legacy-module')) {
+                $this->components->warn('No backup of an old Modules/Firewall module was found in storage/app/larafire.');
+            }
+
+            return null;
+        }
+
+        if ($this->option('restore-legacy-module')) {
+            return $backup;
+        }
+
+        if ($this->option('force') || ! $this->input->isInteractive()) {
+            $this->components->twoColumnDetail('Old module backup', 'kept in '.$backup.' (use --restore-legacy-module)');
+
+            return null;
+        }
+
+        return $this->confirm('larafire:install replaced an older Modules/Firewall module. Restore it?', false) ? $backup : null;
+    }
+
     private function removeFoundationBridge(FoundationDetector $foundation): void
     {
         $modulePath = $foundation->firewallModulePath();
+
+        // Only ever delete LaraFire's thin bridge (provider + menu + permissions). A full
+        // Modules/Firewall with its own controllers/routes belongs to the host app.
+        if (is_dir($modulePath) && ! LegacyFirewallModule::isBridge($modulePath)) {
+            $this->components->warn("Kept {$modulePath}: it is a full module, not the Larafire bridge.");
+
+            return;
+        }
 
         if (is_dir($modulePath)) {
             File::deleteDirectory($modulePath);

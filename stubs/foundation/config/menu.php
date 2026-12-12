@@ -116,7 +116,13 @@ return [
         'routes' => [
             'admin.firewall.manual',
         ],
-        'permissions' => \Larafire\Http\Controllers\FirewallManualController::PERMISSIONS,
+        // Plain list (no package class reference) so this file still loads if the package is removed.
+        'permissions' => [
+            'View Firewall Dashboard', 'View Firewall IPs', 'Create Firewall IP', 'Edit Firewall IP',
+            'Delete Firewall IP', 'View Firewall Logs', 'Delete Firewall Logs', 'View Firewall Rules',
+            'Create Firewall Rule', 'Edit Firewall Rule', 'Delete Firewall Rule', 'Generate Firewall Rules',
+            'Edit Firewall Settings',
+        ],
         'order' => 70,
     ],
 ];

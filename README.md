@@ -12,7 +12,9 @@ php artisan larafire:install
 php artisan larafire:help        # commands & current status
 php artisan larafire:loadfakedata    # seed exact demo IPs + attack logs
 php artisan larafire:removefakedata  # remove only those exact fake rows
-php artisan larafire:uninstall   # remove published assets / env keys
+php artisan larafire:uninstall   # remove config, env keys, tables, Foundation bridge and the Composer package
+php artisan larafire:uninstall --keep-package   # same, but leave parthasaha880/larafire in composer.json
+php artisan larafire:uninstall --restore-legacy-module   # also put back an old Modules/Firewall that install replaced
 ```
 
 ### Universal UI (any host theme)
@@ -41,6 +43,14 @@ php artisan larafire:install
 # or skip the bridge:
 php artisan larafire:install --skip-foundation
 ```
+
+**Upgrading from the old in-app `Modules/Firewall` module** (the full module with its own controllers and routes):
+while that module is enabled, the package stays dormant (commands only), so the two never register the same
+`admin.firewall.*` routes and `php artisan route:cache` keeps working. Run `php artisan larafire:install` to switch:
+it backs the old module up to `storage/app/larafire/legacy-module-<date>/`, removes it from `Modules/`, points
+`bootstrap/app.php` at `Larafire\Http\Middleware\Firewall`, keeps your firewall tables, and selects the
+**Custom** profile so the old rule settings stay in force. `larafire:update` and `larafire:uninstall` never write into or
+delete a full module; `php artisan larafire:uninstall --restore-legacy-module` puts the old module back.
 
 See [docs/foundation.md](docs/foundation.md) for sidebar parent, seeding, Gate/`can()` rules, layout inheritance, and config collision notes.
 

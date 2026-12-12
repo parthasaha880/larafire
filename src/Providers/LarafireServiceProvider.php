@@ -19,6 +19,7 @@ use Larafire\Console\Commands\UpdateCommand;
 use Larafire\Support\FoundationBridgeInstaller;
 use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
+use Larafire\Support\LegacyFirewallModule;
 use Larafire\Support\RuntimeDetector;
 use Larafire\Support\RuntimeManager;
 use Larafire\Support\UiLayout;
@@ -89,7 +90,7 @@ class LarafireServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom($this->packagePath('config/firewall.php'), 'firewall');
 
-        if (is_file($this->packagePath('config/permissions.php'))) {
+        if (! $this->legacyModuleActive() && is_file($this->packagePath('config/permissions.php'))) {
             $this->mergeConfigFrom($this->packagePath('config/permissions.php'), 'firewall.permissions_list');
             $this->app['config']->set(
                 'firewall.permissions',
@@ -117,6 +118,13 @@ class LarafireServiceProvider extends ServiceProvider
             class_alias(Form::class, 'Form');
         }
 
+        if ($this->legacyModuleActive()) {
+            // An old full Modules/Firewall module is still enabled and registers the same routes,
+            // middleware aliases, views and listeners. Stay dormant (commands only) so the app keeps
+            // working and route:cache never sees duplicate names; larafire:install replaces it.
+            return;
+        }
+
         $this->app->register(EventServiceProvider::class);
         $this->app->register(RouteServiceProvider::class);
     }
@@ -124,6 +132,13 @@ class LarafireServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerPublishing();
+
+        if ($this->legacyModuleActive()) {
+            $this->registerCommands();
+
+            return;
+        }
+
         $this->loadMigrationsFrom($this->packagePath('database/migrations'));
         $this->loadViewsFrom($this->packagePath('resources/views'), $this->nameLower);
         $this->loadTranslationsFrom($this->packagePath('lang'), $this->nameLower);
@@ -154,19 +169,38 @@ class LarafireServiceProvider extends ServiceProvider
         $this->attachMiddlewareGroups();
         $this->validateFirewallPatterns();
 
-        if ($this->app->runningInConsole()) {
-            $this->commands([
-                HelpCommand::class,
-                InstallCommand::class,
-                UninstallCommand::class,
-                LoadFakeDataCommand::class,
-                RemoveFakeDataCommand::class,
-                SendFirewallReportCommand::class,
-                UpdateCommand::class,
-            ]);
-        }
+        $this->registerCommands();
 
         Event::listen(Failed::class, FailedLoginListener::class);
+    }
+
+    /**
+     * True while a legacy (pre-package) Modules/Firewall module is present and enabled.
+     */
+    protected function legacyModuleActive(): bool
+    {
+        try {
+            return LegacyFirewallModule::isActive();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    protected function registerCommands(): void
+    {
+        if (! $this->app->runningInConsole()) {
+            return;
+        }
+
+        $this->commands([
+            HelpCommand::class,
+            InstallCommand::class,
+            UninstallCommand::class,
+            LoadFakeDataCommand::class,
+            RemoveFakeDataCommand::class,
+            SendFirewallReportCommand::class,
+            UpdateCommand::class,
+        ]);
     }
 
     protected function registerPublishing(): void

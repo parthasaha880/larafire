@@ -9,12 +9,24 @@ final class FoundationBridgeInstaller
     public function __construct(private readonly FoundationDetector $detector) {}
 
     /**
-     * @return array{module: bool, statuses: bool, sidebar: bool|string, path: string}
+     * @return array{module: bool, statuses: bool, sidebar: bool|string, path: string, legacy?: bool}
      */
     public function install(bool $force = false): array
     {
         $modulePath = $this->detector->firewallModulePath();
         $stubPath = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'stubs'.DIRECTORY_SEPARATOR.'foundation';
+
+        // Never write into (or re-enable) a full Modules/Firewall module that isn't our bridge:
+        // it would register the same routes as the package. InstallCommand replaces it first.
+        if (is_dir($modulePath) && ! LegacyFirewallModule::isBridge($modulePath)) {
+            return [
+                'module' => false,
+                'statuses' => false,
+                'sidebar' => false,
+                'path' => $modulePath,
+                'legacy' => true,
+            ];
+        }
 
         $createdModule = false;
 

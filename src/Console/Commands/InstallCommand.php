@@ -11,7 +11,11 @@ use Larafire\Support\FirewallAccess;
 use Larafire\Support\FoundationBridgeInstaller;
 use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
+use Larafire\Support\LegacyFirewallModule;
+use Larafire\Models\FirewallSetting;
+use Larafire\Support\ProtectionProfiles;
 use Larafire\Support\RuntimeDetector;
+use Illuminate\Support\Facades\Route;
 
 class InstallCommand extends Command
 {
@@ -88,6 +92,12 @@ class InstallCommand extends Command
             $foundationPresent ? 'detected' : 'not present'
         );
 
+        $legacy = $this->replaceLegacyModule();
+
+        if ($legacy === false) {
+            return self::FAILURE;
+        }
+
         $this->publishAssets($custom);
 
         if (! $this->option('no-migrate')) {
@@ -133,7 +143,12 @@ class InstallCommand extends Command
             $foundationResult = $this->installFoundationBridge($bridge);
         }
 
+        if ($legacy !== null) {
+            $this->keepLegacyBehaviour();
+        }
+
         FirewallAccess::forgetPermissionsCache();
+        $this->checkDuplicateRouteNames();
         $this->printNextSteps($effective, $effectiveFrontend, $foundationPresent, $foundationResult);
 
         $this->components->success(
@@ -153,6 +168,13 @@ class InstallCommand extends Command
         $this->components->info('Foundation host detected — installing thin Modules/Firewall bridge');
 
         $result = $bridge->install(force: (bool) $this->option('force'));
+
+        if ($result['legacy'] ?? false) {
+            $this->components->warn('Modules/Firewall is still the old full module, so the bridge was not installed. '
+                .'Close programs using that folder and run php artisan larafire:install again.');
+
+            return $result;
+        }
 
         $this->components->twoColumnDetail(
             'Modules/Firewall',
@@ -218,6 +240,116 @@ class InstallCommand extends Command
         );
 
         return $result;
+    }
+
+    /**
+     * An old full Modules/Firewall module (the in-app module LaraFire grew out of) registers the
+     * same admin.firewall.* routes, so both can't run. Back it up, take it out of Modules/ and
+     * point bootstrap/app.php at the package middleware. Data tables are shared and kept.
+     *
+     * @return array<string, mixed>|null|false  null = nothing to do, false = stop install
+     */
+    private function replaceLegacyModule(): array|null|false
+    {
+        if (! LegacyFirewallModule::isLegacy()) {
+            return null;
+        }
+
+        $this->newLine();
+        $this->components->warn('Found an older full Firewall module in Modules/Firewall (not the LaraFire bridge).');
+        $this->line('  It registers the same routes as LaraFire (admin.firewall.*), so it will be backed up');
+        $this->line('  to storage/app/larafire and replaced. Your firewall data (rules, IPs, logs) is kept.');
+
+        if ($this->input->isInteractive() && ! $this->option('force')
+            && ! $this->confirm('Replace the old module with LaraFire now?', true)) {
+            $this->components->error('Install stopped. Nothing was changed.');
+
+            return false;
+        }
+
+        try {
+            $result = LegacyFirewallModule::replace();
+        } catch (\Throwable $exception) {
+            $this->components->error($exception->getMessage());
+
+            return false;
+        }
+
+        $relative = ltrim(str_replace(base_path(), '', $result['backup']), '\\/');
+        $this->components->twoColumnDetail('Old module backed up to', $relative);
+        $this->components->twoColumnDetail('Modules/Firewall', $result['removed'] ? 'moved to the backup' : '<fg=yellow>disabled (folder in use)</>');
+
+        if ($result['bootstrap_patched']) {
+            $this->components->twoColumnDetail('bootstrap/app.php', 'middleware now Larafire\\Http\\Middleware\\Firewall');
+        }
+
+        if ($result['error'] !== null) {
+            $this->components->warn($result['error']);
+        }
+
+        foreach (LegacyFirewallModule::remainingReferences() as $file) {
+            $this->components->warn('Still references Modules\\Firewall classes: '.$file.' — switch it to the Larafire\\ namespace.');
+        }
+
+        // The package was dormant while the module was active: register its migrations now.
+        $this->laravel['migrator']->path(dirname(__DIR__, 3).DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations');
+
+        // Cached routes/config still hold the old module's definitions.
+        try {
+            Artisan::call('optimize:clear');
+            $this->components->twoColumnDetail('Caches', 'cleared (routes, config, views)');
+        } catch (\Throwable $exception) {
+            $this->components->warn('Run php artisan optimize:clear — clearing caches failed: '.$exception->getMessage());
+        }
+
+        return $result;
+    }
+
+    /**
+     * The old module enforced every rule from its own config. Keep that (Custom profile)
+     * instead of silently switching the site to the Basic preset.
+     */
+    private function keepLegacyBehaviour(): void
+    {
+        try {
+            if (FirewallSetting::getValue('profile') === null) {
+                FirewallSetting::putValue('profile', ['value' => ProtectionProfiles::CUSTOM]);
+                $this->components->twoColumnDetail('Protection profile', 'Custom (keeps the old module\'s rule settings)');
+            }
+        } catch (\Throwable $exception) {
+            $this->components->warn('Could not store the protection profile: '.$exception->getMessage());
+        }
+    }
+
+    /**
+     * Two route definitions with one name make route:cache fail. Report it instead of letting
+     * the next deploy find it.
+     */
+    private function checkDuplicateRouteNames(): void
+    {
+        $seen = [];
+        $duplicates = [];
+
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $name = $route->getName();
+
+            if ($name === null || ! str_contains($name, 'firewall')) {
+                continue;
+            }
+
+            if (isset($seen[$name])) {
+                $duplicates[$name] = true;
+            }
+
+            $seen[$name] = true;
+        }
+
+        if ($duplicates === []) {
+            return;
+        }
+
+        $this->components->warn('Duplicate route names: '.implode(', ', array_slice(array_keys($duplicates), 0, 5))
+            .'. Another module still defines LaraFire routes; route:cache will fail until it is removed or disabled.');
     }
 
     /**

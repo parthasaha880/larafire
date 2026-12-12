@@ -410,6 +410,9 @@
                 <h3 class="h6 fw-semibold">Mobile app or API clients are blocked</h3>
                 <p class="fs-sm">Send <code>X-Client-Channel: mobile</code> (or <code>api</code>) so browser-only checks are skipped, or serve them under <code>/api</code>. Partner servers with fixed IPs can be whitelisted.</p>
 
+                <h3 class="h6 fw-semibold"><code>route:cache</code> fails: "Another route has already been assigned name [admin.firewall.…]"</h3>
+                <p class="fs-sm">An older full <code>Modules/Firewall</code> module (with its own routes) is still in the app. LaraFire stays inactive while it is enabled; run <code>php artisan larafire:install</code> to back it up to <code>storage/app/larafire/</code> and replace it. Your rules, IP lists and logs are kept. To go back: <code>php artisan larafire:uninstall --restore-legacy-module</code>.</p>
+
                 <h3 class="h6 fw-semibold">A change doesn't take effect</h3>
                 <p class="fs-sm mb-0">Settings and rules are cached for up to 5 minutes and IP lists for 1 minute; saving in the admin clears them. If you edited <code>.env</code> or <code>config/firewall.php</code> with config caching on, run <code>php artisan config:clear</code>.</p>
             </div>
