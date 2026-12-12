@@ -343,7 +343,7 @@ class InstallCommand extends Command
         $this->components->twoColumnDetail('Modules/Firewall', $result['removed'] ? 'moved to the backup' : '<fg=yellow>disabled (folder in use)</>');
 
         if ($result['bootstrap_patched']) {
-            $this->components->twoColumnDetail('bootstrap/app.php', 'middleware now Larafire\\Http\\Middleware\\Firewall');
+            $this->components->twoColumnDetail('bootstrap/app.php', 'old module middleware lines removed (LaraFire attaches itself)');
         }
 
         if ($result['error'] !== null) {

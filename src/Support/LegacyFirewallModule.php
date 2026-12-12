@@ -131,13 +131,21 @@ final class LegacyFirewallModule
         }
 
         $disabled = self::setEnabled(false);
-        $patched = self::swapMiddleware(self::LEGACY_MIDDLEWARE, self::PACKAGE_MIDDLEWARE);
+        // Drop the old module's middleware lines instead of pointing them at the package: LaraFire
+        // attaches itself to the middleware groups, so bootstrap/app.php never depends on it and
+        // even a plain `composer remove` cannot leave a "Target class does not exist" error behind.
+        $patch = (new BootstrapAppPatcher)->removeReferences('Modules\\Firewall\\');
+        $patched = $patch['changed'];
+
+        if ($patched && is_file(base_path('bootstrap/app.php'))) {
+            file_put_contents($backup.DIRECTORY_SEPARATOR.'bootstrap-app.patched.sha1', sha1_file(base_path('bootstrap/app.php')));
+        }
 
         file_put_contents($backup.DIRECTORY_SEPARATOR.'README.txt', implode(PHP_EOL, [
             'Backup of the previous Modules/Firewall module, taken by php artisan larafire:install on '.date('c').'.',
             'Restore with: php artisan larafire:uninstall --restore-legacy-module',
             'or copy Modules-Firewall back to Modules/Firewall, set "Firewall": true in modules_statuses.json',
-            'and use '.self::LEGACY_MIDDLEWARE.' again in bootstrap/app.php.',
+            'and copy bootstrap/app.php from this folder back (it has the old module\'s middleware lines).',
             '',
         ]));
 
@@ -176,7 +184,7 @@ final class LegacyFirewallModule
 
         File::copyDirectory($source, self::path());
         self::setEnabled(true);
-        self::swapMiddleware(self::PACKAGE_MIDDLEWARE, self::LEGACY_MIDDLEWARE);
+        self::restoreBootstrap($backup);
         self::forget();
 
         return true;
@@ -235,6 +243,31 @@ final class LegacyFirewallModule
         $statuses['Firewall'] = $enabled;
 
         return file_put_contents($path, json_encode($statuses, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL) !== false;
+    }
+
+    /**
+     * Give the restored module its middleware lines back.
+     *
+     * @return bool false when bootstrap/app.php was edited since install and must be fixed by hand
+     */
+    public static function restoreBootstrap(string $backup): bool
+    {
+        $current = base_path('bootstrap'.DIRECTORY_SEPARATOR.'app.php');
+        $original = $backup.DIRECTORY_SEPARATOR.'bootstrap'.DIRECTORY_SEPARATOR.'app.php';
+        $hashFile = $backup.DIRECTORY_SEPARATOR.'bootstrap-app.patched.sha1';
+
+        // Unchanged since larafire:install removed the lines: put the original file back.
+        if (is_file($original) && is_file($hashFile) && is_file($current)
+            && trim((string) file_get_contents($hashFile)) === sha1_file($current)) {
+            return File::copy($original, $current);
+        }
+
+        // Installs made by earlier versions pointed the lines at the package instead.
+        if (self::swapMiddleware(self::PACKAGE_MIDDLEWARE, self::LEGACY_MIDDLEWARE)) {
+            return true;
+        }
+
+        return ! is_file($original) || ! str_contains((string) file_get_contents($original), 'Modules\\Firewall\\');
     }
 
     /**

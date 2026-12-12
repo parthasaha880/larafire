@@ -60,8 +60,8 @@ the Firewall group (Bootstrap/Limitless `nav-item-submenu` markup), and permissi
 **Upgrading from the old in-app `Modules/Firewall` module** (the full module with its own controllers and routes):
 while that module is enabled, the package stays dormant (commands only), so the two never register the same
 `admin.firewall.*` routes and `php artisan route:cache` keeps working. Run `php artisan larafire:install` to switch:
-it backs the old module up to `storage/app/larafire/legacy-module-<date>/`, removes it from `Modules/`, points
-`bootstrap/app.php` at `Larafire\Http\Middleware\Firewall`, keeps your firewall tables, and selects the
+it backs the old module up to `storage/app/larafire/legacy-module-<date>/`, removes it from `Modules/`, removes
+its middleware lines from `bootstrap/app.php` (LaraFire attaches itself to the middleware groups), keeps your firewall tables, and selects the
 **Custom** profile so the old rule settings stay in force. `larafire:update` and `larafire:uninstall` never write into or
 delete a full module; `php artisan larafire:uninstall --restore-legacy-module` puts the old module back.
 
@@ -120,6 +120,10 @@ FIREWALL_MIDDLEWARE_GROUPS=web,mobile,api
 # FIREWALL_MIDDLEWARE_GROUPS=web,mobile,api,admin,pos
 FIREWALL_AUTO_ATTACH=true
 ```
+
+No `bootstrap/app.php` lines are needed: LaraFire attaches itself to the configured groups. `larafire:uninstall`
+removes any `Larafire\...` lines it finds there before running `composer remove`, so the app never points at a class
+that no longer exists.
 
 Or wire groups yourself in `bootstrap/app.php`:
 

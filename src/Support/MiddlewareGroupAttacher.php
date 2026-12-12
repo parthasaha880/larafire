@@ -32,11 +32,30 @@ final class MiddlewareGroupAttacher
         /** @var Router $router */
         $router = app('router');
 
+        try {
+            $kernel = app(HttpKernel::class);
+        } catch (Throwable) {
+            $kernel = null;
+        }
+
         foreach ($groups as $group) {
             $group = trim($group);
 
             if ($group === '') {
                 continue;
+            }
+
+            // Register with the HTTP kernel first: the kernel re-syncs its own group list to the
+            // router (setMiddlewareGroups, prependToMiddlewarePriority, …), which would silently
+            // drop a router-only prepend and leave the app unprotected.
+            try {
+                if ($kernel !== null && method_exists($kernel, 'prependMiddlewareToGroup')
+                    && method_exists($kernel, 'getMiddlewareGroups')
+                    && array_key_exists($group, $kernel->getMiddlewareGroups())) {
+                    $kernel->prependMiddlewareToGroup($group, Firewall::class);
+                }
+            } catch (Throwable) {
+                // Fall through to the router.
             }
 
             try {
@@ -46,15 +65,21 @@ final class MiddlewareGroupAttacher
             }
         }
 
-        // Laravel 11+ HTTP kernel also tracks groups — keep them in sync when available.
+        // Run the WAF before other middleware in the same group.
         try {
-            $kernel = app(HttpKernel::class);
-
-            if (method_exists($kernel, 'prependToMiddlewarePriority')) {
+            if ($kernel !== null && method_exists($kernel, 'prependToMiddlewarePriority')) {
                 $kernel->prependToMiddlewarePriority(Firewall::class);
             }
         } catch (Throwable) {
             // Non-HTTP context (artisan, queue) — ignore.
+        }
+
+        // Priority changes re-sync kernel groups to the router; re-apply in case a group exists only on the router.
+        foreach ($groups as $group) {
+            try {
+                $router->prependMiddlewareToGroup(trim($group), Firewall::class);
+            } catch (Throwable) {
+            }
         }
     }
 

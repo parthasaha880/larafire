@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Larafire\Services\LarafireUpdateService;
+use Larafire\Support\BootstrapAppPatcher;
 use Larafire\Support\EnvEditor;
 use Larafire\Support\FirewallAccess;
 use Larafire\Support\FoundationDetector;
@@ -113,7 +114,12 @@ class UninstallCommand extends Command
         if ($legacyBackup !== null) {
             if (LegacyFirewallModule::restore($legacyBackup)) {
                 $this->components->twoColumnDetail('Old Modules/Firewall module', 'restored and enabled');
-                $this->components->twoColumnDetail('bootstrap/app.php', 'middleware back to Modules\\Firewall\\…\\Firewall');
+                if (str_contains((string) @file_get_contents(base_path('bootstrap/app.php')), 'Modules\\Firewall\\')) {
+                    $this->components->twoColumnDetail('bootstrap/app.php', 'old module middleware lines restored');
+                } else {
+                    $this->components->warn('Re-add the old module\'s middleware lines to bootstrap/app.php (bootstrap/app.php was edited since install). '
+                        .'The original is in '.$legacyBackup.DIRECTORY_SEPARATOR.'bootstrap'.DIRECTORY_SEPARATOR.'app.php');
+                }
             } else {
                 $this->components->warn('Could not restore the old module from '.$legacyBackup.' (Modules/Firewall still exists?).');
                 $legacyBackup = null;
@@ -133,8 +139,18 @@ class UninstallCommand extends Command
 
         $steps = [];
 
-        if ($legacyBackup === null && is_file(base_path('bootstrap/app.php')) && str_contains((string) file_get_contents(base_path('bootstrap/app.php')), 'Larafire\\')) {
-            $steps[] = 'Remove the Larafire middleware lines from bootstrap/app.php';
+        // bootstrap/app.php must not reference LaraFire classes once the package is gone, or every
+        // request fails with "Target class [Larafire\\Http\\Middleware\\Firewall] does not exist".
+        $bootstrapClean = $this->cleanBootstrapApp();
+
+        if (! $bootstrapClean) {
+            $steps[] = 'Remove the remaining Larafire\\ lines from bootstrap/app.php';
+        }
+
+        if ($removePackage && ! $bootstrapClean) {
+            $this->components->warn('Kept '.LarafireVersion::PACKAGE.' installed: bootstrap/app.php still uses its classes and the site would stop working without it. '
+                .'Remove those lines, then run composer remove '.LarafireVersion::PACKAGE.'.');
+            $removePackage = false;
         }
 
         // Last step: it deletes the code that is running right now.
@@ -205,6 +221,33 @@ class UninstallCommand extends Command
 
             return false;
         }
+    }
+
+    /**
+     * Strip LaraFire middleware lines from bootstrap/app.php. True when no reference is left.
+     */
+    private function cleanBootstrapApp(): bool
+    {
+        $patcher = new BootstrapAppPatcher;
+
+        if (! $patcher->referencesLarafire()) {
+            return true;
+        }
+
+        $result = $patcher->removeLarafireMiddleware(storage_path('app'.DIRECTORY_SEPARATOR.'larafire'));
+
+        if ($result['changed']) {
+            $this->components->twoColumnDetail('bootstrap/app.php', count($result['removed']).' LaraFire line(s) removed');
+            if ($result['backup']) {
+                $this->components->twoColumnDetail('bootstrap/app.php backup', $result['backup']);
+            }
+        }
+
+        foreach ($result['leftovers'] as $line) {
+            $this->components->warn('bootstrap/app.php still references LaraFire — '.$line);
+        }
+
+        return $result['leftovers'] === [];
     }
 
     /**
