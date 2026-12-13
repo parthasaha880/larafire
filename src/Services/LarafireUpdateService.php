@@ -593,7 +593,14 @@ final class LarafireUpdateService
 
         $version = trim($this->composer(['--version', '--no-ansi'], 60, false));
         $this->log('Using '.Str::before($version, "\n"));
+        $version .= "\n".$this->lastOutput; // the "PHP version …" line goes to stderr
+        if (preg_match('/^PHP version .*$/m', $version, $phpLine)) {
+            $this->log('Composer runs on '.Str::after($phpLine[0], 'PHP version ').' — website runs on PHP '.PHP_VERSION.' ('.PHP_SAPI.')');
+        }
         $checks[] = 'Composer available';
+
+        $this->checkComposerPlatform($version);
+        $checks[] = 'PHP extensions present';
 
         // Is this release applicable to this installation?
         $to = (string) $this->state()['to'];
@@ -906,6 +913,8 @@ final class LarafireUpdateService
     /**
      * @param  list<string>  $command
      */
+    private string $lastOutput = '';
+
     private function run(array $command, ?int $timeout = null, bool $stream = true): string
     {
         $env = [
@@ -935,6 +944,8 @@ final class LarafireUpdateService
         if ($stream) {
             $this->flushLines($buffer, true);
         }
+
+        $this->lastOutput = $process->getErrorOutput()."\n".$process->getOutput();
 
         if (! $process->isSuccessful()) {
             // Full output is already in the log; keep the error message to the last few lines.
@@ -1027,6 +1038,8 @@ final class LarafireUpdateService
         return $viaBatch && $major > 0 ? "{$version} - {$major}" : '^'.$version;
     }
 
+    private ?string $resolvedPhp = null;
+
     private function phpBinary(): string
     {
         $configured = trim((string) config('firewall.updates.php', ''));
@@ -1035,14 +1048,129 @@ final class LarafireUpdateService
             return $configured;
         }
 
-        // Under PHP-FPM, PHP_BINARY is the FPM daemon — find the CLI binary instead.
-        $found = (new PhpExecutableFinder)->find(false);
+        return $this->resolvedPhp ??= $this->detectPhpBinary();
+    }
 
-        if ($found === false || str_contains(strtolower(basename($found)), 'fpm')) {
-            throw new RuntimeException('PHP CLI binary not found. Set FIREWALL_PHP_BINARY (e.g. /usr/bin/php).');
+    /**
+     * The PHP CLI that matches the PHP serving this request.
+     *
+     * Under a web server PHP_BINARY is php-cgi / php-fpm, and Symfony's PhpExecutableFinder
+     * then takes the first `php` it meets — on Windows it even checks C:\xampp\php first —
+     * which can be another PHP version without this site's extensions (e.g. ext-gd), so
+     * Composer refuses the update. Prefer the CLI next to the running binary, then one of
+     * the same major.minor version, then whatever the finder returns.
+     */
+    private function detectPhpBinary(): string
+    {
+        if (PHP_BINARY !== '' && in_array(PHP_SAPI, ['cli', 'cli-server', 'phpdbg'], true)) {
+            return PHP_BINARY;
         }
 
-        return $found;
+        $windows = DIRECTORY_SEPARATOR === '\\';
+        $wanted = PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;
+        $candidates = [];
+
+        if (PHP_BINARY !== '') {
+            $candidates[] = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.($windows ? 'php.exe' : 'php');
+
+            if (! $windows) {
+                $candidates[] = dirname(PHP_BINARY).'/php'.$wanted;
+            }
+        }
+
+        if (! $windows) {
+            foreach (array_unique([PHP_BINDIR, '/usr/bin', '/usr/local/bin', '/opt/homebrew/bin']) as $dir) {
+                $candidates[] = $dir.'/php'.$wanted;
+                $candidates[] = $dir.'/php';
+            }
+        } else {
+            $candidates[] = PHP_BINDIR.'\\php.exe';
+        }
+
+        $found = (new PhpExecutableFinder)->find(false);
+        if ($found !== false && ! str_contains(strtolower(basename($found)), 'fpm')) {
+            $candidates[] = $found;
+        }
+
+        $fallback = null;
+
+        foreach (array_unique($candidates) as $candidate) {
+            if (! @is_file($candidate) || str_contains(strtolower(basename($candidate)), 'fpm') || str_contains(strtolower(basename($candidate)), 'cgi')) {
+                continue;
+            }
+
+            if ($this->cliVersion($candidate) === $wanted) {
+                return $candidate;
+            }
+
+            $fallback ??= $candidate;
+        }
+
+        if ($fallback !== null) {
+            return $fallback;
+        }
+
+        throw new RuntimeException('PHP CLI binary not found. Set FIREWALL_PHP_BINARY (e.g. /usr/bin/php).');
+    }
+
+    /** major.minor of a PHP CLI binary, or null when it does not run. */
+    private function cliVersion(string $binary): ?string
+    {
+        try {
+            $process = new Process([$binary, '-r', 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;'], null, null, null, 15);
+            $process->run();
+
+            return $process->isSuccessful() ? trim($process->getOutput()) : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Fail early, with a clear fix, when the PHP that Composer runs on lacks what this
+     * project already needs (the website's PHP has it — they are different installs).
+     */
+    private function checkComposerPlatform(string $composerVersion): void
+    {
+        try {
+            $this->composer(['check-platform-reqs', '--no-ansi', '--no-interaction'], 120, false);
+
+            return;
+        } catch (Throwable $e) {
+            $report = $e->getMessage();
+        }
+
+        $output = $this->lastOutput;
+        $missing = [];
+
+        foreach (preg_split('/\R/', $output) ?: [] as $line) {
+            if (preg_match('/^\s*((?:ext|lib)-[\w.-]+|php(?:-64bit)?)\s.*\b(missing|failed)\s*$/i', $line, $m)) {
+                $missing[] = $m[1];
+            }
+        }
+
+        if ($missing === []) {
+            // Not a platform problem we can name; let the dry run report it.
+            $this->log('  ! composer check-platform-reqs: '.$report);
+
+            return;
+        }
+
+        $composerPhp = preg_match('/PHP version ([\d.]+)\s*\(([^)]+)\)/', $composerVersion, $m)
+            ? 'PHP '.$m[1].' ('.$m[2].')'
+            : 'the PHP Composer runs on';
+        $needs = array_values(array_unique(array_filter($missing, fn (string $req): bool => ! str_starts_with(strtolower($req), 'php'))));
+        $tooOld = count($needs) < count(array_unique($missing));
+        $problem = trim(($needs !== [] ? 'is missing '.implode(', ', $needs) : '').($needs !== [] && $tooOld ? ' and ' : '').($tooOld ? 'is too old' : ''));
+
+        $suggest = PHP_BINARY !== '' && is_file($cli = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.(DIRECTORY_SEPARATOR === '\\' ? 'php.exe' : 'php'))
+            ? $cli
+            : 'the php CLI of PHP '.PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;
+
+        throw new RuntimeException(
+            'Composer is running on '.$composerPhp.', which '.$problem.' for this site (the website runs on PHP '.PHP_VERSION.'). '
+            .'Set FIREWALL_PHP_BINARY='.$suggest.' in .env, or run php artisan larafire:update in a terminal.'
+        );
     }
 
     private function pruneBackups(): void
