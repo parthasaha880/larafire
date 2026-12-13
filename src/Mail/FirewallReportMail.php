@@ -21,6 +21,9 @@ class FirewallReportMail extends Mailable
 
     public const FORMAT_BOTH = 'both';
 
+    /** Content-ID of the embedded logo: the HTML refers to it as cid:larafire-logo. */
+    public const LOGO_CID = 'larafire-logo';
+
     /**
      * @param  array<string, mixed>  $report
      */
@@ -61,13 +64,14 @@ class FirewallReportMail extends Mailable
                 'range' => $range,
                 'appName' => (string) config('app.name'),
                 'totals' => (array) ($this->report['totals'] ?? []),
+                'logoSrc' => $this->logoSrc(),
             ])->render();
 
             return new Content(htmlString: $html);
         }
 
         return new Content(
-            htmlString: $reports->renderHtml($this->report, forEmail: true),
+            htmlString: $reports->renderHtml($this->report, forEmail: true, logoSrc: $this->logoSrc()),
         );
     }
 
@@ -96,5 +100,32 @@ class FirewallReportMail extends Mailable
                 'firewall-report-'.$range.'.pdf',
             )->withMime('application/pdf'),
         ];
+    }
+
+    /**
+     * Gmail, Outlook and most other clients block data: images, so the logo travels as an
+     * inline attachment that the HTML points at with cid:.
+     */
+    private function logoSrc(): string
+    {
+        return larafire_logo_png_path() !== null ? 'cid:'.self::LOGO_CID : '';
+    }
+
+    /**
+     * Runs on every send. Embedding here rather than in a withSymfonyMessage() closure keeps the
+     * mailable serializable when the host queues it.
+     *
+     * @param  \Illuminate\Mail\Message  $message
+     * @return $this
+     */
+    protected function runCallbacks($message)
+    {
+        $logo = larafire_logo_png_path();
+
+        if ($logo !== null) {
+            $message->getSymfonyMessage()->embedFromPath($logo, self::LOGO_CID, 'image/png');
+        }
+
+        return parent::runCallbacks($message);
     }
 }

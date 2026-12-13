@@ -351,7 +351,7 @@ final class FirewallReportService
     /**
      * @param  array<string, mixed>  $report
      */
-    public function renderHtml(array $report, bool $forEmail = false, bool $forPrint = false): string
+    public function renderHtml(array $report, bool $forEmail = false, bool $forPrint = false, ?string $logoSrc = null): string
     {
         return view('firewall::report.document', [
             'report' => $report,
@@ -359,6 +359,7 @@ final class FirewallReportService
             'appName' => (string) config('app.name'),
             'forEmail' => $forEmail,
             'forPrint' => $forPrint,
+            'logoSrc' => $logoSrc ?? larafire_logo_png_src(),
         ])->render();
     }
 

@@ -28,6 +28,12 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('larafire:loadfakedata', 'Seed exact demo IPs + attack logs');
         $this->components->twoColumnDetail('larafire:removefakedata', 'Remove only those exact fake rows');
         $this->components->twoColumnDetail('larafire:send-report', 'Email the security report');
+        $this->components->twoColumnDetail('larafire:dashboard', 'Dashboard summary + Firewall Health (--json)');
+        $this->components->twoColumnDetail('larafire:ipallow {ip}', 'Whitelist an IP (--reason=)');
+        $this->components->twoColumnDetail('larafire:ipblock {ip}', 'Block an IP (--hours=, --reason=, --force)');
+        $this->components->twoColumnDetail('larafire:ipunblock {ip}', 'Remove an IP from the blocklist');
+        $this->components->twoColumnDetail('larafire:ipsearch {ip}', 'Is an IP allowed, blocked or not listed?');
+        $this->components->twoColumnDetail('larafire:topips', 'Top 20 IPs by blocked requests (--limit=, --days=)');
         $this->newLine();
 
         $this->line('<fg=cyan;options=bold>Install options</>');

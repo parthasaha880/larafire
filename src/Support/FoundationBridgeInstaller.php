@@ -151,38 +151,12 @@ final class FoundationBridgeInstaller
     }
 
     /**
-     * @return bool|string true when patched, false when already present, string message when manual
+     * Foundation 3.x reads parents from config('sidebar.groups'); older releases from the top level.
+     *
+     * @return bool|string true when patched, false when already present, 'missing' or 'manual' otherwise
      */
-    private function ensureSidebarGroup(): bool|string
+    public function ensureSidebarGroup(): bool|string
     {
-        $path = $this->detector->sidebarConfigPath();
-
-        if (! is_file($path)) {
-            return 'missing';
-        }
-
-        $contents = (string) file_get_contents($path);
-
-        if (preg_match("/['\"]firewall['\"]\\s*=>/", $contents) === 1) {
-            return false;
-        }
-
-        $snippet = <<<'PHP'
-    'firewall' => [
-        'label' => 'Firewall',
-        'icon' => 'ph ph-shield-warning',
-    ],
-
-PHP;
-
-        // Insert before the closing ]; of the returned array when possible.
-        if (preg_match('/\n\];\s*$/', $contents) === 1) {
-            $contents = preg_replace('/\n\];\s*$/', "\n".$snippet.'];'."\n", $contents, 1) ?? $contents;
-            file_put_contents($path, $contents);
-
-            return true;
-        }
-
-        return 'manual';
+        return (new SidebarConfigPatcher($this->detector->sidebarConfigPath()))->ensureFirewallGroup();
     }
 }

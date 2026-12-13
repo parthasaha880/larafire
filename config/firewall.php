@@ -147,9 +147,14 @@ return [
     |
     | permissions_enabled: null = auto-detect, true/false = force
     |
+    | admins: when permissions are not in use (no Spatie, or mode "auth"), only
+    | these users may open the firewall admin — emails or user IDs, comma
+    | separated (FIREWALL_ADMINS=you@example.com,1). Empty = any signed-in user.
+    |
     */
     'auth' => [
         'mode' => env('FIREWALL_AUTH_MODE', 'hybrid'),
+        'admins' => env('FIREWALL_ADMINS', ''),
         'permissions_enabled' => (($__fwPerms = env('FIREWALL_PERMISSIONS_ENABLED')) === null
             ? null
             : filter_var($__fwPerms, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)),

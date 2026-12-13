@@ -28,6 +28,7 @@ class InstallCommand extends Command
                             {--no-migrate : Skip running migrations}
                             {--skip-foundation : Skip Foundation module bridge even if detected}
                             {--ui= : Admin UI layout: auto (default: host layout when it is Bootstrap) | host | standalone}
+                            {--permissions : Spatie apps: create the Firewall permissions (then give them to a role)}
                             {--force : Overwrite published assets / Foundation stubs}';
 
     protected $description = 'Install Larafire (runtime + frontend + Foundation bridge when present)';
@@ -154,6 +155,10 @@ class InstallCommand extends Command
             $this->keepLegacyBehaviour();
         }
 
+        if ($this->option('permissions') && ! $foundationPresent) {
+            $this->createSpatiePermissions();
+        }
+
         FirewallAccess::forgetPermissionsCache();
         $this->checkDuplicateRouteNames();
         $this->printNextSteps($effective, $effectiveFrontend, $foundationPresent, $foundationResult);
@@ -199,7 +204,7 @@ class InstallCommand extends Command
         } elseif ($result['sidebar'] === 'missing') {
             $this->components->warn('config/sidebar.php not found — add a firewall parent group manually.');
         } else {
-            $this->components->warn('Could not auto-patch config/sidebar.php — add:');
+            $this->components->warn('Could not auto-patch config/sidebar.php — add this inside its \'groups\' array:');
             $this->line("  'firewall' => ['label' => 'Firewall', 'icon' => 'ph ph-shield-warning'],");
         }
 
@@ -220,8 +225,11 @@ class InstallCommand extends Command
             $this->components->warn('composer dump-autoload failed — run manually: composer dump-autoload -o --no-scripts');
         }
 
-        $this->seedModulePermissions();
+        // Caches first, then seed in a fresh process: this one booted before Firewall was enabled
+        // in modules_statuses.json, so its seeder would skip the module and seed nothing.
         $this->clearCaches();
+        $this->seedModulePermissions(freshProcess: true);
+        $this->reportSeededPermissions();
 
         $this->components->warn(
             'If your app still runs scripts/patch-larafire-super-admin.php, remove it — Larafire already uses Gate/$user->can() for Super Admin.'
@@ -254,8 +262,39 @@ class InstallCommand extends Command
         // Caches first, then seed in a fresh process: this one may already hold the old module statuses.
         $this->clearCaches();
         $this->seedModulePermissions(freshProcess: true);
+        $this->reportSeededPermissions();
 
         return true;
+    }
+
+    /**
+     * The host's role screen lists permissions from the database, so say plainly if ours are missing.
+     */
+    private function reportSeededPermissions(): void
+    {
+        try {
+            $table = (string) config('permission.table_names.permissions', 'permissions');
+
+            if (! \Illuminate\Support\Facades\Schema::hasTable($table)) {
+                return;
+            }
+
+            $expected = array_column((array) require dirname(__DIR__, 3).'/config/permissions.php', 'name');
+            $found = \Illuminate\Support\Facades\DB::table($table)->whereIn('name', $expected)->count();
+        } catch (\Throwable) {
+            return;
+        }
+
+        if ($found >= count($expected)) {
+            $this->components->twoColumnDetail('Firewall permissions', $found.' in the database (Roles & Permissions)');
+
+            return;
+        }
+
+        $this->components->warn('Only '.$found.' of '.count($expected).' Firewall permissions are in the database. Run:');
+        $this->line(class_exists('Modules\\RolePermission\\Database\\Seeders\\RolePermissionPermissionsSeeder')
+            ? '  php artisan db:seed --class="Modules\\RolePermission\\Database\\Seeders\\RolePermissionPermissionsSeeder" --force'
+            : '  php artisan larafire:install --permissions');
     }
 
     private function seedModulePermissions(bool $freshProcess = false): void
@@ -289,9 +328,8 @@ class InstallCommand extends Command
             } catch (\Throwable $exception) {
                 $this->components->warn('Permission seeder failed: '.$exception->getMessage());
             }
-        } else {
-            $this->components->warn('RolePermissionPermissionsSeeder not found — seed Firewall permissions manually.');
         }
+        // No host seeder: reportSeededPermissions() says what to do if permissions are missing.
     }
 
     private function clearCaches(): void
@@ -774,5 +812,87 @@ MD;
         }
 
         $this->components->bulletList($steps);
+        $this->warnAboutAdminAccess($foundationPresent);
+    }
+
+    /**
+     * A plain Laravel app often has no login page and no role package yet: say what that means
+     * for the admin UI instead of leaving the user to find a 401 or an open admin later.
+     */
+    private function warnAboutAdminAccess(bool $foundationPresent): void
+    {
+        $prefix = trim((string) config('firewall.route_prefix', 'admin'), '/');
+        $url = '/'.($prefix === '' ? 'firewall' : $prefix.'/firewall');
+
+        if (! \Illuminate\Support\Facades\Route::has('login')) {
+            $this->components->warn('This app has no login page (no route named "login"), so nobody can open '.$url.' yet.');
+            $this->line('  The firewall already protects your site. To use the admin, add a login page first,');
+            $this->line('  e.g. a Laravel starter kit or laravel/fortify.');
+        }
+
+        if ($foundationPresent || \Larafire\Support\FirewallAccess::permissionsActive()
+            || \Larafire\Support\FirewallAccess::admins() !== []) {
+            return;
+        }
+
+        if (class_exists(\Spatie\Permission\Models\Permission::class)) {
+            $this->components->warn('spatie/laravel-permission is installed, but there are no Firewall permissions yet, so every signed-in user can manage the firewall at '.$url.'.');
+            $this->line('  Either create them and give them to a role:  php artisan larafire:install --permissions');
+            $this->line('  or limit the admin in .env:  FIREWALL_ADMINS=you@example.com   (emails or user IDs, comma separated)');
+
+            return;
+        }
+
+        $this->components->warn('No role/permission package found, so every signed-in user can manage the firewall at '.$url.'.');
+        $this->line('  Limit it to yourself in .env:  FIREWALL_ADMINS=you@example.com   (emails or user IDs, comma separated)');
+
+    }
+
+    /**
+     * Spatie without Foundation: create the Firewall permissions on request only. Once they exist
+     * LaraFire enforces them, so every user, the owner included, needs a role that has them.
+     */
+    private function createSpatiePermissions(): void
+    {
+        if (! class_exists(\Spatie\Permission\Models\Permission::class)) {
+            $this->components->warn('--permissions needs spatie/laravel-permission, which is not installed.');
+
+            return;
+        }
+
+        try {
+            $table = (string) config('permission.table_names.permissions', 'permissions');
+            $hasModuleName = \Illuminate\Support\Facades\Schema::hasColumn($table, 'module_name');
+            $guard = (string) config('auth.defaults.guard', 'web');
+            $rows = (array) require dirname(__DIR__, 3).'/config/permissions.php';
+            $created = 0;
+
+            foreach ($rows as $row) {
+                if (! is_array($row) || ! isset($row['name'])) {
+                    continue;
+                }
+
+                $attributes = ['name' => $row['name'], 'guard_name' => $guard];
+                $values = $hasModuleName ? ['module_name' => $row['module_name'] ?? 'Firewall'] : [];
+
+                if (\Spatie\Permission\Models\Permission::query()->where($attributes)->exists()) {
+                    continue;
+                }
+
+                \Spatie\Permission\Models\Permission::query()->create($attributes + $values);
+                $created++;
+            }
+
+            app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+            FirewallAccess::forgetPermissionsCache();
+        } catch (\Throwable $exception) {
+            $this->components->warn('Could not create Firewall permissions: '.$exception->getMessage());
+
+            return;
+        }
+
+        $this->components->twoColumnDetail('Firewall permissions', $created.' created ('.count($rows).' in total)');
+        $this->components->warn('LaraFire now enforces these permissions: give them to your admin role, or nobody can open the admin. For example:');
+        $this->line("  php artisan tinker --execute=\"Spatie\\\\Permission\\\\Models\\\\Role::findOrCreate('Firewall Admin')->givePermissionTo(Spatie\\\\Permission\\\\Models\\\\Permission::where('name', 'like', '%Firewall%')->get()); App\\\\Models\\\\User::find(1)->assignRole('Firewall Admin');\"");
     }
 }

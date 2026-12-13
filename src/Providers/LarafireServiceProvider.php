@@ -155,13 +155,7 @@ class LarafireServiceProvider extends ServiceProvider
         Gate::policy(FirewallLog::class, FirewallLogPolicy::class);
         Gate::policy(FirewallRule::class, FirewallRulePolicy::class);
 
-        Gate::before(function ($user, string $ability) {
-            if (! str_contains($ability, 'Firewall')) {
-                return null;
-            }
-
-            return FirewallAccess::check($user, $ability);
-        });
+        Gate::before(static fn ($user, string $ability) => FirewallAccess::gateBefore($user, $ability));
 
         $this->registerMiddleware();
         $this->attachMiddlewareGroups();
@@ -169,7 +163,44 @@ class LarafireServiceProvider extends ServiceProvider
 
         $this->registerCommands();
 
+        $this->renderLoginRequired();
+
+        // After every provider: Foundation's bridge module merges firewall.menu during its own boot.
+        $this->app->booted(static fn () => \Larafire\Support\FoundationIntegration::boot());
+
         Event::listen(Failed::class, FailedLoginListener::class);
+    }
+
+    /**
+     * A fresh Laravel app has no route named "login", so a guest opening the firewall admin hit
+     * "Route [login] not defined" (500). Answer those admin URLs with a 401 page that explains
+     * what to add instead. Other URLs, and apps that do have a login route, are left alone.
+     */
+    protected function renderLoginRequired(): void
+    {
+        $handler = $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class);
+
+        if (! method_exists($handler, 'renderable')) {
+            return;
+        }
+
+        // Laravel 11+ apps redirect guests with route('login') inside the auth middleware itself,
+        // so without a login route the error is a RouteNotFoundException, not AuthenticationException.
+        $handler->renderable(function (\Throwable $e, $request) {
+            $loginMissing = $e instanceof \Illuminate\Auth\AuthenticationException
+                || ($e instanceof \Symfony\Component\Routing\Exception\RouteNotFoundException && str_contains($e->getMessage(), '[login]'));
+
+            if (! $loginMissing || \Illuminate\Support\Facades\Route::has('login')
+                || ! $request->routeIs('admin.firewall.*') || auth()->check()) {
+                return null;
+            }
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Unauthenticated.'], 401);
+            }
+
+            return response()->view('firewall::errors.login-required', [], 401);
+        });
     }
 
     /**
@@ -227,6 +258,12 @@ class LarafireServiceProvider extends ServiceProvider
             RemoveFakeDataCommand::class,
             SendFirewallReportCommand::class,
             UpdateCommand::class,
+            \Larafire\Console\Commands\DashboardCommand::class,
+            \Larafire\Console\Commands\IpAllowCommand::class,
+            \Larafire\Console\Commands\IpBlockCommand::class,
+            \Larafire\Console\Commands\IpUnblockCommand::class,
+            \Larafire\Console\Commands\IpSearchCommand::class,
+            \Larafire\Console\Commands\TopIpsCommand::class,
         ]);
     }
 

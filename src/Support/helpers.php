@@ -217,6 +217,37 @@ if (! function_exists('larafire_logo_src')) {
     }
 }
 
+if (! function_exists('larafire_logo_png_path')) {
+    /**
+     * PNG copy of the logo, for places that cannot show AVIF: the mPDF report and emails.
+     */
+    function larafire_logo_png_path(): ?string
+    {
+        $file = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'assets'.DIRECTORY_SEPARATOR.'image'.DIRECTORY_SEPARATOR.'LaraFireLogo.png';
+
+        return is_file($file) ? $file : null;
+    }
+}
+
+if (! function_exists('larafire_logo_png_src')) {
+    /**
+     * The PNG logo as a data: URI (print view and mPDF). Email clients block data: images,
+     * so the report email embeds the file instead (see FirewallReportMail).
+     */
+    function larafire_logo_png_src(): string
+    {
+        static $src = null;
+
+        if ($src !== null) {
+            return $src;
+        }
+
+        $file = larafire_logo_png_path();
+
+        return $src = $file !== null ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($file)) : '';
+    }
+}
+
 if (! function_exists('larafire_echarts_src')) {
     /**
      * ECharts script URL — offline-first.

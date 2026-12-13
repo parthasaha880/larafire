@@ -6,6 +6,9 @@
 </head>
 <body style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:14px;line-height:1.5;margin:0;padding:24px;background:#f8fafc;">
     <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;">
+        @if (! empty($logoSrc))
+            <img src="{{ $logoSrc }}" alt="LaraFire" width="121" height="40" style="display:block;width:121px;height:40px;border:0;margin:0 0 14px;">
+        @endif
         <div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#0369a1;font-weight:700;margin-bottom:8px;">
             {{ $appName }} Firewall
         </div>

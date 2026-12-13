@@ -14,6 +14,12 @@ Works as pure Laravel PHP, or with optional **Go** / **Rust** sidecar engines. I
 composer require parthasaha880/larafire
 php artisan larafire:install
 php artisan larafire:help        # commands & current status
+php artisan larafire:dashboard   # dashboard summary + Firewall Health in the terminal (--json)
+php artisan larafire:topips      # top 20 IPs by blocked requests (--limit=, --days=)
+php artisan larafire:ipsearch 203.0.113.10            # allowed, blocked or not listed? + attack history
+php artisan larafire:ipblock 203.0.113.10 --hours=24  # omit --hours to block permanently (--reason=, --force)
+php artisan larafire:ipunblock 203.0.113.10
+php artisan larafire:ipallow 198.51.100.7 --reason="Office"   # whitelist: skips every rule
 php artisan larafire:loadfakedata    # seed exact demo IPs + attack logs
 php artisan larafire:removefakedata  # remove only those exact fake rows
 php artisan larafire:uninstall   # remove config, env keys, tables, Foundation bridge and the Composer package
@@ -184,14 +190,24 @@ php artisan vendor:publish --tag=larafire-views
 
 | Mode | Behavior |
 |------|----------|
-| `hybrid` (default) | If Spatie is installed **and** Firewall permissions exist → enforce them. Otherwise any authenticated user. |
-| `auth` | Any authenticated user |
+| `hybrid` (default) | If Spatie is installed **and** Firewall permissions exist → enforce them. Otherwise any authenticated user (or only `FIREWALL_ADMINS`, when set). |
+| `auth` | Any authenticated user (or only `FIREWALL_ADMINS`, when set) |
 | `permissions` | Always require Spatie Firewall permissions |
 
 ```env
 FIREWALL_AUTH_MODE=hybrid
 FIREWALL_ROUTE_PREFIX=admin
+FIREWALL_ADMINS=you@example.com,1   # emails or user IDs; empty = any signed-in user
 ```
+
+### Plain Laravel apps (no Foundation, modules or Spatie)
+
+LaraFire works on a fresh `laravel new` project: the WAF protects your routes right after `larafire:install`, and the admin uses LaraFire's own layout and menu.
+
+- **No login page yet?** The admin needs a signed-in user. Until your app has a route named `login` (a starter kit or `laravel/fortify`), `/admin/firewall` shows a short "sign in required" page instead of an error.
+- **No roles package?** Every signed-in user could manage the firewall. Set `FIREWALL_ADMINS` to limit it to you.
+- **Using `spatie/laravel-permission` without Foundation?** Run `php artisan larafire:install --permissions` to create the 13 Firewall permissions, then give them to your admin role. From then on only users with them can open the admin.
+- **Go / Rust runtimes** are not implemented yet: whichever you choose, requests are inspected by the PHP engine.
 
 ## Protection profiles
 

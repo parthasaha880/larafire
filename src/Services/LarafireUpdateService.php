@@ -718,7 +718,21 @@ final class LarafireUpdateService
 
     private function finalize(): string
     {
+        // Before caches are rebuilt: older installs put the Firewall parent where Foundation 3.x never looks.
+        $sidebarFixed = false;
+        if (LegacyFirewallModule::isBridge() && is_file(config_path('sidebar.php'))) {
+            try {
+                $sidebarFixed = app(\Larafire\Support\FoundationBridgeInstaller::class)->ensureSidebarGroup() === true;
+            } catch (Throwable $e) {
+                $this->log('Sidebar check warning: '.$e->getMessage());
+            }
+        }
+
         $done = $this->refreshCaches();
+
+        if ($sidebarFixed) {
+            $done[] = 'Firewall sidebar group fixed';
+        }
 
         // Foundation hosts keep a copy of the sidebar menu; refresh it like larafire:install does
         // so new pages (e.g. Manual) appear after an update.
@@ -736,6 +750,17 @@ final class LarafireUpdateService
         if ($packagePermissions && is_file($hostPermissions) && is_file($packagePermissions) && LegacyFirewallModule::isBridge()) {
             File::copy($packagePermissions, $hostPermissions);
             $done[] = 'module permissions refreshed';
+
+            // The host's Roles & Permissions screen reads the database, not that file.
+            $seeder = 'Modules\\RolePermission\\Database\\Seeders\\RolePermissionPermissionsSeeder';
+            if (class_exists($seeder)) {
+                try {
+                    $this->artisan(['db:seed', '--class='.$seeder, '--force'], 300, false);
+                    $done[] = 'permissions seeded';
+                } catch (Throwable $e) {
+                    $this->log('Permission seeder warning: '.$e->getMessage());
+                }
+            }
         }
 
         if (is_file(public_path('vendor/larafire/echarts.min.js'))) {

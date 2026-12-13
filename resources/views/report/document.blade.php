@@ -5,6 +5,8 @@
     $appName = $appName ?? config('app.name');
     $forEmail = $forEmail ?? false;
     $forPrint = $forPrint ?? false;
+    // Email passes "cid:larafire-logo" (embedded file); print and PDF use the PNG data URI.
+    $logoSrc = $logoSrc ?? larafire_logo_png_src();
     $attacks = (int) ($totals['attacks'] ?? 0);
     $high = (int) ($totals['high'] ?? 0);
     $medium = (int) ($totals['medium'] ?? 0);
@@ -29,6 +31,19 @@
             margin: 0;
             padding: {{ $forEmail ? '0' : '18px' }};
             background: #fff;
+        }
+        .brand {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        .brand td { padding: 0; vertical-align: middle; }
+        .brand-tag {
+            text-align: right;
+            color: #64748b;
+            font-size: 9px;
+            letter-spacing: .08em;
+            text-transform: uppercase;
         }
         .banner {
             background: #0c4a6e;
@@ -225,6 +240,15 @@
             <a href="{{ route('admin.firewall.report.show', ['days' => $report['period_days'] ?? 7]) }}" style="margin-left:6px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:6px;color:#334155;text-decoration:none;font-weight:600;">Back to report</a>
         </div>
         <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });</script>
+    @endif
+
+    @if ($logoSrc !== '')
+        <table class="brand" role="presentation">
+            <tr>
+                <td><img src="{{ $logoSrc }}" alt="LaraFire" width="121" height="40" style="display:block;width:121px;height:40px;border:0;"></td>
+                <td class="brand-tag">Web Application Firewall</td>
+            </tr>
+        </table>
     @endif
 
     <div class="banner">

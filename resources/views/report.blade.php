@@ -9,11 +9,17 @@
     $totals = $report['totals'];
 @endphp
 
-<x-page-header
-    title="Firewall Report"
-    subtitle="Security summary for the selected period"
-    icon="ph ph-chart-bar">
-    <x-slot name="actions">
+<div class="lf-report-header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        @if ($lfLogo = larafire_logo_src())
+            <img src="{{ $lfLogo }}" alt="LaraFire" class="lf-report-logo flex-shrink-0" width="200" height="66">
+        @endif
+        <div class="min-w-0">
+            <h5 class="mb-0 fw-bold lh-sm">Firewall Report</h5>
+            <div class="text-muted fs-xs mt-1">Security summary for the selected period</div>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-light">
             <i class="{{ larafire_icon('ph-gear') }}"></i> Settings
         </a>
@@ -32,8 +38,13 @@
                 <i class="{{ larafire_icon('ph-paper-plane-tilt') }}"></i> Send now
             </button>
         @endcan
-    </x-slot>
-</x-page-header>
+    </div>
+</div>
+<style>
+    .lf-report-logo { height: 44px; width: auto; }
+    .lf-report-header h5 { font-size: 1.15rem; }
+    @media (max-width: 575.98px) { .lf-report-logo { height: 34px; } }
+</style>
 
 @if (session('success'))
     <div class="alert alert-success alert-dismissible fade show" role="alert">
