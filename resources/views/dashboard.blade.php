@@ -179,6 +179,147 @@
     $healthOffset = $healthDash * (1 - ($healthRing / 100));
 @endphp
 
+{{-- Today: traffic, malicious activity and security actions, then the same per channel. --}}
+@php
+    $lfTrafficOff = ! $trafficSummary['tracking'];
+    $lfTrafficCards = [
+        ['title' => larafire_t('Overall HTTP traffic'), 'items' => [
+            ['icon' => 'ph-globe-hemisphere-west', 'tone' => 'blue', 'value' => $lfTrafficOff ? null : $trafficSummary['requests'], 'label' => larafire_t('Requests')],
+            ['icon' => 'ph-desktop', 'tone' => 'navy', 'value' => $lfTrafficOff ? null : $trafficSummary['sources'], 'label' => larafire_t('Sources')],
+        ]],
+        ['title' => larafire_t('Malicious activity'), 'items' => [
+            ['icon' => 'ph-crosshair', 'tone' => 'violet', 'value' => $trafficSummary['assets'], 'label' => larafire_t('Assets targeted')],
+            ['icon' => 'ph-detective', 'tone' => 'navy', 'value' => $trafficSummary['suspected'], 'label' => larafire_t('Suspected sources')],
+        ]],
+        ['title' => larafire_t('Security actions'), 'items' => [
+            ['icon' => 'ph-check-circle', 'tone' => 'green', 'value' => $trafficSummary['prevents'], 'label' => larafire_t('Prevents')],
+            ['icon' => 'ph-warning', 'tone' => 'amber', 'value' => $trafficSummary['detects'], 'label' => larafire_t('Detects')],
+        ]],
+    ];
+    $lfChannelLabel = fn (string $c): string => match ($c) {
+        '' => larafire_t('Unknown'),
+        'api' => 'API',
+        default => larafire_t(ucfirst($c)),
+    };
+@endphp
+<div class="larafire-traffic-head d-flex align-items-center justify-content-between gap-2 mb-2">
+    <div class="fw-semibold">{{ larafire_t('Traffic today') }}</div>
+    @if ($lfTrafficOff)
+        <span class="fs-xs text-muted">{{ larafire_t('Request counting is off. Turn it on in Settings.') }}</span>
+    @endif
+</div>
+<div class="larafire-traffic-grid mb-3">
+    @foreach ($lfTrafficCards as $card)
+        <div class="card border-0 shadow-sm larafire-traffic-card">
+            <div class="larafire-traffic-title">{{ $card['title'] }}</div>
+            <div class="larafire-traffic-body">
+                @foreach ($card['items'] as $item)
+                    <div class="larafire-traffic-item" @if ($item['value'] !== null) title="{{ locale_number($item['value']) }} {{ $item['label'] }}" @endif>
+                        <i class="ph {{ $item['icon'] }} larafire-tone-{{ $item['tone'] }}" aria-hidden="true"></i>
+                        <span class="larafire-traffic-text">
+                            <span class="larafire-traffic-number">{{ $item['value'] === null ? '—' : larafire_compact_number($item['value']) }}</span>
+                            <span class="larafire-traffic-label">{{ $item['label'] }}</span>
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endforeach
+</div>
+
+<div class="card border-0 shadow-sm mb-4 larafire-channel-stats">
+    <div class="larafire-traffic-title">{{ larafire_t('Channel statistics') }}</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 larafire-channel-table">
+            <thead>
+                <tr>
+                    <th>{{ larafire_t('Channel') }}</th>
+                    <th>{{ larafire_t('Requests') }}</th>
+                    <th>{{ larafire_t('Prevents') }}</th>
+                    <th>{{ larafire_t('Bot prevents') }}</th>
+                    <th>{{ larafire_t('High severity') }}</th>
+                    <th>{{ larafire_t('Medium severity') }}</th>
+                    <th>{{ larafire_t('Low severity') }}</th>
+                    <th>{{ larafire_t('Detects') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($channelStats as $i => $row)
+                    <tr class="{{ $i === 0 && ($row['requests'] > 0 || $row['prevents'] > 0) ? 'is-top' : '' }}">
+                        <td class="fw-semibold">{{ $lfChannelLabel($row['channel']) }}</td>
+                        <td title="{{ locale_number($row['requests']) }}">{{ $lfTrafficOff ? '—' : larafire_compact_number($row['requests']) }}</td>
+                        @foreach (['prevents', 'bot_prevents', 'high', 'medium', 'low', 'detects'] as $col)
+                            <td title="{{ locale_number($row[$col]) }}">{{ larafire_compact_number($row[$col]) }}</td>
+                        @endforeach
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{-- At a glance: six totals with their period, each linking to the list behind it. --}}
+@php
+    $lfAllTime = larafire_t('(all time)');
+    $lfYear = larafire_t('Last 12 months');
+    $lfNow = larafire_t('Right now');
+    $lfCanLogs = larafire_can('View Firewall Logs');
+    $lfCanIps = larafire_can('View Firewall IPs');
+    $lfInsightColumns = [
+        [
+            ['label' => larafire_t('Attacks blocked'), 'value' => $insights['attacks_blocked'], 'period' => $lfAllTime,
+                'help' => larafire_t('Every request a firewall rule stopped since LaraFire was installed.'),
+                'link' => $lfCanLogs ? [route('admin.firewall.logs.index'), larafire_t('View attack logs')] : null],
+            ['label' => larafire_t('High-severity attacks'), 'value' => $insights['high_severity'], 'period' => $lfYear,
+                'help' => larafire_t('Blocked attacks rated high severity, such as SQL injection or remote code attempts.'),
+                'link' => $lfCanLogs ? [route('admin.firewall.logs.index', ['level' => 'high']), larafire_t('View high-severity logs')] : null],
+        ],
+        [
+            ['label' => larafire_t('IPs auto-blocked'), 'value' => $insights['auto_blocked'], 'period' => $lfYear,
+                'help' => larafire_t('IPs LaraFire added to the blacklist by itself after repeated attacks.'),
+                'link' => $lfCanIps ? [route('admin.firewall.ip-history.index', ['action' => 'created', 'type' => 'blacklist']), larafire_t('View IP history')] : null],
+            ['label' => larafire_t('Blocks released'), 'value' => $insights['blocks_released'], 'period' => $lfYear,
+                'help' => larafire_t('Blocks that ended: removed from the blacklist, or temporary blocks that ran out.'),
+                'link' => $lfCanIps ? [route('admin.firewall.ip-history.index', ['action' => 'deleted', 'type' => 'blacklist']), larafire_t('View released blocks')] : null],
+        ],
+        [
+            ['label' => larafire_t('Countries attacking'), 'value' => $insights['countries'], 'period' => $lfYear,
+                'help' => larafire_t('Different countries that attacks came from. Local network traffic is not counted.'),
+                'link' => ['#larafire-country-charts', larafire_t('See country charts')]],
+            ['label' => larafire_t('Trusted IPs'), 'value' => $insights['trusted_ips'], 'period' => $lfNow,
+                'help' => larafire_t('Whitelisted IPs that skip every rule. Expired entries are not counted.'),
+                'link' => $lfCanIps ? [route('admin.firewall.ips.index', ['type' => 'whitelist']), larafire_t('View whitelist')] : null],
+        ],
+    ];
+@endphp
+<div class="card border-0 shadow-sm mb-4 larafire-insights">
+    <div class="card-body">
+        <div class="larafire-insights-grid">
+            @foreach ($lfInsightColumns as $column)
+                <div class="larafire-insights-col">
+                    @foreach ($column as $item)
+                        <div class="larafire-insight">
+                            <div class="larafire-insight-label">
+                                {{ $item['label'] }}
+                                <span class="larafire-insight-help" tabindex="0" role="img" title="{{ $item['help'] }}" aria-label="{{ $item['help'] }}">
+                                    <i class="{{ larafire_icon('ph-info') }}"></i>
+                                </span>
+                            </div>
+                            <div class="larafire-insight-value">
+                                <span class="larafire-insight-number">{{ locale_number($item['value']) }}</span>
+                                <span class="larafire-insight-period">{{ $item['period'] }}</span>
+                            </div>
+                            @if ($item['link'])
+                                <a href="{{ $item['link'][0] }}" class="larafire-insight-link">{{ $item['link'][1] }}</a>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endforeach
+        </div>
+    </div>
+</div>
+
 {{-- Firewall Health --}}
 <div class="card border-0 shadow-sm mb-4 overflow-hidden firewall-health-card">
     <div class="firewall-health-shell">
@@ -307,7 +448,7 @@
 </div>
 
 {{-- Where attacks come from: top countries (bar) and their share (pie). --}}
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4" id="larafire-country-charts">
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-transparent border-0 pb-0">
@@ -602,6 +743,49 @@
 }
 [data-color-theme="dark"] .larafire-dashboard .larafire-overview-header h5 { color: var(--body-color, #e2e8f0); }
 @media (max-width: 575.98px) { .larafire-dashboard .larafire-overview-logo { height: 34px; } }
+.larafire-dashboard .larafire-traffic-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.larafire-dashboard .larafire-traffic-card { margin: 0; overflow: hidden; }
+.larafire-dashboard .larafire-traffic-title { padding: .55rem .9rem; font-size: .82rem; color: #475569; border-bottom: 1px dashed rgba(100, 116, 139, .25); }
+.larafire-dashboard .larafire-traffic-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: .75rem 1rem; padding: 1.15rem .9rem; }
+.larafire-dashboard .larafire-traffic-item { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.larafire-dashboard .larafire-traffic-item > i { font-size: 1.9rem; line-height: 1; }
+.larafire-dashboard .larafire-traffic-number { font-size: 1.75rem; font-weight: 400; line-height: 1; color: #1e293b; font-variant-numeric: tabular-nums; }
+.larafire-dashboard .larafire-traffic-text { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.larafire-dashboard .larafire-traffic-label { font-size: .82rem; color: #475569; white-space: nowrap; }
+.larafire-dashboard .larafire-tone-blue { color: #1d4ed8; }
+.larafire-dashboard .larafire-tone-navy { color: #1e3a8a; }
+.larafire-dashboard .larafire-tone-violet { color: #4338ca; }
+.larafire-dashboard .larafire-tone-green { color: #16a34a; }
+.larafire-dashboard .larafire-tone-amber { color: #f59e0b; }
+.larafire-dashboard .larafire-channel-table { font-size: .82rem; }
+.larafire-dashboard .larafire-channel-table thead th { background: #334155; color: #fff; font-weight: 600; border: 0; padding: .5rem .75rem; white-space: nowrap; }
+.larafire-dashboard .larafire-channel-table thead th + th { border-inline-start: 1px solid rgba(255, 255, 255, .15); }
+.larafire-dashboard .larafire-channel-table td { padding: .45rem .75rem; border-color: rgba(100, 116, 139, .12); font-variant-numeric: tabular-nums; }
+.larafire-dashboard .larafire-channel-table tbody tr:nth-child(even) td { background: rgba(100, 116, 139, .05); }
+.larafire-dashboard .larafire-channel-table tbody tr.is-top td { background: rgba(59, 130, 246, .14); }
+[data-color-theme="dark"] .larafire-dashboard .larafire-traffic-number { color: var(--body-color, #e2e8f0); }
+@media (max-width: 991.98px) { .larafire-dashboard .larafire-traffic-grid { grid-template-columns: 1fr; } }
+.larafire-dashboard .larafire-insights-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.larafire-dashboard .larafire-insights-col { display: flex; flex-direction: column; gap: 1.5rem; padding: .25rem 1.5rem; }
+.larafire-dashboard .larafire-insights-col + .larafire-insights-col { border-inline-start: 1px solid rgba(100, 116, 139, .22); }
+.larafire-dashboard .larafire-insights-col:first-child { padding-inline-start: .25rem; }
+.larafire-dashboard .larafire-insight-label { display: flex; align-items: center; gap: .4rem; font-weight: 700; font-size: .9rem; color: #0f172a; }
+.larafire-dashboard .larafire-insight-help { display: inline-flex; color: #0f172a; cursor: help; font-size: 1rem; line-height: 1; }
+.larafire-dashboard .larafire-insight-help:focus-visible { outline: 2px solid #6366f1; border-radius: 50%; }
+.larafire-dashboard .larafire-insight-value { display: flex; align-items: baseline; gap: .5rem; margin: .4rem 0 .25rem; }
+.larafire-dashboard .larafire-insight-number { font-size: 1.35rem; font-weight: 500; line-height: 1.2; color: #0f172a; }
+.larafire-dashboard .larafire-insight-period { font-size: .72rem; color: #475569; }
+.larafire-dashboard .larafire-insight-link { font-size: .85rem; color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
+.larafire-dashboard .larafire-insight-link:hover { color: #1e3a8a; }
+[data-color-theme="dark"] .larafire-dashboard .larafire-insight-label,
+[data-color-theme="dark"] .larafire-dashboard .larafire-insight-help,
+[data-color-theme="dark"] .larafire-dashboard .larafire-insight-number { color: var(--body-color, #e2e8f0); }
+[data-color-theme="dark"] .larafire-dashboard .larafire-insight-link { color: #93c5fd; }
+@media (max-width: 767.98px) {
+    .larafire-dashboard .larafire-insights-grid { grid-template-columns: 1fr; }
+    .larafire-dashboard .larafire-insights-col { padding: 0; }
+    .larafire-dashboard .larafire-insights-col + .larafire-insights-col { border-inline-start: 0; border-top: 1px solid rgba(100, 116, 139, .22); padding-top: 1.25rem; margin-top: 1.25rem; }
+}
 /* KPI cards (shipped with LaraFire so the design does not depend on the host's CSS) */
 .larafire-dashboard .dash-stat-card {
     position: relative;

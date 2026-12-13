@@ -172,7 +172,12 @@ final class FirewallReportService
         ];
     }
 
+    public const MAX_SCHEDULES = 20;
+
     /**
+     * Report settings: the master switch, the list of schedules, and when a report was last sent.
+     * frequency/time/day_of_week/period_days mirror the first schedule, for callers that read them.
+     *
      * @return array{
      *     schedule_enabled: bool,
      *     frequency: string,
@@ -180,84 +185,140 @@ final class FirewallReportService
      *     day_of_week: int,
      *     period_days: int,
      *     last_sent_at: string|null,
-     *     last_scheduled_slot: string|null
+     *     last_scheduled_slot: string|null,
+     *     schedules: list<array<string, mixed>>
      * }
      */
     public function reportSettings(): array
     {
         $base = [
-            'schedule_enabled' => (bool) config('firewall.notifications.report.schedule_enabled', false),
             'frequency' => (string) config('firewall.notifications.report.frequency', 'daily'),
             'time' => (string) config('firewall.notifications.report.time', '09:00'),
             'day_of_week' => (int) config('firewall.notifications.report.day_of_week', 1),
             'period_days' => (int) config('firewall.notifications.report.period_days', 7),
-            'last_sent_at' => null,
-            'last_scheduled_slot' => null,
         ];
 
-        $override = FirewallSetting::getValue('notifications.report');
+        $stored = FirewallSetting::getValue('notifications.report');
+        $stored = is_array($stored) ? $stored : [];
 
-        if (! is_array($override)) {
-            return $base;
+        if (isset($stored['schedules']) && is_array($stored['schedules'])) {
+            $schedules = [];
+            foreach (array_values($stored['schedules']) as $i => $schedule) {
+                if (is_array($schedule)) {
+                    $schedules[] = $this->normalizeSchedule($schedule, $base, $i);
+                }
+            }
+        } else {
+            // Settings saved before multiple schedules: the one schedule becomes the first entry.
+            $schedules = [$this->normalizeSchedule([
+                'id' => 'default',
+                'frequency' => $stored['frequency'] ?? null,
+                'time' => $stored['time'] ?? null,
+                'day_of_week' => $stored['day_of_week'] ?? null,
+                'period_days' => $stored['period_days'] ?? null,
+                'last_scheduled_slot' => $stored['last_scheduled_slot'] ?? null,
+            ], $base, 0)];
         }
 
+        $first = $schedules[0] ?? $this->normalizeSchedule([], $base, 0);
+
         return [
-            'schedule_enabled' => (bool) ($override['schedule_enabled'] ?? $base['schedule_enabled']),
-            'frequency' => in_array(($override['frequency'] ?? ''), ['daily', 'weekly'], true)
-                ? (string) $override['frequency']
-                : $base['frequency'],
-            'time' => $this->normalizeTime((string) ($override['time'] ?? '')) ?? $base['time'],
-            'day_of_week' => max(0, min(6, (int) ($override['day_of_week'] ?? $base['day_of_week']))),
-            'period_days' => max(1, min(90, (int) ($override['period_days'] ?? $base['period_days']))),
-            'last_sent_at' => isset($override['last_sent_at']) ? (string) $override['last_sent_at'] : null,
-            'last_scheduled_slot' => isset($override['last_scheduled_slot'])
-                ? (string) $override['last_scheduled_slot']
-                : null,
+            'schedule_enabled' => (bool) ($stored['schedule_enabled'] ?? config('firewall.notifications.report.schedule_enabled', false)),
+            'frequency' => $first['frequency'],
+            'time' => $first['time'],
+            'day_of_week' => $first['day_of_week'],
+            'period_days' => $first['period_days'],
+            'last_sent_at' => isset($stored['last_sent_at']) ? (string) $stored['last_sent_at'] : null,
+            'last_scheduled_slot' => $first['last_scheduled_slot'],
+            'schedules' => $schedules,
         ];
     }
 
     /**
-     * @param  array<string, mixed>  $settings
+     * @return list<array<string, mixed>>
+     */
+    public function schedules(): array
+    {
+        return $this->reportSettings()['schedules'];
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings  schedule_enabled, and schedules (list) — or the single-schedule
+     *                                          keys frequency/time/day_of_week/period_days of older callers.
      */
     public function saveReportSettings(array $settings): void
     {
         $current = $this->reportSettings();
+        $base = ['frequency' => 'daily', 'time' => '09:00', 'day_of_week' => 1, 'period_days' => 7];
 
-        // Saving schedule config resets the slot so tonight can fire again after a retest.
-        $this->forgetScheduleSlotCaches();
+        $incoming = $settings['schedules'] ?? [[
+            'id' => $current['schedules'][0]['id'] ?? 'default',
+            'frequency' => $settings['frequency'] ?? null,
+            'time' => $settings['time'] ?? null,
+            'day_of_week' => $settings['day_of_week'] ?? null,
+            'period_days' => $settings['period_days'] ?? null,
+            'recipients' => $current['schedules'][0]['recipients'] ?? [],
+        ]];
+
+        $previous = collect($current['schedules'])->keyBy('id');
+        $schedules = [];
+
+        foreach (array_slice(array_values((array) $incoming), 0, self::MAX_SCHEDULES) as $i => $schedule) {
+            if (! is_array($schedule)) {
+                continue;
+            }
+
+            $schedule = $this->normalizeSchedule($schedule, $base, $i);
+            $old = $previous->get($schedule['id']);
+
+            // A schedule whose timing did not change keeps its slot, so saving never re-sends today's report.
+            $sameTiming = $old && $old['frequency'] === $schedule['frequency'] && $old['time'] === $schedule['time']
+                && $old['day_of_week'] === $schedule['day_of_week'];
+            $schedule['last_scheduled_slot'] = $sameTiming ? $old['last_scheduled_slot'] : null;
+            $schedule['last_sent_at'] = $old['last_sent_at'] ?? null;
+
+            $schedules[] = $schedule;
+        }
 
         FirewallSetting::putValue('notifications.report', [
             'schedule_enabled' => (bool) ($settings['schedule_enabled'] ?? false),
-            'frequency' => in_array(($settings['frequency'] ?? ''), ['daily', 'weekly'], true)
-                ? (string) $settings['frequency']
-                : $current['frequency'],
-            'time' => $this->normalizeTime((string) ($settings['time'] ?? '')) ?? $current['time'],
-            'day_of_week' => max(0, min(6, (int) ($settings['day_of_week'] ?? $current['day_of_week']))),
-            'period_days' => max(1, min(90, (int) ($settings['period_days'] ?? $current['period_days']))),
             'last_sent_at' => $current['last_sent_at'],
-            'last_scheduled_slot' => null,
+            'schedules' => $schedules,
         ]);
     }
 
-    public function markSent(bool $fromSchedule = false): void
+    /**
+     * Record a send. A scheduled send (with its schedule id) uses up that schedule's current slot;
+     * a manual "Send now" only updates "last sent" and never blocks a scheduled one.
+     */
+    public function markSent(bool $fromSchedule = false, ?string $scheduleId = null, ?Carbon $now = null): void
     {
+        $now ??= now();
+        $stored = FirewallSetting::getValue('notifications.report');
         $settings = $this->reportSettings();
-        $now = now();
-        $settings['last_sent_at'] = $now->toIso8601String();
 
-        // Only scheduled sends consume the daily/weekly slot.
-        // Manual "Send now" must not block tonight's auto-send.
+        $data = [
+            'schedule_enabled' => $settings['schedule_enabled'],
+            'last_sent_at' => $now->toIso8601String(),
+            'schedules' => $settings['schedules'],
+        ];
+
         if ($fromSchedule) {
-            $settings['last_scheduled_slot'] = $this->scheduleSlotKey($settings, $now);
-            $this->forgetScheduleSlotCaches();
-            Cache::put(
-                $this->dueCacheKey(),
-                $settings['last_scheduled_slot'],
-                $now->copy()->endOfDay()->addDay(),
-            );
+            foreach ($data['schedules'] as &$schedule) {
+                if ($scheduleId === null || $schedule['id'] === $scheduleId) {
+                    $schedule['last_scheduled_slot'] = $this->scheduleSlotKey($schedule, $now);
+                    $schedule['last_sent_at'] = $now->toIso8601String();
+                }
+            }
+            unset($schedule);
         }
 
-        FirewallSetting::putValue('notifications.report', $settings);
+        // Keep the stored master switch even when it came from config.
+        if (is_array($stored) && array_key_exists('schedule_enabled', $stored)) {
+            $data['schedule_enabled'] = (bool) $stored['schedule_enabled'];
+        }
+
+        FirewallSetting::putValue('notifications.report', $data);
     }
 
     public function isScheduleDue(?Carbon $now = null): bool
@@ -266,6 +327,50 @@ final class FirewallReportService
     }
 
     /**
+     * Schedules due right now (enabled, past their time today, not sent for this slot yet).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function dueSchedules(?Carbon $now = null): array
+    {
+        $now ??= now();
+        $settings = $this->reportSettings();
+
+        if (! $settings['schedule_enabled']) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $settings['schedules'],
+            fn (array $schedule): bool => $this->scheduleStatus($schedule, $now)['due'],
+        ));
+    }
+
+    /**
+     * Take a schedule's current slot so overlapping scheduler runs send it once.
+     */
+    public function claimSlot(array $schedule, ?Carbon $now = null): bool
+    {
+        $now ??= now();
+
+        return Cache::add(
+            'firewall.report.slot.'.$schedule['id'].'.'.$this->scheduleSlotKey($schedule, $now),
+            true,
+            $now->copy()->addDays(8),
+        );
+    }
+
+    /**
+     * Give a slot back after a failed send, so the next scheduler run retries it.
+     */
+    public function releaseSlot(array $schedule, ?Carbon $now = null): void
+    {
+        Cache::forget('firewall.report.slot.'.$schedule['id'].'.'.$this->scheduleSlotKey($schedule, $now ?? now()));
+    }
+
+    /**
+     * Overall status: due when any schedule is due; otherwise the soonest next send.
+     *
      * @return array{due: bool, reason: string, next_at: string|null, timezone: string}
      */
     public function scheduleDueStatus(?Carbon $now = null): array
@@ -275,62 +380,62 @@ final class FirewallReportService
         $now ??= now();
 
         if (! $settings['schedule_enabled']) {
-            return [
-                'due' => false,
-                'reason' => 'Schedule is disabled.',
-                'next_at' => null,
-                'timezone' => $timezone,
-            ];
+            return ['due' => false, 'reason' => 'Schedule is disabled.', 'next_at' => null, 'timezone' => $timezone];
         }
 
-        [$hour, $minute] = array_map('intval', explode(':', $settings['time']));
+        $statuses = array_map(fn (array $s): array => $this->scheduleStatus($s, $now), $settings['schedules']);
+        $due = array_values(array_filter($statuses, fn (array $s): bool => $s['due']));
 
-        if ($settings['frequency'] === 'weekly' && (int) $now->dayOfWeek !== $settings['day_of_week']) {
-            $next = $now->copy()->next($settings['day_of_week'])->setTime($hour, $minute, 0);
+        if ($due !== []) {
+            return $due[0] + ['timezone' => $timezone];
+        }
+
+        $upcoming = array_values(array_filter($statuses, fn (array $s): bool => $s['next_at'] !== null));
+        usort($upcoming, fn (array $a, array $b): int => strcmp((string) $a['next_at'], (string) $b['next_at']));
+
+        return ($upcoming[0] ?? ['due' => false, 'reason' => 'No schedule is enabled.', 'next_at' => null])
+            + ['timezone' => $timezone];
+    }
+
+    /**
+     * @param  array<string, mixed>  $schedule
+     * @return array{due: bool, reason: string, next_at: string|null}
+     */
+    public function scheduleStatus(array $schedule, ?Carbon $now = null): array
+    {
+        $now ??= now();
+
+        if (! ($schedule['enabled'] ?? true)) {
+            return ['due' => false, 'reason' => 'Schedule is paused.', 'next_at' => null];
+        }
+
+        [$hour, $minute] = array_map('intval', explode(':', (string) $schedule['time']));
+
+        if ($schedule['frequency'] === 'weekly' && (int) $now->dayOfWeek !== (int) $schedule['day_of_week']) {
+            $next = $now->copy()->next((int) $schedule['day_of_week'])->setTime($hour, $minute, 0);
 
             return [
                 'due' => false,
                 'reason' => larafire_t('Waiting for weekday :day.', ['day' => $next->translatedFormat('l')]),
                 'next_at' => $next->toDateTimeString(),
-                'timezone' => $timezone,
             ];
         }
 
         $scheduledAt = $now->copy()->setTime($hour, $minute, 0);
-        $slot = $this->scheduleSlotKey($settings, $now);
 
         if ($now->lt($scheduledAt)) {
-            return [
-                'due' => false,
-                'reason' => 'Waiting for scheduled time.',
-                'next_at' => $scheduledAt->toDateTimeString(),
-                'timezone' => $timezone,
-            ];
+            return ['due' => false, 'reason' => 'Waiting for scheduled time.', 'next_at' => $scheduledAt->toDateTimeString()];
         }
 
-        $alreadySent = ($settings['last_scheduled_slot'] ?? null) === $slot
-            || Cache::get($this->dueCacheKey()) === $slot
-            || Cache::get('firewall.report.sent_date') === $now->toDateString();
+        if (($schedule['last_scheduled_slot'] ?? null) === $this->scheduleSlotKey($schedule, $now)) {
+            $next = $schedule['frequency'] === 'weekly'
+                ? $scheduledAt->copy()->addWeek()
+                : $scheduledAt->copy()->addDay();
 
-        if ($alreadySent) {
-            $next = $settings['frequency'] === 'weekly'
-                ? $now->copy()->addWeek()->setTime($hour, $minute, 0)
-                : $now->copy()->addDay()->setTime($hour, $minute, 0);
-
-            return [
-                'due' => false,
-                'reason' => 'Already sent for this schedule slot.',
-                'next_at' => $next->toDateTimeString(),
-                'timezone' => $timezone,
-            ];
+            return ['due' => false, 'reason' => 'Already sent for this schedule slot.', 'next_at' => $next->toDateTimeString()];
         }
 
-        return [
-            'due' => true,
-            'reason' => 'Due now.',
-            'next_at' => $scheduledAt->toDateTimeString(),
-            'timezone' => $timezone,
-        ];
+        return ['due' => true, 'reason' => 'Due now.', 'next_at' => $scheduledAt->toDateTimeString()];
     }
 
     public function nextScheduledAt(?Carbon $now = null): ?Carbon
@@ -338,6 +443,75 @@ final class FirewallReportService
         $status = $this->scheduleDueStatus($now);
 
         return isset($status['next_at']) ? Carbon::parse($status['next_at']) : null;
+    }
+
+    /**
+     * Recipients of a schedule: its own list, or the notification recipients when it has none.
+     *
+     * @param  array<string, mixed>  $schedule
+     * @return list<string>
+     */
+    public function scheduleRecipients(array $schedule): array
+    {
+        $own = array_values(array_filter((array) ($schedule['recipients'] ?? [])));
+
+        return $own !== [] ? $own : $this->recipients();
+    }
+
+    /**
+     * "a@x.com, b@y.org; c@z.net" → valid, unique addresses. Invalid ones go to $invalid.
+     *
+     * @param  list<string>  $invalid
+     * @return list<string>
+     */
+    public static function parseEmails(string $raw, array &$invalid = []): array
+    {
+        $emails = [];
+
+        foreach (preg_split('/[\s,;]+/', $raw) ?: [] as $email) {
+            $email = trim($email);
+
+            if ($email === '') {
+                continue;
+            }
+
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $invalid[] = $email;
+
+                continue;
+            }
+
+            $emails[strtolower($email)] = $email;
+        }
+
+        return array_values($emails);
+    }
+
+    /**
+     * @param  array<string, mixed>  $schedule
+     * @param  array{frequency: string, time: string, day_of_week: int, period_days: int}  $base
+     * @return array<string, mixed>
+     */
+    private function normalizeSchedule(array $schedule, array $base, int $index): array
+    {
+        $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($schedule['id'] ?? '')) ?: 's'.substr(md5(uniqid((string) $index, true)), 0, 8);
+        $recipients = $schedule['recipients'] ?? [];
+        $recipients = is_array($recipients) ? $recipients : self::parseEmails((string) $recipients);
+        $format = (string) ($schedule['format'] ?? 'both');
+
+        return [
+            'id' => substr($id, 0, 40),
+            'name' => mb_substr(trim((string) ($schedule['name'] ?? '')), 0, 60),
+            'enabled' => (bool) ($schedule['enabled'] ?? true),
+            'frequency' => in_array($schedule['frequency'] ?? null, ['daily', 'weekly'], true) ? $schedule['frequency'] : $base['frequency'],
+            'time' => $this->normalizeTime((string) ($schedule['time'] ?? '')) ?? $base['time'],
+            'day_of_week' => max(0, min(6, (int) ($schedule['day_of_week'] ?? $base['day_of_week']))),
+            'period_days' => max(1, min(90, (int) ($schedule['period_days'] ?? $base['period_days']))),
+            'format' => in_array($format, ['html', 'pdf', 'both'], true) ? $format : 'both',
+            'recipients' => array_values(array_filter(array_map('strval', $recipients))),
+            'last_scheduled_slot' => isset($schedule['last_scheduled_slot']) ? (string) $schedule['last_scheduled_slot'] : null,
+            'last_sent_at' => isset($schedule['last_sent_at']) ? (string) $schedule['last_sent_at'] : null,
+        ];
     }
 
     /**
@@ -399,17 +573,6 @@ final class FirewallReportService
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
-    }
-
-    private function dueCacheKey(): string
-    {
-        return 'firewall.report.sent_slot';
-    }
-
-    private function forgetScheduleSlotCaches(): void
-    {
-        Cache::forget($this->dueCacheKey());
-        Cache::forget('firewall.report.sent_date');
     }
 
     /**

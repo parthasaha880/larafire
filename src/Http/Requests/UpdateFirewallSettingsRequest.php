@@ -22,6 +22,7 @@ class UpdateFirewallSettingsRequest extends FormRequest
     {
         return [
             'enabled' => ['required', 'boolean'],
+            'traffic_track' => ['nullable', 'boolean'],
             'locale' => ['nullable', Rule::in(array_merge(['auto'], array_keys(\Larafire\Support\Languages::ALL)))],
             'profile' => ['required', Rule::in(ProtectionProfiles::keys())],
             'notify_mail' => ['nullable', 'boolean'],
@@ -44,7 +45,34 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'report_time' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'report_day_of_week' => ['nullable', 'integer', 'min:0', 'max:6'],
             'report_period_days' => ['nullable', 'integer', 'min:1', 'max:90'],
+            'schedules' => ['nullable', 'array', 'max:'.\Larafire\Services\FirewallReportService::MAX_SCHEDULES],
+            'schedules.*.id' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'schedules.*.name' => ['nullable', 'string', 'max:60'],
+            'schedules.*.enabled' => ['nullable', 'boolean'],
+            'schedules.*.frequency' => ['required', Rule::in(['daily', 'weekly'])],
+            'schedules.*.time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'schedules.*.day_of_week' => ['nullable', 'integer', 'min:0', 'max:6'],
+            'schedules.*.period_days' => ['required', 'integer', 'min:1', 'max:90'],
+            'schedules.*.format' => ['nullable', Rule::in(['html', 'pdf', 'both'])],
+            'schedules.*.recipients' => ['nullable', 'string', 'max:1000'],
         ];
+    }
+
+    /**
+     * Each schedule's own recipients must be real addresses.
+     */
+    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    {
+        $validator->after(function (\Illuminate\Validation\Validator $validator): void {
+            foreach ((array) $this->input('schedules', []) as $i => $schedule) {
+                $invalid = [];
+                \Larafire\Services\FirewallReportService::parseEmails((string) ($schedule['recipients'] ?? ''), $invalid);
+
+                if ($invalid !== []) {
+                    $validator->errors()->add("schedules.{$i}.recipients", larafire_t('Not a valid email address: :emails', ['emails' => implode(', ', $invalid)]));
+                }
+            }
+        });
     }
 
     /**
@@ -64,6 +92,7 @@ class UpdateFirewallSettingsRequest extends FormRequest
         $this->merge([
             'profile' => strtolower((string) $this->input('profile', ProtectionProfiles::DEFAULT)),
             'enabled' => $this->boolean('enabled'),
+            'traffic_track' => $this->boolean('traffic_track'),
             'notify_mail' => $this->boolean('notify_mail'),
             'country_block_unknown' => $this->boolean('country_block_unknown'),
             'vpn_block_vpn' => $this->boolean('vpn_block_vpn'),
@@ -71,6 +100,19 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'vpn_block_hosting' => $this->boolean('vpn_block_hosting'),
             'report_schedule_enabled' => $this->boolean('report_schedule_enabled'),
         ]);
+
+        // Checkboxes: a schedule's "enabled" switch sends 0/1 through a hidden field.
+        // A form sends lf_schedules_present even with every schedule removed; older forms send neither.
+        if ($this->has('schedules') || $this->has('lf_schedules_present')) {
+            $schedules = [];
+            foreach ((array) $this->input('schedules', []) as $schedule) {
+                if (is_array($schedule)) {
+                    $schedule['enabled'] = filter_var($schedule['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
+                    $schedules[] = $schedule;
+                }
+            }
+            $this->merge(['schedules' => $schedules]);
+        }
 
         $channels = [];
 

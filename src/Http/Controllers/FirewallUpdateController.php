@@ -57,6 +57,26 @@ class FirewallUpdateController extends Controller
         });
     }
 
+    /**
+     * "What's new": release notes from the installed version up to the latest one.
+     * Readable by everyone who sees the update banner, not only those who may install.
+     */
+    public function notes(\Larafire\Services\ReleaseNotes $notes): JsonResponse
+    {
+        abort_unless(FirewallAccess::checkAny(auth()->user(), ['Edit Firewall Settings', 'View Firewall Dashboard', 'View Firewall Logs']), 403);
+
+        $status = $this->updates->status(allowRemote: false);
+        $latest = $status['latest'] ?? null;
+
+        if ($latest === null || empty($status['available'])) {
+            return response()->json(['from' => $status['current'], 'to' => $latest, 'entries' => [], 'source' => null, 'url' => null, 'error' => null]);
+        }
+
+        $repository = $this->updates->latest(allowRemote: false)['repository'] ?? null;
+
+        return response()->json($notes->between((string) $status['current'], (string) $latest, $repository));
+    }
+
     public function progress(): JsonResponse
     {
         $this->authorizeUpdates();

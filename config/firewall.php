@@ -180,6 +180,14 @@ return [
     'auto_attach_middleware' => (bool) env('FIREWALL_AUTO_ATTACH', true),
 
     /*
+    | Daily request / visitor counts for the dashboard's traffic panel, kept in the cache for 10 days.
+    | Counted after the response is sent. Set FIREWALL_TRAFFIC_STATS=false to turn off.
+    */
+    'traffic' => [
+        'track' => (bool) env('FIREWALL_TRAFFIC_STATS', true),
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Request channels protected by the firewall
     |--------------------------------------------------------------------------

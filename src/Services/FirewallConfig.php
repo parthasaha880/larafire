@@ -22,6 +22,18 @@ final class FirewallConfig
         return (bool) config('firewall.enabled', true);
     }
 
+    /** Count requests and visitors for the dashboard's traffic panel (Settings, else FIREWALL_TRAFFIC_STATS). */
+    public function trafficTracking(): bool
+    {
+        $override = FirewallSetting::getValue('traffic.track');
+
+        if (is_array($override) && array_key_exists('value', $override)) {
+            return (bool) $override['value'];
+        }
+
+        return (bool) config('firewall.traffic.track', true);
+    }
+
     /**
      * @return array<string, mixed>
      */

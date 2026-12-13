@@ -49,6 +49,12 @@ class Firewall
         }
 
         $channel = $this->resolveChannelName($request);
+
+        // Every request is counted, also on channels the WAF does not inspect;
+        // the count happens in terminate(), after the response is sent.
+        $request->attributes->set('larafire.count_traffic', true);
+        $request->attributes->set('larafire.traffic_channel', $channel);
+
         if (! $this->config->channelEnabled($channel)) {
             return $next($request);
         }
@@ -64,6 +70,17 @@ class Firewall
         }
 
         return $this->runLaravelPipeline($request, $next);
+    }
+
+    /**
+     * After the response is sent: count the request for the dashboard's traffic panel.
+     */
+    public function terminate(Request $request, Response $response): void
+    {
+        if ($request->attributes->get('larafire.count_traffic') === true) {
+            $request->attributes->set('larafire.count_traffic', false); // once, even if attached to two groups
+            app(\Larafire\Services\TrafficStats::class)->record($request);
+        }
     }
 
     private function runLaravelPipeline(Request $request, Closure $next): Response

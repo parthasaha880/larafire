@@ -54,6 +54,7 @@ Route::middleware($middleware)
             Route::post('start', 'start')->name('start');
             Route::post('step/{step}', 'step')->whereAlpha('step')->name('step');
             Route::get('progress', 'progress')->name('progress');
+            Route::get('notes', 'notes')->name('notes');
             Route::post('rollback', 'rollback')->name('rollback');
             Route::post('dismiss', 'dismiss')->name('dismiss');
         });

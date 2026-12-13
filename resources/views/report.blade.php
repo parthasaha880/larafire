@@ -23,10 +23,10 @@
         <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-light">
             <i class="{{ larafire_icon('ph-gear') }}"></i> {{ larafire_t('Settings') }}
         </a>
-        <a href="{{ route('admin.firewall.report.print', ['days' => $report['period_days']]) }}" target="_blank" class="btn btn-sm btn-light">
+        <a href="{{ \Larafire\Http\Controllers\FirewallReportController::signedUrl('admin.firewall.report.print', $report['period_days']) }}" target="_blank" class="btn btn-sm btn-light">
             <i class="{{ larafire_icon('ph-printer') }}"></i> {{ larafire_t('Print') }}
         </a>
-        <a href="{{ route('admin.firewall.report.pdf', ['days' => $report['period_days']]) }}" class="btn btn-sm btn-light">
+        <a href="{{ \Larafire\Http\Controllers\FirewallReportController::signedUrl('admin.firewall.report.pdf', $report['period_days']) }}" class="btn btn-sm btn-light">
             <i class="{{ larafire_icon('ph-file-pdf') }}"></i> {{ larafire_t('PDF') }}
         </a>
         @can('Edit Firewall Settings')

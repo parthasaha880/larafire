@@ -131,6 +131,32 @@ if (! function_exists('larafire_number')) {
     }
 }
 
+if (! function_exists('larafire_compact_number')) {
+    /**
+     * Short count for stat tiles: 950, 12.4K, 1.1M (the full number belongs in a title attribute).
+     */
+    function larafire_compact_number(int|float|null $value): string
+    {
+        $value = (float) ($value ?? 0);
+
+        if (abs($value) < 1000) {
+            return larafire_number($value);
+        }
+
+        $units = ['K', 'M', 'B', 'T'];
+        $unit = -1;
+
+        while (abs($value) >= 1000 && $unit < count($units) - 1) {
+            $value /= 1000;
+            $unit++;
+        }
+
+        $decimals = fmod(round($value, 1), 1.0) !== 0.0 ? 1 : 0;
+
+        return larafire_number(round($value, $decimals), $decimals).$units[$unit];
+    }
+}
+
 if (! function_exists('locale_number')) {
     function locale_number(int|float|string|null $value, int $decimals = 0): string
     {

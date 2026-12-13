@@ -37,8 +37,7 @@ class FirewallReportController extends Controller
     {
         $this->authorizeView();
 
-        $days = max(1, min(90, (int) $request->input('days', $reports->reportSettings()['period_days'])));
-        $report = $reports->build($days);
+        $report = $reports->build($this->signedDays($request, $reports));
 
         return response($reports->renderHtml($report, forPrint: true))
             ->header('Content-Type', 'text/html; charset=UTF-8');
@@ -48,8 +47,7 @@ class FirewallReportController extends Controller
     {
         $this->authorizeView();
 
-        $days = max(1, min(90, (int) $request->input('days', $reports->reportSettings()['period_days'])));
-        $report = $reports->build($days);
+        $report = $reports->build($this->signedDays($request, $reports));
 
         return $reports->downloadPdf($report);
     }
@@ -105,6 +103,34 @@ class FirewallReportController extends Controller
         return redirect()
             ->back()
             ->with('success', larafire_t('Firewall report emailed (:format) to :recipients.', ['format' => $formatLabel, 'recipients' => implode(', ', $recipients)]));
+    }
+
+    /**
+     * Signed print / PDF link for a period, as the report page offers it. Editing the period in the
+     * address bar breaks the signature, so the link only ever gives the report it was made for.
+     */
+    public static function signedUrl(string $route, int $days): string
+    {
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            $route,
+            now()->addHours(12),
+            ['days' => max(1, min(90, $days))],
+            absolute: false, // proxies and alternate hostnames must not break the signature
+        );
+    }
+
+    /**
+     * The period of a print / PDF request: the signed one, or the default period without one.
+     */
+    private function signedDays(Request $request, FirewallReportService $reports): int
+    {
+        if (! $request->has('days')) {
+            return $reports->reportSettings()['period_days'];
+        }
+
+        abort_unless($request->hasValidSignature(absolute: false), 403, larafire_t('This report link was changed or has expired. Open the report again.'));
+
+        return max(1, min(90, (int) $request->query('days')));
     }
 
     private function authorizeView(): void

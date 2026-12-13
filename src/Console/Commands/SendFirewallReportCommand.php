@@ -14,27 +14,14 @@ class SendFirewallReportCommand extends Command
     protected $signature = 'firewall:send-report
                             {--scheduled : Only send when the schedule is due}
                             {--days= : Report period in days}
-                            {--format=both : Delivery format: html, pdf, or both}';
+                            {--format=both : Delivery format for a manual send: html, pdf, or both (schedules use their own)}';
 
     protected $description = 'Send the firewall security report email to configured recipients';
 
     public function handle(FirewallReportService $reports): int
     {
         if ($this->option('scheduled')) {
-            $status = $reports->scheduleDueStatus();
-
-            if (! $status['due']) {
-                $message = sprintf(
-                    'Firewall report schedule is not due (%s timezone=%s next=%s).',
-                    $status['reason'],
-                    $status['timezone'],
-                    $status['next_at'] ?? 'n/a',
-                );
-                $this->info($message);
-                Log::info($message);
-
-                return self::SUCCESS;
-            }
+            return $this->sendDueSchedules($reports);
         }
 
         $recipients = $reports->recipients();
@@ -45,35 +32,93 @@ class SendFirewallReportCommand extends Command
             return self::FAILURE;
         }
 
-        $days = $this->option('days') !== null
-            ? (int) $this->option('days')
-            : null;
+        $days = $this->option('days') !== null ? (int) $this->option('days') : null;
 
-        $report = $reports->build($days);
-        $format = (string) $this->option('format');
-        $fromSchedule = (bool) $this->option('scheduled');
+        if (! $this->deliver($reports, $recipients, $days, (string) $this->option('format'), manual: true)) {
+            return self::FAILURE;
+        }
 
+        $reports->markSent();
+        $this->report('Firewall report sent to: '.implode(', ', $recipients).' (manual)');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Every schedule that is due now gets its report, to its own recipients.
+     */
+    private function sendDueSchedules(FirewallReportService $reports): int
+    {
+        $now = now();
+        $due = $reports->dueSchedules($now);
+
+        if ($due === []) {
+            $status = $reports->scheduleDueStatus($now);
+            $this->report(sprintf(
+                'Firewall report schedule is not due (%s timezone=%s next=%s).',
+                $status['reason'],
+                $status['timezone'],
+                $status['next_at'] ?? 'n/a',
+            ));
+
+            return self::SUCCESS;
+        }
+
+        $failed = false;
+
+        foreach ($due as $schedule) {
+            $label = $schedule['name'] !== '' ? $schedule['name'] : $schedule['id'];
+            $recipients = $reports->scheduleRecipients($schedule);
+
+            if ($recipients === []) {
+                $this->error("Firewall report schedule [{$label}] has no recipients.");
+                $failed = true;
+
+                continue;
+            }
+
+            // Another scheduler run already took this slot.
+            if (! $reports->claimSlot($schedule, $now)) {
+                continue;
+            }
+
+            $days = $this->option('days') !== null ? (int) $this->option('days') : (int) $schedule['period_days'];
+
+            if (! $this->deliver($reports, $recipients, $days, (string) $schedule['format'], manual: false)) {
+                $reports->releaseSlot($schedule, $now);
+                $failed = true;
+
+                continue;
+            }
+
+            $reports->markSent(fromSchedule: true, scheduleId: $schedule['id'], now: $now);
+            $this->report("Firewall report [{$label}] sent to: ".implode(', ', $recipients).' (scheduled)');
+        }
+
+        return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * @param  list<string>  $recipients
+     */
+    private function deliver(FirewallReportService $reports, array $recipients, ?int $days, string $format, bool $manual): bool
+    {
         try {
             Notification::route('mail', $recipients)
-                ->notifyNow(new FirewallReportNotification(
-                    $report,
-                    manual: ! $fromSchedule,
-                    format: $format,
-                ));
+                ->notifyNow(new FirewallReportNotification($reports->build($days), manual: $manual, format: $format));
         } catch (Throwable $exception) {
             $this->error('Failed to send firewall report: '.$exception->getMessage());
             Log::error('Firewall report email failed: '.$exception->getMessage());
 
-            return self::FAILURE;
+            return false;
         }
 
-        $reports->markSent(fromSchedule: $fromSchedule);
+        return true;
+    }
 
-        $message = 'Firewall report sent to: '.implode(', ', $recipients)
-            .($fromSchedule ? ' (scheduled)' : ' (manual)');
+    private function report(string $message): void
+    {
         $this->info($message);
         Log::info($message);
-
-        return self::SUCCESS;
     }
 }

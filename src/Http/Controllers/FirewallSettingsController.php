@@ -82,6 +82,7 @@ class FirewallSettingsController extends Controller
             'updatePlan' => $updatePlan,
             'updateProgress' => $updateProgress,
             'enabled' => $config->enabled(),
+            'trafficTrack' => $config->trafficTracking(),
             'localeSetting' => (string) (data_get(FirewallSetting::getValue('locale'), 'value') ?: config('firewall.languages.default', 'en')),
             'profile' => $config->profile(),
             'profiles' => ProtectionProfiles::all(),
@@ -94,6 +95,9 @@ class FirewallSettingsController extends Controller
             'customChannelNames' => $customChannelNames,
             'unknownChannels' => $config->unknownChannelsPolicy(),
             'reportScheduleEnabled' => $report['schedule_enabled'],
+            'reportSchedules' => array_map(fn (array $schedule): array => $schedule + [
+                'status' => $reports->scheduleStatus($schedule),
+            ], $report['schedules']),
             'reportFrequency' => $report['frequency'],
             'reportTime' => $report['time'],
             'reportDayOfWeek' => $report['day_of_week'],
@@ -119,6 +123,7 @@ class FirewallSettingsController extends Controller
         $middlewareInput = (array) ($data['middleware'] ?? []);
 
         FirewallSetting::putValue('enabled', ['value' => (bool) $data['enabled']]);
+        FirewallSetting::putValue('traffic.track', ['value' => (bool) ($data['traffic_track'] ?? false)]);
 
         if (! empty($data['locale'])) {
             FirewallSetting::putValue('locale', ['value' => (string) $data['locale']]);
@@ -189,12 +194,26 @@ class FirewallSettingsController extends Controller
             ))),
         ]);
 
-        $reports->saveReportSettings([
+        $reports->saveReportSettings(! array_key_exists('schedules', $data) ? [
+            // A form from before multiple schedules: its single schedule.
             'schedule_enabled' => (bool) ($data['report_schedule_enabled'] ?? false),
             'frequency' => (string) ($data['report_frequency'] ?? 'daily'),
             'time' => (string) ($data['report_time'] ?? '09:00'),
             'day_of_week' => (int) ($data['report_day_of_week'] ?? 1),
             'period_days' => (int) ($data['report_period_days'] ?? 7),
+        ] : [
+            'schedule_enabled' => (bool) ($data['report_schedule_enabled'] ?? false),
+            'schedules' => array_map(static fn (array $schedule): array => [
+                'id' => $schedule['id'] ?? null,
+                'name' => $schedule['name'] ?? '',
+                'enabled' => (bool) ($schedule['enabled'] ?? true),
+                'frequency' => $schedule['frequency'],
+                'time' => $schedule['time'],
+                'day_of_week' => (int) ($schedule['day_of_week'] ?? 1),
+                'period_days' => (int) $schedule['period_days'],
+                'format' => $schedule['format'] ?? 'both',
+                'recipients' => FirewallReportService::parseEmails((string) ($schedule['recipients'] ?? '')),
+            ], array_values((array) ($data['schedules'] ?? []))),
         ]);
 
         return redirect()

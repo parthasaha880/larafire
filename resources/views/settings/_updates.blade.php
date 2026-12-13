@@ -31,7 +31,7 @@
                     {{ larafire_t('Not checked yet.') }}
                 @endif
                 @if (! empty($update['release_url']) && ! empty($update['available']))
-                    <a href="{{ $update['release_url'] }}" target="_blank" rel="noopener" id="lf-up-notes">{{ larafire_t('What\'s new') }}</a>
+                    <a href="{{ $update['release_url'] }}" target="_blank" rel="noopener" id="lf-up-notes" data-lf-release-notes data-bs-toggle="modal" data-bs-target="#lf-release-notes-modal">{{ larafire_t('What\'s new') }}</a>
                 @endif
             </div>
         </div>
@@ -153,6 +153,8 @@
         'whatsNew' => larafire_t('What\'s new'),
         'latest' => larafire_t('You have the latest version. Checked just now.'),
         'couldNotStart' => larafire_t('Could not start the update.'),
+        'close' => larafire_t('Close'),
+        'reloadPage' => larafire_t('Reload page'),
     ];
 @endphp
 <script>
@@ -225,6 +227,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const modalEl = $('lf-update-modal');
     let busy = false;
+    let reloadOnClose = false;
     let poller = null;
 
     /* ---------- modal (Bootstrap if present, plain fallback otherwise) ---------- */
@@ -347,6 +350,12 @@ document.addEventListener('DOMContentLoaded', function () {
         box.className = 'alert alert-' + kind + ' mt-3 mb-0';
         box.innerHTML = html;
         setMode('done');
+        // After a successful update the page still shows the old version: closing reloads it.
+        reloadOnClose = kind === 'success';
+        const reload = $('lf-up-reload');
+        reload.innerHTML = reloadOnClose
+            ? '<i class="' + icons.done.replace(' text-success', '') + ' me-1"></i>' + escapeHtml(lfText.close)
+            : escapeHtml(lfText.reloadPage);
     }
 
     function escapeHtml(s) {
@@ -505,7 +514,7 @@ document.addEventListener('DOMContentLoaded', function () {
             $('lf-up-meta').innerHTML = s.error
                 ? '<span class="text-danger">' + escapeHtml(s.error) + '</span>'
                 : (s.available
-                    ? escapeHtml(lfText.newVersion) + ' <a href="' + escapeHtml(s.release_url) + '" target="_blank" rel="noopener">' + escapeHtml(lfText.whatsNew) + '</a>'
+                    ? escapeHtml(lfText.newVersion) + ' <a href="' + escapeHtml(s.release_url) + '" target="_blank" rel="noopener" data-lf-release-notes data-bs-toggle="modal" data-bs-target="#lf-release-notes-modal">' + escapeHtml(lfText.whatsNew) + '</a>'
                     : escapeHtml(lfText.latest));
             $('lf-up-now').classList.toggle('d-none', ! s.available);
             renderCompat(s);
@@ -548,7 +557,11 @@ document.addEventListener('DOMContentLoaded', function () {
         await restore(null);
     });
 
-    const close = () => { if (! busy) { modal.hide(); } };
+    const close = () => {
+        if (busy) { return; }
+        if (reloadOnClose) { window.location.reload(); return; }
+        modal.hide();
+    };
     $('lf-up-cancel')?.addEventListener('click', close);
     $('lf-up-close')?.addEventListener('click', close);
     $('lf-up-reload')?.addEventListener('click', () => window.location.reload());
@@ -582,3 +595,5 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
+
+@include('firewall::partials.release-notes-modal')

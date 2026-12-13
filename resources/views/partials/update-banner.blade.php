@@ -14,7 +14,7 @@
                     <strong>{{ larafire_t('Not compatible with this project:') }}</strong> {{ $update['compatibility']['reason'] ?? '' }}
                 @endif
                 @if (! empty($update['release_url']))
-                    <a href="{{ $update['release_url'] }}" target="_blank" rel="noopener">{{ larafire_t('What\'s new') }}</a>
+                    <a href="{{ $update['release_url'] }}" target="_blank" rel="noopener" data-lf-release-notes data-bs-toggle="modal" data-bs-target="#lf-release-notes-modal">{{ larafire_t('What\'s new') }}</a>
                 @endif
             </div>
         </div>
@@ -24,4 +24,8 @@
             </a>
         @endif
     </div>
+@endif
+
+@if (! empty($update['available']))
+    @include('firewall::partials.release-notes-modal')
 @endif

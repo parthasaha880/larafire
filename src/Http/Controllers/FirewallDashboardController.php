@@ -52,6 +52,8 @@ class FirewallDashboardController extends Controller
             ->get();
 
         $countryChart = $this->countryChart();
+        $insights = $this->insights();
+        [$trafficSummary, $channelStats] = $this->trafficToday($config);
 
         $byLevel = FirewallLog::query()
             ->selectRaw('level, COUNT(*) as hits')
@@ -111,6 +113,9 @@ class FirewallDashboardController extends Controller
             'ruleChart' => $ruleChart,
             'ipChart' => $ipChart,
             'countryChart' => $countryChart,
+            'insights' => $insights,
+            'trafficSummary' => $trafficSummary,
+            'channelStats' => $channelStats,
             'levelChart' => $levelChart,
             'hourChart' => $hourChart,
             'latestLogId' => (int) ($recentLogs->first()?->id ?? 0),
@@ -290,5 +295,129 @@ class FirewallDashboardController extends Controller
             ],
             'pie' => $pie,
         ];
+    }
+
+    /**
+     * The "at a glance" panel: six totals, each over a stated period.
+     *
+     * @return array<string, int>
+     */
+    private function insights(): array
+    {
+        $year = now()->subYear();
+
+        $count = static function (callable $query): int {
+            try {
+                return (int) $query();
+            } catch (\Throwable) {
+                return 0; // a table or column a host has not migrated yet
+            }
+        };
+
+        return [
+            'attacks_blocked' => $count(fn () => FirewallLog::query()->count()),
+            'high_severity' => $count(fn () => FirewallLog::query()->where('level', 'high')->where('created_at', '>=', $year)->count()),
+            'auto_blocked' => $count(fn () => \Larafire\Models\FirewallIpHistory::query()
+                ->where('action', 'created')->where('type', 'blacklist')->where('source', 'auto-block')
+                ->where('created_at', '>=', $year)->count()),
+            // Blocks that ended: removed from the blacklist, or a temporary block that ran out.
+            'blocks_released' => $count(fn () => \Larafire\Models\FirewallIpHistory::query()
+                ->where('action', 'deleted')->where('type', 'blacklist')->where('created_at', '>=', $year)->count()
+                + FirewallIp::query()->where('type', 'blacklist')
+                    ->whereNotNull('blocked_until')->whereBetween('blocked_until', [$year, now()])->count()),
+            'countries' => $count(fn () => FirewallLog::hasCountryColumn()
+                ? FirewallLog::query()->whereNotNull('country_code')->where('country_code', '!=', 'LO')
+                    ->where('created_at', '>=', $year)->distinct()->count('country_code')
+                : 0),
+            'trusted_ips' => $count(fn () => FirewallIp::query()->where('type', 'whitelist')
+                ->where(fn ($q) => $q->whereNull('blocked_until')->orWhere('blocked_until', '>', now()))->count()),
+        ];
+    }
+
+    /**
+     * Today: traffic, malicious activity and security actions, plus the same per channel.
+     *
+     * "Prevents" are blocked attacks; "detects" are events logged without blocking (failed logins).
+     *
+     * @return array{0: array<string, int|bool>, 1: list<array<string, int|string>>}
+     */
+    private function trafficToday(FirewallConfig $config): array
+    {
+        $traffic = app(\Larafire\Services\TrafficStats::class);
+        $since = now()->startOfDay();
+        $today = $traffic->forDay();
+
+        $summary = [
+            'requests' => $today['requests'],
+            'sources' => $today['sources'],
+            'tracking' => $today['tracking'],
+            'assets' => 0,
+            'suspected' => 0,
+            'prevents' => 0,
+            'detects' => 0,
+        ];
+        $rows = [];
+
+        try {
+            $logs = fn () => FirewallLog::query()->where('created_at', '>=', $since);
+
+            $summary['suspected'] = (int) $logs()->whereNotNull('ip')->distinct()->count('ip');
+            $summary['detects'] = (int) $logs()->where('middleware', 'login')->count();
+            $summary['prevents'] = (int) $logs()->count() - $summary['detects'];
+
+            // Distinct pages attacked (path only: attack payloads make every query string unique).
+            $paths = [];
+            foreach ($logs()->whereNotNull('url')->distinct()->limit(20000)->pluck('url') as $url) {
+                $paths[strtolower(rtrim((string) parse_url((string) $url, PHP_URL_PATH), '/')) ?: '/'] = true;
+            }
+            $summary['assets'] = count($paths);
+
+            $byChannel = $logs()
+                ->selectRaw("channel,
+                    SUM(CASE WHEN middleware = 'login' THEN 0 ELSE 1 END) as prevents,
+                    SUM(CASE WHEN middleware IN ('bot', 'agent') THEN 1 ELSE 0 END) as bot_prevents,
+                    SUM(CASE WHEN level = 'high' THEN 1 ELSE 0 END) as high,
+                    SUM(CASE WHEN level = 'medium' THEN 1 ELSE 0 END) as medium,
+                    SUM(CASE WHEN level = 'low' THEN 1 ELSE 0 END) as low,
+                    SUM(CASE WHEN middleware = 'login' THEN 1 ELSE 0 END) as detects")
+                ->groupBy('channel')
+                ->get()
+                ->keyBy(fn ($row) => strtolower((string) ($row->channel ?? '')));
+        } catch (\Throwable) {
+            $byChannel = collect();
+        }
+
+        $channels = array_values(array_unique(array_merge(
+            $config->channelNames(),
+            $byChannel->keys()->filter(fn ($k) => $k !== '')->all(),
+        )));
+        $requests = $traffic->channelRequests($channels);
+
+        foreach ($channels as $channel) {
+            $row = $byChannel->get($channel);
+            $rows[] = [
+                'channel' => $channel,
+                'requests' => $requests[$channel] ?? 0,
+                'prevents' => (int) ($row->prevents ?? 0),
+                'bot_prevents' => (int) ($row->bot_prevents ?? 0),
+                'high' => (int) ($row->high ?? 0),
+                'medium' => (int) ($row->medium ?? 0),
+                'low' => (int) ($row->low ?? 0),
+                'detects' => (int) ($row->detects ?? 0),
+            ];
+        }
+
+        // Logs without a channel (from before channels were recorded).
+        if (($row = $byChannel->get('')) !== null) {
+            $rows[] = ['channel' => '', 'requests' => 0] + array_map('intval', [
+                'prevents' => $row->prevents, 'bot_prevents' => $row->bot_prevents, 'high' => $row->high,
+                'medium' => $row->medium, 'low' => $row->low, 'detects' => $row->detects,
+            ]);
+        }
+
+        // Busiest first.
+        usort($rows, fn ($a, $b) => [$b['requests'], $b['prevents']] <=> [$a['requests'], $a['prevents']]);
+
+        return [$summary, $rows];
     }
 }

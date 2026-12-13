@@ -50,6 +50,14 @@
         </div>
         <div class="form-text mb-3">{{ larafire_t('When disabled, all firewall middleware is skipped.') }}</div>
 
+        <div class="form-check form-switch mb-1">
+            <input type="hidden" name="traffic_track" value="0">
+            <input type="checkbox" class="form-check-input" name="traffic_track" id="firewall_traffic_track" value="1"
+                {{ $trafficTrack ? 'checked' : '' }}>
+            <label class="form-check-label fw-semibold" for="firewall_traffic_track">{{ larafire_t('Count requests and visitors') }}</label>
+        </div>
+        <div class="form-text mb-3">{{ larafire_t('Shows today\'s requests and visitors on the dashboard. Turn off to skip the cache writes on every request.') }}</div>
+
         <div class="fw-semibold fs-sm mb-2">{{ larafire_t('Apply to channels') }}</div>
         <div class="{{ larafire_grid() }}">
             @php
@@ -207,7 +215,7 @@
 
         <div class="{{ larafire_col(6) }}">
             <x-form-section :title="larafire_t('Email notifications')" :icon="larafire_icon('ph-envelope-simple')">
-                <div class="d-flex flex-wrap gap-1 mb-3">
+                <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
                     <a href="{{ route('admin.firewall.report.show') }}" class="btn btn-sm btn-light border py-0">
                         <i class="{{ larafire_icon('ph-chart-bar') }} me-1"></i> {{ larafire_t('View report') }}
                     </a>
@@ -242,44 +250,12 @@
                     <div class="fs-xs text-muted mb-2">{{ larafire_t('Optional. Keep off to only send reports manually.') }}</div>
 
                     <div class="collapse {{ old('report_schedule_enabled', $reportScheduleEnabled) ? 'show' : '' }}" id="firewall-report-schedule">
-                        <div class="{{ larafire_grid() }}">
-                            <div class="{{ larafire_col(6) }}">
-                                {!! \Larafire\Support\Form::label('report_frequency', larafire_t('Frequency'), ['class' => 'form-label fs-sm']) !!}
-                                {!! \Larafire\Support\Form::select('report_frequency', [
-                                    'daily' => larafire_t('Daily'),
-                                    'weekly' => larafire_t('Weekly'),
-                                ], old('report_frequency', $reportFrequency), ['class' => 'form-control form-control-sm', 'id' => 'report_frequency']) !!}
-                            </div>
-                            <div class="{{ larafire_col(6) }}">
-                                {!! \Larafire\Support\Form::label('report_time', larafire_t('Send at'), ['class' => 'form-label fs-sm']) !!}
-                                <input type="time" name="report_time" id="report_time"
-                                    value="{{ old('report_time', $reportTime) }}"
-                                    class="form-control form-control-sm">
-                            </div>
-                            <div class="{{ larafire_col(6) }}" id="report_day_wrap">
-                                {!! \Larafire\Support\Form::label('report_day_of_week', larafire_t('Weekday'), ['class' => 'form-label fs-sm']) !!}
-                                {!! \Larafire\Support\Form::select('report_day_of_week', [
-                                    0 => larafire_t('Sunday'),
-                                    1 => larafire_t('Monday'),
-                                    2 => larafire_t('Tuesday'),
-                                    3 => larafire_t('Wednesday'),
-                                    4 => larafire_t('Thursday'),
-                                    5 => larafire_t('Friday'),
-                                    6 => larafire_t('Saturday'),
-                                ], old('report_day_of_week', $reportDayOfWeek), ['class' => 'form-control form-control-sm']) !!}
-                            </div>
-                            <div class="{{ larafire_col(6) }}">
-                                {!! \Larafire\Support\Form::label('report_period_days', larafire_t('Report covers (days)'), ['class' => 'form-label fs-sm']) !!}
-                                {!! \Larafire\Support\Form::number('report_period_days', old('report_period_days', $reportPeriodDays), ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90]) !!}
-                            </div>
-                        </div>
+                        @include('firewall::settings._report-schedules')
+
                         <div class="fs-xs text-muted mt-2">
                             {{ larafire_t('Timezone: :zone', ['zone' => $reportScheduleStatus['timezone'] ?? config('app.timezone')]) }}
                             @if (! empty($reportScheduleStatus['next_at']))
                                 · {{ larafire_t('Next auto-send: :time', ['time' => $reportScheduleStatus['next_at']]) }}
-                                @if (! empty($reportScheduleStatus['reason']))
-                                    ({{ $reportScheduleStatus['reason'] }})
-                                @endif
                             @endif
                             @if (! empty($reportLastSentAt))
                                 · {{ larafire_t('Last sent: :time', ['time' => \Illuminate\Support\Carbon::parse($reportLastSentAt)->diffForHumans()]) }}
