@@ -37,8 +37,8 @@
 
 <x-search-card>
     <div class="{{ larafire_col(4) }}">
-        {!! \Larafire\Support\Form::label('ip', larafire_t('IP address'), ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::text('ip', $search, ['class' => 'form-control form-control-sm', 'placeholder' => larafire_t('Full IP, or part of one…')]) !!}
+        {!! \Larafire\Support\Form::label('search', larafire_t('IP address'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::text('search', $search, ['class' => 'form-control form-control-sm', 'placeholder' => larafire_t('Full IP, or part of one…')]) !!}
     </div>
     <div class="{{ larafire_col(3) }}">
         {!! \Larafire\Support\Form::label('action', larafire_t('Change'), ['class' => 'form-label fs-sm']) !!}

@@ -25,6 +25,13 @@ final class FoundationIntegration
 
         self::ensureSidebarGroup();
 
+        // Foundation shows labels through __() in the app locale, which knows nothing of the
+        // LaraFire language setting. Relabel when the sidebar is built (after the host's locale
+        // middleware has run) rather than now, so the boot does not query the settings table.
+        app()->afterResolving(\Mrj\Foundation\Support\SidebarMenu::class, static function (): void {
+            self::localizeSidebar();
+        });
+
         // Web requests only: console runs (composer scripts, deploys) may have no database yet,
         // and larafire:install seeds through the host's own seeder anyway.
         if (! app()->runningInConsole()) {
@@ -49,6 +56,44 @@ final class FoundationIntegration
             'label' => is_array($legacy) && isset($legacy['label']) ? $legacy['label'] : SidebarConfigPatcher::LABEL,
             'icon' => is_array($legacy) && isset($legacy['icon']) ? $legacy['icon'] : SidebarConfigPatcher::ICON,
         ]]);
+    }
+
+    /**
+     * Put the Firewall parent and its pages in the LaraFire language. An in-memory config change:
+     * the English source label is kept beside it, so running this again (or after a language
+     * change) translates from English, never from an earlier translation.
+     */
+    public static function localizeSidebar(): void
+    {
+        try {
+            $menu = config('firewall.menu');
+
+            if (is_array($menu)) {
+                foreach ($menu as $i => $item) {
+                    if (! is_array($item) || ($item['group'] ?? null) !== 'firewall' || ! isset($item['label'])) {
+                        continue;
+                    }
+
+                    $english = (string) ($item['larafire_label'] ?? $item['label']);
+                    $menu[$i]['larafire_label'] = $english;
+                    $menu[$i]['label'] = larafire_t($english);
+                }
+
+                config(['firewall.menu' => $menu]);
+            }
+
+            $parent = config('sidebar.groups.firewall');
+
+            if (is_array($parent) && isset($parent['label'])) {
+                $english = (string) ($parent['larafire_label'] ?? $parent['label']);
+                config(['sidebar.groups.firewall' => array_merge($parent, [
+                    'larafire_label' => $english,
+                    'label' => larafire_t($english),
+                ])]);
+            }
+        } catch (\Throwable) {
+            // The sidebar falls back to its English labels.
+        }
     }
 
     /**

@@ -17,7 +17,8 @@ class FirewallIpHistoryController extends Controller
     {
         $this->authorize('viewAny', FirewallIp::class);
 
-        $search = trim((string) $request->input('ip', ''));
+        // `search` is the filter bar's box; `ip` is kept for links into the history (?ip=…).
+        $search = trim((string) $request->input('search', $request->input('ip', '')));
         $exact = $search !== '' && filter_var($search, FILTER_VALIDATE_IP) !== false;
 
         $history = FirewallIpHistory::query()

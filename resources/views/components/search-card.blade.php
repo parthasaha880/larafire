@@ -11,8 +11,8 @@
                 {{ $slot }}
             </div>
             <div class="d-flex flex-wrap gap-2 mt-3">
-                <a href="{{ $reset }}" class="btn btn-sm btn-light border">{{ larafire_t('Reset') }}</a>
-                <button type="submit" class="btn btn-sm btn-primary">{{ larafire_t('Filter') }}</button>
+                <a href="{{ $reset }}" class="btn btn-sm btn-light border"><i class="{{ larafire_icon('ph-arrow-counter-clockwise') }} me-1"></i>{{ larafire_t('Reset') }}</a>
+                <button type="submit" class="btn btn-sm btn-primary"><i class="{{ larafire_icon('ph-funnel') }} me-1"></i>{{ larafire_t('Filter') }}</button>
             </div>
         </div>
     </form>
