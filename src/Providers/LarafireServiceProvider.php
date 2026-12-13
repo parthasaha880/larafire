@@ -264,6 +264,10 @@ class LarafireServiceProvider extends ServiceProvider
             \Larafire\Console\Commands\IpUnblockCommand::class,
             \Larafire\Console\Commands\IpSearchCommand::class,
             \Larafire\Console\Commands\TopIpsCommand::class,
+            \Larafire\Console\Commands\StartCommand::class,
+            \Larafire\Console\Commands\StopCommand::class,
+            \Larafire\Console\Commands\RestartCommand::class,
+            \Larafire\Console\Commands\StatusCommand::class,
         ]);
     }
 

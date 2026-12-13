@@ -1075,7 +1075,40 @@ final class LarafireUpdateService
 
         $state = json_decode((string) file_get_contents($path), true);
 
-        return is_array($state) ? $state : ['status' => 'idle', 'steps' => [], 'log' => []];
+        if (! is_array($state) || $this->isObsolete($state)) {
+            return ['status' => 'idle', 'steps' => [], 'log' => []];
+        }
+
+        return $state;
+    }
+
+    /**
+     * A failed or interrupted update whose versions no longer match what is installed: LaraFire
+     * was updated another way since (e.g. composer update), so there is nothing to resume or
+     * restore — "restoring" it would downgrade the package.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    private function isObsolete(array $state): bool
+    {
+        if (! in_array($state['status'] ?? null, ['failed', 'running'], true) || $this->isRunning($state)) {
+            return false;
+        }
+
+        $from = (string) ($state['from'] ?? '');
+        $to = (string) ($state['to'] ?? '');
+
+        if ($from === '' || $to === '') {
+            return false;
+        }
+
+        try {
+            $current = LarafireVersion::current();
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return ! in_array(ltrim($current, 'v'), [ltrim($from, 'v'), ltrim($to, 'v')], true);
     }
 
     /**

@@ -6,4 +6,27 @@
 
     Override with FIREWALL_UI_LAYOUT=auto|standalone|foundation|{view.name}
 --}}
-@include(app(\Larafire\Support\UiLayout::class)->bodyView())
+@php
+    $lfUi = app(\Larafire\Support\UiLayout::class);
+    // Every page's content sits in .larafire-ui, the scope of LaraFire's own layout CSS below.
+    $lfContent = $__env->yieldContent('content');
+@endphp
+
+@section('content')
+<div class="larafire-ui">{!! $lfContent !!}</div>
+@overwrite
+
+@if ($lfUi->driver() !== \Larafire\Support\UiLayout::MODE_STANDALONE)
+    {{-- Inside a host layout: LaraFire brings the Bootstrap grid + utilities its pages use, scoped
+         to .larafire-ui, because hosts such as Foundation 3.x ship none of them. First in the
+         stack so page styles can still override it. --}}
+    @prepend('styles')
+        <style id="larafire-host-css">{!! larafire_host_css() !!}</style>
+    @endprepend
+    {{-- Bootstrap's modal / dropdown / collapse / alert behaviour when the host has no Bootstrap JS. --}}
+    @push('scripts')
+        <script id="larafire-host-js">{!! larafire_host_js() !!}</script>
+    @endpush
+@endif
+
+@include($lfUi->bodyView())

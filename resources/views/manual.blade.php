@@ -174,6 +174,16 @@
     $commands = [
         ['php artisan larafire:install', 'Interactive installer (runtime, frontend, languages, migrations).'],
         ['php artisan larafire:help', 'Show commands, options and the current configuration.'],
+        ['php artisan larafire:status', 'Is the firewall running? Shows the master switch and where it is set, the profile, engine, active rules, blocked IPs and today\'s attacks (--json).'],
+        ['php artisan larafire:start', 'Turn the firewall on (the same master switch as in Settings; wins over FIREWALL_ENABLED, no config:clear needed).'],
+        ['php artisan larafire:stop', 'Turn the firewall off: requests are not checked, blocked or logged until larafire:start. Asks for confirmation in production (--force to skip).'],
+        ['php artisan larafire:restart', 'Clear the settings, rules and IP-list caches and turn the firewall on, so every change takes effect at once.'],
+        ['php artisan larafire:dashboard', 'Dashboard summary and Firewall Health checks in the terminal (--json).'],
+        ['php artisan larafire:ipsearch {ip}', 'Is an IP allowed, blocked or not listed? Includes its attack history.'],
+        ['php artisan larafire:ipblock {ip}', 'Block an IP (--hours= for a temporary block, --reason=, --force to take it off the whitelist).'],
+        ['php artisan larafire:ipunblock {ip}', 'Remove an IP from the blocklist.'],
+        ['php artisan larafire:ipallow {ip}', 'Whitelist an IP so it skips every rule (--reason=).'],
+        ['php artisan larafire:topips', 'Top 20 IPs by blocked requests (--limit=, --days=).'],
         ['php artisan larafire:update', 'Check for and install updates (--check, --force, --rollback).'],
         ['php artisan firewall:send-report', 'Email the security report now (--days=, --format=html|pdf|both, --scheduled).'],
         ['php artisan larafire:loadfakedata', 'Load demo IP lists and attack logs (--force).'],
@@ -409,8 +419,10 @@
                 <p class="fs-sm">Almost always a reverse proxy that isn't trusted: every request appears to come from the proxy IP, so one auto-block hits everybody. Configure <code>trustProxies</code> (see <a href="#quick-start">Quick start</a>), then remove the proxy IP from the blacklist.</p>
 
                 <h3 class="h6 fw-semibold">I locked myself out</h3>
-                <p class="fs-sm">Set <code>FIREWALL_ENABLED=false</code> in <code>.env</code> (run <code>php artisan config:clear</code> if config is cached), log in, unblock your IP and whitelist it, then re-enable. Or from the server:</p>
-                <pre class="bg-body-tertiary border rounded p-2 fs-xs">php artisan tinker --execute="\Larafire\Models\FirewallIp::where('ip', 'YOUR.IP')-&gt;where('type', 'blacklist')-&gt;delete(); cache()-&gt;flush();"</pre>
+                <p class="fs-sm">From the server, unblock and whitelist your IP:</p>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">php artisan larafire:ipunblock YOUR.IP
+php artisan larafire:ipallow YOUR.IP --reason="Admin"</pre>
+                <p class="fs-sm">Or switch the whole firewall off with <code>php artisan larafire:stop</code>, log in and fix the cause, then <code>php artisan larafire:start</code>. <code>FIREWALL_ENABLED=false</code> in <code>.env</code> only works while the switch has never been saved in Settings; the switch wins, and <code>larafire:status</code> shows which one is in charge.</p>
 
                 <h3 class="h6 fw-semibold">Mobile app or API clients are blocked</h3>
                 <p class="fs-sm">Send <code>X-Client-Channel: mobile</code> (or <code>api</code>) so browser-only checks are skipped, or serve them under <code>/api</code>. Partner servers with fixed IPs can be whitelisted.</p>
@@ -419,7 +431,7 @@
                 <p class="fs-sm">An older full <code>Modules/Firewall</code> module (with its own routes) is still in the app. LaraFire stays inactive while it is enabled; run <code>php artisan larafire:install</code> to back it up to <code>storage/app/larafire/</code> and replace it. Your rules, IP lists and logs are kept. To go back: <code>php artisan larafire:uninstall --restore-legacy-module</code>.</p>
 
                 <h3 class="h6 fw-semibold">A change doesn't take effect</h3>
-                <p class="fs-sm mb-0">Settings and rules are cached for up to 5 minutes and IP lists for 1 minute; saving in the admin clears them. If you edited <code>.env</code> or <code>config/firewall.php</code> with config caching on, run <code>php artisan config:clear</code>.</p>
+                <p class="fs-sm mb-0">Settings and rules are cached for up to 5 minutes and IP lists for 1 minute; saving in the admin clears them, and so does <code>php artisan larafire:restart</code>. If you edited <code>.env</code> or <code>config/firewall.php</code> with config caching on, run <code>php artisan config:clear</code>.</p>
             </div>
         </section>
 

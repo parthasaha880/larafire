@@ -14,6 +14,10 @@ Works as pure Laravel PHP, or with optional **Go** / **Rust** sidecar engines. I
 composer require parthasaha880/larafire
 php artisan larafire:install
 php artisan larafire:help        # commands & current status
+php artisan larafire:status      # running or stopped? switch, profile, rules, counts (--json)
+php artisan larafire:stop        # turn the firewall off (asks in production; --force to skip)
+php artisan larafire:start       # turn it back on
+php artisan larafire:restart     # clear settings/rules/IP-list caches and turn it on
 php artisan larafire:dashboard   # dashboard summary + Firewall Health in the terminal (--json)
 php artisan larafire:topips      # top 20 IPs by blocked requests (--limit=, --days=)
 php artisan larafire:ipsearch 203.0.113.10            # allowed, blocked or not listed? + attack history

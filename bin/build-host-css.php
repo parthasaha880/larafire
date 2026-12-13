@@ -1,0 +1,165 @@
+<?php
+
+/**
+ * Builds resources/assets/css/larafire-host.css: the Bootstrap 5 grid + utility rules that
+ * LaraFire's views use, scoped to `.larafire-ui` so they never touch the host's own chrome.
+ *
+ * Hosts such as Foundation 3.x ship a trimmed Tailwind build without Bootstrap utilities
+ * (no .row, .col-md-*, .d-flex …), which collapsed LaraFire pages into one stacked column.
+ * Every var(--bs-*) gets Bootstrap's default as a fallback, so a Bootstrap host keeps its
+ * own theme colours and any other host still gets sensible values.
+ *
+ * Re-run after adding new Bootstrap utility classes to the views:
+ *   npm pack bootstrap@5.3.3 && tar -xzf bootstrap-5.3.3.tgz
+ *   php bin/build-host-css.php package/dist/css
+ */
+
+$dist = rtrim($argv[1] ?? '', '/\\');
+
+if ($dist === '' || ! is_file($dist.'/bootstrap-utilities.css') || ! is_file($dist.'/bootstrap-grid.css')) {
+    fwrite(STDERR, "Usage: php bin/build-host-css.php <bootstrap>/dist/css\n");
+    exit(1);
+}
+
+$root = dirname(__DIR__);
+$scope = '.larafire-ui';
+
+// 1. Every word used in LaraFire's views and PHP sources: a rule is kept only if its classes appear.
+$tokens = [];
+$files = [];
+
+foreach (['/resources/views', '/src'] as $dir) {
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.$dir, FilesystemIterator::SKIP_DOTS));
+    foreach ($iterator as $file) {
+        if (str_ends_with($file->getFilename(), '.php')) {
+            $files[] = $file->getPathname();
+        }
+    }
+}
+
+foreach ($files as $path) {
+    preg_match_all('/[a-z][a-z0-9]*(?:-[a-z0-9]+)*/i', (string) file_get_contents($path), $m);
+    foreach ($m[0] as $word) {
+        $tokens[strtolower($word)] = true;
+    }
+}
+
+// Built at runtime by UiLayout::colClass() / gridClass(), e.g. "col-md-{$md}".
+foreach (range(1, 12) as $n) {
+    $tokens["col-md-{$n}"] = true;
+    $tokens["col-lg-{$n}"] = true;
+}
+$tokens['col-12'] = $tokens['row'] = $tokens['g-3'] = true;
+
+// 2. Bootstrap's light-theme custom properties, for var() fallbacks.
+$css = file_get_contents($dist.'/bootstrap-utilities.css').file_get_contents($dist.'/bootstrap-grid.css');
+$css = preg_replace('#/\*.*?\*/#s', '', $css);
+
+$defaults = [];
+if (preg_match('/:root,\s*\[data-bs-theme=light\]\s*\{(.*?)\}/s', $css, $m)) {
+    preg_match_all('/(--bs-[a-z0-9-]+)\s*:\s*([^;]+);/i', $m[1], $vars, PREG_SET_ORDER);
+    foreach ($vars as [, $name, $value]) {
+        $defaults[$name] = trim($value);
+    }
+}
+
+$withFallbacks = function (string $body) use (&$withFallbacks, $defaults): string {
+    return preg_replace_callback('/var\((--bs-[a-z0-9-]+)\)/i', function (array $m) use (&$withFallbacks, $defaults): string {
+        $default = $defaults[$m[1]] ?? null;
+
+        return $default === null ? $m[0] : 'var('.$m[1].', '.$withFallbacks($default).')';
+    }, $body);
+};
+
+// 3. Walk the stylesheet: keep used rules, scope their selectors, keep @media wrappers.
+$keepSelector = function (string $selector) use ($tokens): bool {
+    preg_match_all('/\.([a-z0-9_-]+)/i', $selector, $m);
+
+    if ($m[1] === []) {
+        return false; // element / :root selectors would leak outside LaraFire's classes
+    }
+
+    foreach ($m[1] as $class) {
+        if (! isset($tokens[strtolower($class)])) {
+            return false;
+        }
+    }
+
+    return true;
+};
+
+$process = function (string $block) use (&$process, $keepSelector, $withFallbacks, $scope): string {
+    $out = '';
+    $i = 0;
+    $length = strlen($block);
+
+    while ($i < $length) {
+        $open = strpos($block, '{', $i);
+        if ($open === false) {
+            break;
+        }
+
+        $prelude = trim(substr($block, $i, $open - $i));
+
+        // Find the matching close brace.
+        $depth = 1;
+        $j = $open + 1;
+        while ($j < $length && $depth > 0) {
+            $depth += $block[$j] === '{' ? 1 : ($block[$j] === '}' ? -1 : 0);
+            $j++;
+        }
+        $body = substr($block, $open + 1, $j - $open - 2);
+        $i = $j;
+
+        if (str_starts_with($prelude, '@media') || str_starts_with($prelude, '@supports')) {
+            $inner = $process($body);
+            if ($inner !== '') {
+                $out .= $prelude.'{'.$inner.'}';
+            }
+
+            continue;
+        }
+
+        if (str_starts_with($prelude, '@')) {
+            continue;
+        }
+
+        $selectors = array_filter(array_map('trim', explode(',', $prelude)), $keepSelector);
+
+        if ($selectors === []) {
+            continue;
+        }
+
+        $scoped = implode(',', array_map(fn (string $s): string => $scope.' '.$s, $selectors));
+        $declarations = trim(preg_replace('/\s+/', ' ', $withFallbacks($body)));
+        $out .= $scoped.'{'.$declarations.'}';
+    }
+
+    return $out;
+};
+
+$built = $process($css);
+
+// 4. Helpers LaraFire's views use that are not in Bootstrap (Limitless / Tailwind names),
+//    plus Bootstrap component behaviour that host component styles override.
+$built .= $scope.' .fs-lg{font-size:1rem!important}'
+    .$scope.' .fs-sm{font-size:.75rem!important}'
+    .$scope.' .fs-xs{font-size:.625rem!important}'
+    .$scope.' .min-w-0{min-width:0!important}'
+    // Bootstrap badges are white on a solid bg-*; host badge styles (e.g. Foundation's) set their
+    // own text colour, which left "badge bg-danger" red on red. text-* utilities still win (!important).
+    .$scope.' .badge.bg-primary,'.$scope.' .badge.bg-secondary,'.$scope.' .badge.bg-success,'
+    .$scope.' .badge.bg-danger,'.$scope.' .badge.bg-dark{color:#fff}'
+    .$scope.' .badge.bg-warning,'.$scope.' .badge.bg-info,'.$scope.' .badge.bg-light{color:#212529}'
+    // Bootstrap alerts are blocks of running text; a flex .alert (Foundation) splits them into
+    // columns. .d-flex / .d-none on an alert still win (!important).
+    .$scope.' .alert{display:block}';
+
+$header = "/*! LaraFire host compatibility: Bootstrap v5.3.3 grid + utilities used by LaraFire, scoped to {$scope}.\n"
+    ." * Bootstrap (c) 2011-2024 The Bootstrap Authors, MIT licence. Generated by bin/build-host-css.php — do not edit. */\n";
+
+$target = $root.'/resources/assets/css/larafire-host.css';
+@mkdir(dirname($target), 0777, true);
+file_put_contents($target, $header.$built."\n");
+
+printf("Wrote %s (%s KB, %d rules)\n", $target, number_format(strlen($built) / 1024, 1), substr_count($built, '}'));

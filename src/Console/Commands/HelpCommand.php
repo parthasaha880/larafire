@@ -27,7 +27,11 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('larafire:help', 'Show this help');
         $this->components->twoColumnDetail('larafire:loadfakedata', 'Seed exact demo IPs + attack logs');
         $this->components->twoColumnDetail('larafire:removefakedata', 'Remove only those exact fake rows');
-        $this->components->twoColumnDetail('larafire:send-report', 'Email the security report');
+        $this->components->twoColumnDetail('firewall:send-report', 'Email the security report');
+        $this->components->twoColumnDetail('larafire:status', 'Is the firewall running? Switch, profile, counts (--json)');
+        $this->components->twoColumnDetail('larafire:start', 'Turn the firewall on');
+        $this->components->twoColumnDetail('larafire:stop', 'Turn the firewall off (--force skips the production prompt)');
+        $this->components->twoColumnDetail('larafire:restart', 'Clear settings/rules/IP caches and turn it on');
         $this->components->twoColumnDetail('larafire:dashboard', 'Dashboard summary + Firewall Health (--json)');
         $this->components->twoColumnDetail('larafire:ipallow {ip}', 'Whitelist an IP (--reason=)');
         $this->components->twoColumnDetail('larafire:ipblock {ip}', 'Block an IP (--hours=, --reason=, --force)');
@@ -64,7 +68,7 @@ class HelpCommand extends Command
         $this->newLine();
 
         $this->line('<fg=cyan;options=bold>Current status</>');
-        $this->components->twoColumnDetail('Enabled', config('firewall.enabled') ? 'yes' : 'no');
+        $this->components->twoColumnDetail('Enabled', app(\Larafire\Services\FirewallConfig::class)->enabled() ? 'yes' : 'no');
         $this->components->twoColumnDetail('Runtime flavor', (string) config('firewall.runtime.flavor', 'auto'));
         $this->components->twoColumnDetail('Resolved engine', $runtime->engine()->label());
         $this->components->twoColumnDetail('Frontend stack', (string) config('firewall.frontend.stack', 'auto'));
