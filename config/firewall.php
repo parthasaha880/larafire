@@ -114,6 +114,9 @@ return [
         'host_slot' => env('FIREWALL_HOST_SLOT', 'auto'),
         'module_route' => env('FIREWALL_UI_MODULE_ROUTE', 'admin.firewall.dashboard'),
         'module_label' => env('FIREWALL_UI_MODULE_LABEL'),
+        // Hosts whose sidebar lists module menus in config('rolepermission.customized-menu')
+        // ("Customized Menus" role layout): the section Firewall is added to, or 'none'.
+        'host_menu_section' => env('FIREWALL_HOST_MENU_SECTION', 'operation'),
         'own_components' => (($__fwOwnUi = env('FIREWALL_OWN_COMPONENTS')) === null
             ? 'auto'
             : (filter_var($__fwOwnUi, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $__fwOwnUi)),

@@ -167,6 +167,7 @@ class LarafireServiceProvider extends ServiceProvider
 
         // After every provider: Foundation's bridge module merges firewall.menu during its own boot.
         $this->app->booted(static fn () => \Larafire\Support\FoundationIntegration::boot());
+        $this->app->booted(static fn () => \Larafire\Support\HostMenuIntegration::boot());
 
         Event::listen(Failed::class, FailedLoginListener::class);
     }

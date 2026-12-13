@@ -13,6 +13,10 @@ Before tagging a release, rename **Unreleased** to the version and date, e.g. `#
 - **At a glance** panel on the dashboard: attacks blocked, IPs auto-blocked, countries attacking, high-severity attacks, blocks released and trusted IPs, each with a link to the details.
 - **Traffic today** on the dashboard: requests and sources, assets targeted and suspected sources, prevents and detects (failed logins are counted as detects), plus a per-channel statistics table. Request counting can be switched off in Settings → WAF master & channels.
 
+### Fixed
+- **Firewall missing from the sidebar for roles on the "Customized Menus" layout.** Apps that build that sidebar from `config('rolepermission.customized-menu')` now get Firewall in the Operation section, in alphabetical order. Choose another section with `FIREWALL_HOST_MENU_SECTION` (`services`, `top_level`, or `none` to leave the menu alone).
+- `php artisan view:cache` no longer fails with "Unable to locate a class or view for component [module-layout]" on apps that don't have that component. LaraFire also uses the Foundation layout only when `<x-module-layout>` really exists, and otherwise falls back to its own layout.
+
 ### Changed
 - Print and PDF report links are signed, so changing `?days=` in the address no longer gives a different period.
 

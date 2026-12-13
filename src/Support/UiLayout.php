@@ -23,6 +23,8 @@ final class UiLayout
 
     private ?string $resolvedHostSlot = null;
 
+    private ?bool $moduleLayoutAvailable = null;
+
     public function configured(): string
     {
         $value = strtolower(trim((string) config('firewall.ui.layout', self::MODE_AUTO)));
@@ -166,19 +168,30 @@ final class UiLayout
         return larafire_t('Firewall');
     }
 
+    /**
+     * Whether the host really has <x-module-layout>: from the Foundation package, an app class
+     * component or an anonymous component view. Foundation in composer.json alone is not enough.
+     */
     public function moduleLayoutAvailable(): bool
     {
-        return class_exists(\Mrj\Foundation\View\Components\ModuleLayout::class)
-            || $this->foundationPresent();
+        return $this->moduleLayoutAvailable ??= (static function (): bool {
+            if (class_exists(\Mrj\Foundation\View\Components\ModuleLayout::class)
+                || class_exists('App\\View\\Components\\ModuleLayout')) {
+                return true;
+            }
+
+            try {
+                return array_key_exists('module-layout', \Illuminate\Support\Facades\Blade::getClassComponentAliases())
+                    || \Illuminate\Support\Facades\View::exists('components.module-layout');
+            } catch (\Throwable) {
+                return false;
+            }
+        })();
     }
 
     public function shouldPreferHostChrome(): bool
     {
-        if ($this->moduleLayoutAvailable()) {
-            return true;
-        }
-
-        return $this->foundationPresent();
+        return $this->moduleLayoutAvailable();
     }
 
     public function foundationPresent(): bool
