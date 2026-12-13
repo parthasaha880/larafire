@@ -5,8 +5,8 @@
 ])
 
 @php
-    $activeLabel ??= __('firewall::ui.enabled');
-    $inactiveLabel ??= __('firewall::ui.disabled');
+    $activeLabel ??= larafire_t('Enabled');
+    $inactiveLabel ??= larafire_t('Disabled');
 @endphp
 
 {{-- Universal fallback (host Foundation owns unprefixed x-status-badge when present). --}}

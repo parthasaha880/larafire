@@ -11,8 +11,8 @@
                 {{ $slot }}
             </div>
             <div class="d-flex flex-wrap gap-2 mt-3">
-                <a href="{{ $reset }}" class="btn btn-sm btn-light border">{{ __('firewall::ui.reset') }}</a>
-                <button type="submit" class="btn btn-sm btn-primary">{{ __('firewall::ui.filter') }}</button>
+                <a href="{{ $reset }}" class="btn btn-sm btn-light border">{{ larafire_t('Reset') }}</a>
+                <button type="submit" class="btn btn-sm btn-primary">{{ larafire_t('Filter') }}</button>
             </div>
         </div>
     </form>

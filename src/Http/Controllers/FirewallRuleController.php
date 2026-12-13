@@ -80,6 +80,7 @@ class FirewallRuleController extends Controller
 
         return view('firewall::rules.create', [
             'ruleLabels' => $config->ruleLabels(),
+            'channelOptions' => $this->channelOptions($config),
         ]);
     }
 
@@ -87,7 +88,7 @@ class FirewallRuleController extends Controller
     {
         $this->authorize('create', FirewallRule::class);
 
-        $data = $request->validated();
+        $data = $request->ruleData();
         $data['created_by'] = $request->user()?->getAuthIdentifier();
         $data['is_default'] = false;
         $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
@@ -96,7 +97,7 @@ class FirewallRuleController extends Controller
 
         return redirect()
             ->route('admin.firewall.rules.index')
-            ->with('success', 'Firewall rule created.');
+            ->with('success', larafire_t('Firewall rule created.'));
     }
 
     public function edit(FirewallRule $rule, FirewallConfig $config): View
@@ -106,6 +107,7 @@ class FirewallRuleController extends Controller
         return view('firewall::rules.edit', [
             'rule' => $rule,
             'ruleLabels' => $config->ruleLabels(),
+            'channelOptions' => $this->channelOptions($config, $rule),
         ]);
     }
 
@@ -113,14 +115,14 @@ class FirewallRuleController extends Controller
     {
         $this->authorize('update', $rule);
 
-        $data = $request->validated();
+        $data = $request->ruleData();
         $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
 
         $rule->update($data);
 
         return redirect()
             ->route('admin.firewall.rules.index')
-            ->with('success', 'Firewall rule updated.');
+            ->with('success', larafire_t('Firewall rule updated.'));
     }
 
     public function destroy(FirewallRule $rule): RedirectResponse
@@ -131,7 +133,7 @@ class FirewallRuleController extends Controller
 
         return redirect()
             ->route('admin.firewall.rules.index')
-            ->with('success', 'Firewall rule deleted.');
+            ->with('success', larafire_t('Firewall rule deleted.'));
     }
 
     public function toggle(Request $request, FirewallRule $rule): JsonResponse|RedirectResponse
@@ -165,6 +167,27 @@ class FirewallRuleController extends Controller
 
         return redirect()
             ->route('admin.firewall.rules.index')
-            ->with('success', "Default rules generated: {$result['created']} added, {$result['skipped']} already existed.");
+            ->with('success', larafire_t('Default rules generated: :created added, :skipped already existed.', ['created' => $result['created'], 'skipped' => $result['skipped']]));
+    }
+
+    /**
+     * Channels a rule can be limited to: name => [label, on]. Includes channels a rule still
+     * names after they were removed from config, so editing it doesn't silently drop them.
+     *
+     * @return array<string, array{label: string, on: bool}>
+     */
+    private function channelOptions(FirewallConfig $config, ?FirewallRule $rule = null): array
+    {
+        $options = [];
+
+        foreach ($config->channels() as $name => $on) {
+            $options[$name] = ['label' => larafire_t($name === 'api' ? 'API' : ucfirst($name)), 'on' => (bool) $on];
+        }
+
+        foreach ((array) $rule?->channelList() as $name) {
+            $options[$name] ??= ['label' => larafire_t(':channel (not configured)', ['channel' => ucfirst($name)]), 'on' => false];
+        }
+
+        return $options;
     }
 }

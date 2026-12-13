@@ -1,7 +1,7 @@
 @extends('firewall::layouts.master')
 
 @section('breadcrumb')
-<span class="breadcrumb-item active">{{ __('firewall::menu.firewall_rules') }}</span>
+<span class="breadcrumb-item active">{{ larafire_t('Rules') }}</span>
 @endsection
 
 @section('content')
@@ -34,27 +34,26 @@
     </div>
 @endif
 
-<x-page-header
-    title="Firewall Rules"
-    subtitle="Detection patterns that power SQLi, XSS, LFI, bots and more"
-    icon="ph ph-shield-plus">
+<x-firewall::brand-header
+    :title="larafire_t('Rules')"
+    :subtitle="larafire_t('Detection patterns that power SQLi, XSS, LFI, bots and more')">
     <x-slot name="actions">
         {{-- Direct children of Foundation .fd-page-actions stay in one row --}}
         @can('Generate Firewall Rules')
             <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="inline m-0">
                 @csrf
                 <button type="submit" class="btn btn-sm btn-light">
-                    <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ __('firewall::ui.generate_defaults') }}
+                    <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ larafire_t('Generate defaults') }}
                 </button>
             </form>
         @endcan
         @can('Create Firewall Rule')
             <a href="{{ route('admin.firewall.rules.create') }}" class="btn btn-sm btn-primary">
-                <i class="{{ larafire_icon('ph-plus') }}"></i>{{ __('firewall::ui.add_rule') }}
+                <i class="{{ larafire_icon('ph-plus') }}"></i>{{ larafire_t('Add rule') }}
             </a>
         @endcan
     </x-slot>
-</x-page-header>
+</x-firewall::brand-header>
 
 <div class="card mb-4">
     <div class="card-header">
@@ -62,34 +61,34 @@
             <div class="d-flex align-items-start gap-2">
                 <x-firewall::icon-tile icon="ph-folders" size="sm" />
                 <div>
-                    <div class="card-title mb-1 h6">Rule library</div>
+                    <div class="card-title mb-1 h6">{{ larafire_t('Rule library') }}</div>
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                            {{ locale_number($stats['total']) }} rules
+                            {{ larafire_t(':count rules', ['count' => locale_number($stats['total'])]) }}
                         </span>
                         @if ($stats['custom'] > 0)
                             <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                {{ locale_number($stats['custom']) }} custom
+                                {{ larafire_t(':count custom', ['count' => locale_number($stats['custom'])]) }}
                             </span>
                         @endif
                     </div>
                     <div class="text-muted small">
-                        <i class="{{ larafire_icon('ph-check-circle') }} me-1"></i>{{ locale_number($stats['enabled']) }} enabled
+                        <i class="{{ larafire_icon('ph-check-circle') }} me-1"></i>{{ larafire_t(':count enabled', ['count' => locale_number($stats['enabled'])]) }}
                         <span class="mx-1">·</span>
-                        <i class="{{ larafire_icon('ph-prohibit') }} me-1"></i>{{ locale_number($stats['block']) }} block
+                        <i class="{{ larafire_icon('ph-prohibit') }} me-1"></i>{{ larafire_t(':count block', ['count' => locale_number($stats['block'])]) }}
                         <span class="mx-1">·</span>
-                        <i class="{{ larafire_icon('ph-handshake') }} me-1"></i>{{ locale_number($stats['allow']) }} allow
+                        <i class="{{ larafire_icon('ph-handshake') }} me-1"></i>{{ larafire_t(':count allow', ['count' => locale_number($stats['allow'])]) }}
                         <span class="mx-1">·</span>
-                        <i class="{{ larafire_icon('ph-folders') }} me-1"></i>{{ locale_number($stats['groups']) }} groups
+                        <i class="{{ larafire_icon('ph-folders') }} me-1"></i>{{ larafire_t(':count groups', ['count' => locale_number($stats['groups'])]) }}
                     </div>
                 </div>
             </div>
             <div class="text-end" style="min-width: 160px;">
-                <div class="small text-muted text-uppercase fw-semibold mb-1">Active coverage</div>
+                <div class="small text-muted text-uppercase fw-semibold mb-1">{{ larafire_t('Active coverage') }}</div>
                 <div class="progress mb-1" style="height: 8px;">
                     <div class="progress-bar bg-success" style="width: {{ $activePct }}%;" role="progressbar"></div>
                 </div>
-                <div class="small fw-semibold">{{ locale_number($activePct) }}% enabled</div>
+                <div class="small fw-semibold">{{ larafire_t(':percent% enabled', ['percent' => locale_number($activePct)]) }}</div>
             </div>
         </div>
     </div>
@@ -99,15 +98,15 @@
 <div class="card mb-4">
     <div class="card-body text-center py-5">
         <x-firewall::icon-tile icon="ph-shield-plus" size="lg" class="mb-3" style="width:64px;height:64px;font-size:1.75rem;" />
-        <h5 class="fw-bold mb-2">No firewall rules yet</h5>
+        <h5 class="fw-bold mb-2">{{ larafire_t('No firewall rules yet') }}</h5>
         <p class="text-muted mb-4 mx-auto" style="max-width:420px;">
-            Generate the built-in SQLi, XSS, LFI, URL scanner and bot defaults, then customize them to fit your app.
+            {{ larafire_t('Generate the built-in SQLi, XSS, LFI, URL scanner and bot defaults, then customize them to fit your app.') }}
         </p>
         @can('Generate Firewall Rules')
         <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="d-inline">
             @csrf
             <button type="submit" class="btn btn-primary px-4">
-                <i class="{{ larafire_icon('ph-magic-wand') }} me-1"></i> Generate default rules
+                <i class="{{ larafire_icon('ph-magic-wand') }} me-1"></i> {{ larafire_t('Generate default rules') }}
             </button>
         </form>
         @endcan
@@ -118,7 +117,7 @@
 <div class="{{ larafire_grid() }} mb-4">
     <div class="{{ larafire_col(3, 3) }}">
         <x-stat-card
-            label="Total Rules"
+            :label="larafire_t('Total Rules')"
             :value="locale_number($stats['total'])"
             :icon="larafire_icon('ph-stack')"
             color="info"
@@ -126,7 +125,7 @@
     </div>
     <div class="{{ larafire_col(3, 3) }}">
         <x-stat-card
-            label="Enabled"
+            :label="larafire_t('Enabled')"
             :value="locale_number($stats['enabled'])"
             :icon="larafire_icon('ph-toggle-right')"
             color="success"
@@ -134,19 +133,19 @@
     </div>
     <div class="{{ larafire_col(3, 3) }}">
         <x-stat-card
-            label="Block Rules"
+            :label="larafire_t('Block Rules')"
             :value="locale_number($stats['block'])"
             :icon="larafire_icon('ph-prohibit')"
             color="danger"
-            caption="Deny matching traffic" />
+            :caption="larafire_t('Deny matching traffic')" />
     </div>
     <div class="{{ larafire_col(3, 3) }}">
         <x-stat-card
-            label="Allow Rules"
+            :label="larafire_t('Allow Rules')"
             :value="locale_number($stats['allow'])"
             :icon="larafire_icon('ph-handshake')"
             color="warning"
-            caption="Trusted bots / referrers" />
+            :caption="larafire_t('Trusted bots / referrers')" />
     </div>
 </div>
 
@@ -159,11 +158,11 @@
         <div class="card h-100">
             <div class="card-header d-flex flex-wrap align-items-center gap-2">
                 <x-firewall::icon-tile icon="ph-folders" size="sm" />
-                <h2 class="card-title mb-0">Rule groups</h2>
-                <span class="text-muted small ms-auto d-none d-md-inline">Click a group to filter the table</span>
+                <h2 class="card-title mb-0">{{ larafire_t('Rule groups') }}</h2>
+                <span class="text-muted small ms-auto d-none d-md-inline">{{ larafire_t('Click a group to filter the table') }}</span>
                 @if (request()->filled('group'))
                     <a href="{{ request()->fullUrlWithQuery(['group' => null, 'page' => null]) }}" class="btn btn-sm btn-light">
-                        <i class="{{ larafire_icon('ph-x') }}"></i> Clear
+                        <i class="{{ larafire_icon('ph-x') }}"></i> {{ larafire_t('Clear') }}
                     </a>
                 @endif
             </div>
@@ -201,14 +200,14 @@
                                                 </div>
                                             </div>
                                             @if ($isActive)
-                                                <span class="badge bg-primary flex-shrink-0">Active</span>
+                                                <span class="badge bg-primary flex-shrink-0">{{ larafire_t('Active') }}</span>
                                             @endif
                                         </div>
 
                                         <div class="d-flex align-items-end justify-content-between gap-2 mb-2">
                                             <div>
                                                 <div class="fs-4 fw-bold lh-1">{{ locale_number($row->total) }}</div>
-                                                <div class="small text-muted">rules</div>
+                                                <div class="small text-muted">{{ larafire_t('rules') }}</div>
                                             </div>
                                             <span @class([
                                                 'badge',
@@ -219,7 +218,7 @@
                                             </span>
                                         </div>
 
-                                        <div class="progress" style="height:6px;" title="Share of largest group">
+                                        <div class="progress" style="height:6px;" title="{{ larafire_t('Share of largest group') }}">
                                             <div @class(['progress-bar', 'bg-primary' => $isActive, 'bg-success' => ! $isActive])
                                                 role="progressbar"
                                                 style="width: {{ $sharePct }}%;"
@@ -241,10 +240,10 @@
         <div class="card h-100">
             <div class="card-header d-flex align-items-center gap-2">
                 <x-firewall::icon-tile icon="ph-chart-pie-slice" size="sm" tone="danger" />
-                <h2 class="card-title mb-0">Distribution</h2>
+                <h2 class="card-title mb-0">{{ larafire_t('Distribution') }}</h2>
             </div>
             <div class="card-body">
-                <div class="text-muted small mb-2">Rules by detector group</div>
+                <div class="text-muted small mb-2">{{ larafire_t('Rules by detector group') }}</div>
                 <div id="firewall-rules-group-chart" style="height: 280px;"></div>
             </div>
         </div>
@@ -254,25 +253,25 @@
 {{-- Filters + table --}}
 <x-search-card>
     <div class="{{ larafire_col(3) }}">
-        {!! \Larafire\Support\Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'Name or pattern…']) !!}
+        {!! \Larafire\Support\Form::label('search', larafire_t('Search'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => larafire_t('Name or pattern…')]) !!}
     </div>
     <div class="{{ larafire_col(3) }}">
-        {!! \Larafire\Support\Form::label('group', 'Group', ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::select('group', ['' => 'All'] + $ruleLabels, request('group'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('group', larafire_t('Group'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('group', ['' => larafire_t('All')] + $ruleLabels, request('group'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! \Larafire\Support\Form::label('action', 'Action', ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::select('action', ['' => 'All', 'block' => 'Block', 'allow' => 'Allow'], request('action'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('action', larafire_t('Action'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('action', ['' => larafire_t('All'), 'block' => larafire_t('Block'), 'allow' => larafire_t('Allow')], request('action'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! \Larafire\Support\Form::label('enabled', 'Status', ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::select('enabled', ['' => 'All', '1' => 'Enabled', '0' => 'Disabled'], request('enabled'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('enabled', larafire_t('Status'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('enabled', ['' => larafire_t('All'), '1' => larafire_t('Enabled'), '0' => larafire_t('Disabled')], request('enabled'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
 </x-search-card>
 
 <x-table-view-pagination
-    title="Rule catalog"
+    :title="larafire_t('Rule catalog')"
     :data="$rules"
     empty-message="No rules match your filters."
     empty-icon="ph ph-magnifying-glass">
@@ -281,8 +280,8 @@
             @can('Generate Firewall Rules')
                 <form action="{{ route('admin.firewall.rules.generate-defaults') }}" method="POST" class="inline m-0">
                     @csrf
-                    <button type="submit" class="btn btn-sm btn-light" title="{{ __('firewall::ui.generate_defaults') }}">
-                        <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ __('firewall::ui.generate_defaults') }}
+                    <button type="submit" class="btn btn-sm btn-light" title="{{ larafire_t('Generate defaults') }}">
+                        <i class="{{ larafire_icon('ph-magic-wand') }}"></i>{{ larafire_t('Generate defaults') }}
                     </button>
                 </form>
             @endcan
@@ -290,7 +289,7 @@
                 <x-table-action
                     :href="route('admin.firewall.rules.create')"
                     icon="ph ph-plus"
-                    :title="__('firewall::ui.add_rule')" />
+                    :title="larafire_t('Add rule')" />
             @endcan
         </x-table-actions>
     </x-slot>
@@ -298,13 +297,14 @@
     <thead>
         <tr>
             <th>#</th>
-            <th>Group</th>
-            <th>Name</th>
-            <th>Action</th>
-            <th>Match</th>
-            <th>Pattern</th>
-            <th>Status</th>
-            <th class="text-end">{{ __('firewall::ui.actions') }}</th>
+            <th>{{ larafire_t('Group') }}</th>
+            <th>{{ larafire_t('Name') }}</th>
+            <th>{{ larafire_t('Action') }}</th>
+            <th>{{ larafire_t('Match') }}</th>
+            <th>{{ larafire_t('Pattern') }}</th>
+            <th>{{ larafire_t('Channels') }}</th>
+            <th>{{ larafire_t('Status') }}</th>
+            <th class="text-end">{{ larafire_t('Actions') }}</th>
         </tr>
     </thead>
     <tbody>
@@ -320,16 +320,16 @@
                 <td>
                     <div class="fw-semibold">{{ $rule->name }}</div>
                     @if ($rule->is_default)
-                        <span class="badge bg-light text-muted border">Default</span>
+                        <span class="badge bg-light text-muted border">{{ larafire_t('Default') }}</span>
                     @else
-                        <span class="badge bg-info-subtle text-info border border-info-subtle">Custom</span>
+                        <span class="badge bg-info-subtle text-info border border-info-subtle">{{ larafire_t('Custom') }}</span>
                     @endif
                 </td>
                 <td>
                     @if ($rule->action === 'allow')
-                        <span class="badge bg-success-subtle text-success border border-success-subtle">Allow</span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">{{ larafire_t('Allow') }}</span>
                     @else
-                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Block</span>
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ larafire_t('Block') }}</span>
                     @endif
                 </td>
                 <td>
@@ -337,6 +337,15 @@
                 </td>
                 <td>
                     <code class="small">{{ \Illuminate\Support\Str::limit($rule->pattern, 56) }}</code>
+                </td>
+                <td>
+                    @if ($rule->channelList())
+                        @foreach ($rule->channelList() as $ruleChannel)
+                            <span class="badge bg-info-subtle text-info border border-info-subtle">{{ larafire_t($ruleChannel === 'api' ? 'API' : ucfirst($ruleChannel)) }}</span>
+                        @endforeach
+                    @else
+                        <span class="badge bg-secondary-subtle text-secondary border">{{ larafire_t('All') }}</span>
+                    @endif
                 </td>
                 <td class="firewall-rule-status">
                     <x-status-badge :active="(bool) $rule->is_enabled" />
@@ -352,14 +361,14 @@
                                 <span class="firewall-rule-toggle-label">{{ $rule->is_enabled ? 'Disable' : 'Enable' }}</span>
                             </button>
                             <x-dropdown-link :url="route('admin.firewall.rules.edit', $rule)">
-                                <i class="{{ larafire_icon('ph-pencil-simple') }} me-2"></i>{{ __('firewall::ui.edit') }}
+                                <i class="{{ larafire_icon('ph-pencil-simple') }} me-2"></i>{{ larafire_t('Edit') }}
                             </x-dropdown-link>
                         @endcan
                         @can('Delete Firewall Rule')
                             <button type="button" class="dropdown-item text-danger swal-delete"
                                 data-url="{{ route('admin.firewall.rules.destroy', $rule) }}"
-                                data-text="Delete this firewall rule?">
-                                <i class="{{ larafire_icon('ph-trash') }} me-2"></i>{{ __('firewall::ui.delete') }}
+                                data-text="{{ larafire_t('Delete this firewall rule?') }}">
+                                <i class="{{ larafire_icon('ph-trash') }} me-2"></i>{{ larafire_t('Delete') }}
                             </button>
                         @endcan
                     </x-dropdown-menu>
@@ -378,8 +387,8 @@
 document.addEventListener('DOMContentLoaded', function () {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-    const enabledBadge = () => `<span class="badge border bg-success-subtle text-success border-success-subtle">{{ __('firewall::ui.enabled') }}</span>`;
-    const disabledBadge = () => `<span class="badge border bg-secondary-subtle text-secondary">{{ __('firewall::ui.disabled') }}</span>`;
+    const enabledBadge = () => `<span class="badge border bg-success-subtle text-success border-success-subtle">{{ larafire_t('Enabled') }}</span>`;
+    const disabledBadge = () => `<span class="badge border bg-secondary-subtle text-secondary">{{ larafire_t('Disabled') }}</span>`;
 
     document.addEventListener('click', async function (event) {
         const button = event.target.closest('.firewall-rule-toggle');
@@ -417,7 +426,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const payload = await response.json();
             if (! response.ok || ! payload.success) {
-                throw new Error(payload.message || 'Unable to update rule.');
+                throw new Error(payload.message || @json(larafire_t('Unable to update rule.')));
             }
 
             const enabled = !! payload.is_enabled;
@@ -445,9 +454,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 window.bootstrap.Dropdown.getOrCreateInstance(dropdownToggle).hide();
             }
 
-            window.toast?.('success', 'Success', payload.message);
+            window.toast?.('success', @json(larafire_t('Success')), payload.message);
         } catch (error) {
-            window.toast?.('error', 'Error', error.message || 'Unable to update rule.');
+            window.toast?.('error', @json(larafire_t('Error')), error.message || @json(larafire_t('Unable to update rule.')));
         } finally {
             button.dataset.loading = '0';
             button.classList.remove('disabled');

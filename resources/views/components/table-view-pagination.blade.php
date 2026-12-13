@@ -6,7 +6,7 @@
 ])
 
 @php
-    $emptyMessage = $emptyMessage ?? __('firewall::ui.no_records');
+    $emptyMessage = $emptyMessage ?? larafire_t('No records found.');
     $isPaginator = isset($data) && method_exists($data, 'total');
     $hasRows = isset($data) && ($isPaginator ? $data->total() > 0 : count($data) > 0);
     $totalCount = isset($data) ? ($isPaginator ? $data->total() : count($data)) : 0;

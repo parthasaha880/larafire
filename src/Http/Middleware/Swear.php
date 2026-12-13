@@ -10,7 +10,7 @@ class Swear extends AbstractFirewallMiddleware
 
     protected function attackDetected(Request $request): bool
     {
-        $words = array_filter(array_map('strtolower', (array) ($this->config->middleware($this->middleware)['words'] ?? [])));
+        $words = array_filter(array_map('strtolower', (array) ($this->ruleConfig()['words'] ?? [])));
         if ($words === []) {
             return false;
         }

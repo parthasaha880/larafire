@@ -11,7 +11,7 @@ class Url extends AbstractFirewallMiddleware
     protected function attackDetected(Request $request): bool
     {
         $path = trim($request->path(), '/');
-        $config = $this->config->middleware($this->middleware);
+        $config = $this->ruleConfig();
         $suspicious = (array) ($config['suspicious'] ?? []);
 
         if ($suspicious === []) {

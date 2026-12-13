@@ -33,6 +33,7 @@ class FirewallRule extends Model
         'action',
         'match_type',
         'pattern',
+        'channels',
         'is_enabled',
         'is_default',
         'sort_order',
@@ -45,6 +46,7 @@ class FirewallRule extends Model
     protected function casts(): array
     {
         return [
+            'channels' => 'array',
             'is_enabled' => 'boolean',
             'is_default' => 'boolean',
             'sort_order' => 'integer',
@@ -78,7 +80,7 @@ class FirewallRule extends Model
     }
 
     /**
-     * @return array<string, list<array{action: string, match_type: string, pattern: string, name: string}>>
+     * @return array<string, list<array{action: string, match_type: string, pattern: string, name: string, channels: ?list<string>}>>
      */
     public static function cachedEnabledByGroup(): array
     {
@@ -89,18 +91,44 @@ class FirewallRule extends Model
                 ->enabled()
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->get(['group', 'action', 'match_type', 'pattern', 'name'])
+                ->get(['group', 'action', 'match_type', 'pattern', 'name', 'channels'])
                 ->each(function (self $rule) use (&$grouped): void {
                     $grouped[$rule->group][] = [
                         'action' => $rule->action,
                         'match_type' => $rule->match_type,
                         'pattern' => $rule->pattern,
                         'name' => $rule->name,
+                        'channels' => $rule->channelList(),
                     ];
                 });
 
             return $grouped;
         });
+    }
+
+    /**
+     * The channels this rule is limited to, lower-case; null when it applies to every channel.
+     *
+     * @return list<string>|null
+     */
+    public function channelList(): ?array
+    {
+        $channels = array_values(array_unique(array_filter(array_map(
+            static fn ($c): string => strtolower(trim((string) $c)),
+            (array) ($this->channels ?? [])
+        ))));
+
+        return $channels === [] ? null : $channels;
+    }
+
+    /**
+     * @param  array{channels?: ?list<string>}  $rule  a cached rule row
+     */
+    public static function rowAppliesTo(array $rule, ?string $channel): bool
+    {
+        $channels = $rule['channels'] ?? null;
+
+        return $channel === null || $channels === null || $channels === [] || in_array(strtolower($channel), $channels, true);
     }
 
     public static function forgetCache(): void

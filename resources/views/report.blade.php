@@ -1,7 +1,7 @@
 @extends('firewall::layouts.master')
 
 @section('breadcrumb')
-<span class="breadcrumb-item active">{{ __('firewall::menu.firewall_report') }}</span>
+<span class="breadcrumb-item active">{{ larafire_t('Report') }}</span>
 @endsection
 
 @section('content')
@@ -12,22 +12,22 @@
 <div class="lf-report-header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
     <div class="d-flex align-items-center gap-3 min-w-0">
         @if ($lfLogo = larafire_logo_src())
-            <img src="{{ $lfLogo }}" alt="LaraFire" class="lf-report-logo flex-shrink-0" width="200" height="66">
+            <img src="{{ $lfLogo }}" alt="{{ larafire_t('LaraFire') }}" class="lf-report-logo flex-shrink-0" width="200" height="66">
         @endif
         <div class="min-w-0">
-            <h5 class="mb-0 fw-bold lh-sm">Firewall Report</h5>
-            <div class="text-muted fs-xs mt-1">Security summary for the selected period</div>
+            <h5 class="mb-0 fw-bold lh-sm">{{ larafire_t('Firewall Report') }}</h5>
+            <div class="text-muted fs-xs mt-1">{{ larafire_t('Security summary for the selected period') }}</div>
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-light">
-            <i class="{{ larafire_icon('ph-gear') }}"></i> Settings
+            <i class="{{ larafire_icon('ph-gear') }}"></i> {{ larafire_t('Settings') }}
         </a>
         <a href="{{ route('admin.firewall.report.print', ['days' => $report['period_days']]) }}" target="_blank" class="btn btn-sm btn-light">
-            <i class="{{ larafire_icon('ph-printer') }}"></i> Print
+            <i class="{{ larafire_icon('ph-printer') }}"></i> {{ larafire_t('Print') }}
         </a>
         <a href="{{ route('admin.firewall.report.pdf', ['days' => $report['period_days']]) }}" class="btn btn-sm btn-light">
-            <i class="{{ larafire_icon('ph-file-pdf') }}"></i> PDF
+            <i class="{{ larafire_icon('ph-file-pdf') }}"></i> {{ larafire_t('PDF') }}
         </a>
         @can('Edit Firewall Settings')
             <button type="button"
@@ -35,7 +35,7 @@
                 data-bs-toggle="modal"
                 data-bs-target="#firewall-send-report-modal"
                 @disabled($recipients === [])>
-                <i class="{{ larafire_icon('ph-paper-plane-tilt') }}"></i> Send now
+                <i class="{{ larafire_icon('ph-paper-plane-tilt') }}"></i> {{ larafire_t('Send now') }}
             </button>
         @endcan
     </div>
@@ -66,14 +66,14 @@
             <form method="GET" action="{{ route('admin.firewall.report.show') }}"
                   class="d-inline-flex inline-flex flex-row flex-wrap align-items-end items-end gap-2">
                 <div style="width: 7.5rem;">
-                    {!! \Larafire\Support\Form::label('days', 'Period (days)', ['class' => 'form-label fs-sm mb-1']) !!}
+                    {!! \Larafire\Support\Form::label('days', larafire_t('Period (days)'), ['class' => 'form-label fs-sm mb-1']) !!}
                     {!! \Larafire\Support\Form::number('days', $report['period_days'], ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90, 'style' => 'width:100%;']) !!}
                 </div>
-                <button type="submit" class="btn btn-sm btn-light border">Refresh</button>
+                <button type="submit" class="btn btn-sm btn-light border">{{ larafire_t('Refresh') }}</button>
             </form>
             <div class="ms-auto ml-auto fs-xs text-muted">
                 {{ $report['from']->format('M j, Y') }} – {{ $report['to']->format('M j, Y') }}
-                · Generated {{ $report['generated_at']->diffForHumans() }}
+                · {{ larafire_t('Generated :time', ['time' => $report['generated_at']->diffForHumans()]) }}
             </div>
         </div>
     </div>
@@ -81,17 +81,17 @@
 
 <div class="{{ larafire_grid() }} mb-3">
     <div class="{{ larafire_col(3, 3) }}">
-        <x-stat-card label="Attacks" :value="locale_number($totals['attacks'])" :icon="larafire_icon('ph-warning-octagon')" color="danger" />
+        <x-stat-card :label="larafire_t('Attacks')" :value="locale_number($totals['attacks'])" :icon="larafire_icon('ph-warning-octagon')" color="danger" />
     </div>
     <div class="{{ larafire_col(3, 3) }}">
-        <x-stat-card label="Blocked IPs" :value="locale_number($totals['blacklist'])" :icon="larafire_icon('ph-prohibit')" color="warning" />
+        <x-stat-card :label="larafire_t('Blocked IPs')" :value="locale_number($totals['blacklist'])" :icon="larafire_icon('ph-prohibit')" color="warning" />
     </div>
     <div class="{{ larafire_col(3, 3) }}">
-        <x-stat-card label="High severity" :value="locale_number($totals['high'])" :icon="larafire_icon('ph-shield-warning')" color="info" />
+        <x-stat-card :label="larafire_t('High severity')" :value="locale_number($totals['high'])" :icon="larafire_icon('ph-shield-warning')" color="info" />
     </div>
     <div class="{{ larafire_col(3, 3) }}">
         <x-stat-card
-            label="WAF status"
+            :label="larafire_t('WAF status')"
             :value="$totals['waf_enabled'] ? 'On' : 'Off'"
             :icon="larafire_icon('ph-shield-check')"
             :color="$totals['waf_enabled'] ? 'success' : 'danger'" />
@@ -101,8 +101,8 @@
 @if (! empty($report['highlights']))
 <div class="card mb-3">
     <div class="card-header bg-transparent py-3">
-        <div class="fw-semibold card-title mb-0">Highlighted facts</div>
-        <div class="fs-xs text-muted">Executive takeaways for this reporting window</div>
+        <div class="fw-semibold card-title mb-0">{{ larafire_t('Highlighted facts') }}</div>
+        <div class="fs-xs text-muted">{{ larafire_t('Executive takeaways for this reporting window') }}</div>
     </div>
     <div class="card-body">
         <div class="d-flex flex flex-wrap gap-3" style="display:flex;flex-wrap:wrap;gap:.75rem;">
@@ -145,16 +145,16 @@
     <div class="{{ larafire_col(12, 6) }}">
         <div class="card h-100">
             <div class="card-header bg-transparent py-3">
-                <div class="fw-semibold">Top rules</div>
-                <div class="fs-xs text-muted">Most triggered detectors</div>
+                <div class="fw-semibold">{{ larafire_t('Top rules') }}</div>
+                <div class="fs-xs text-muted">{{ larafire_t('Most triggered detectors') }}</div>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th class="ps-3">Rule</th>
-                                <th class="pe-3 text-end">Hits</th>
+                                <th class="ps-3">{{ larafire_t('Rule') }}</th>
+                                <th class="pe-3 text-end">{{ larafire_t('Hits') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -164,7 +164,7 @@
                                 <td class="pe-3 text-end"><span class="badge bg-secondary-subtle text-secondary">{{ locale_number($row['hits']) }}</span></td>
                             </tr>
                             @empty
-                            <tr><td colspan="2" class="text-muted text-center py-4">No attacks in this period.</td></tr>
+                            <tr><td colspan="2" class="text-muted text-center py-4">{{ larafire_t('No attacks in this period.') }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -175,16 +175,16 @@
     <div class="{{ larafire_col(12, 6) }}">
         <div class="card h-100">
             <div class="card-header bg-transparent py-3">
-                <div class="fw-semibold">Top attacking IPs</div>
-                <div class="fs-xs text-muted">Highest hit volume</div>
+                <div class="fw-semibold">{{ larafire_t('Top attacking IPs') }}</div>
+                <div class="fs-xs text-muted">{{ larafire_t('Highest hit volume') }}</div>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th class="ps-3">IP</th>
-                                <th class="pe-3 text-end">Hits</th>
+                                <th class="ps-3">{{ larafire_t('IP') }}</th>
+                                <th class="pe-3 text-end">{{ larafire_t('Hits') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -194,7 +194,7 @@
                                 <td class="pe-3 text-end"><span class="badge bg-danger-subtle text-danger">{{ locale_number($row['hits']) }}</span></td>
                             </tr>
                             @empty
-                            <tr><td colspan="2" class="text-muted text-center py-4">No attacking IPs.</td></tr>
+                            <tr><td colspan="2" class="text-muted text-center py-4">{{ larafire_t('No attacking IPs.') }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -207,23 +207,23 @@
 <div class="card">
     <div class="card-header bg-transparent py-3">
         <div>
-            <div class="fw-semibold card-title mb-0">Recent attacks</div>
-            <div class="fs-xs text-muted">Latest blocked requests in this period</div>
+            <div class="fw-semibold card-title mb-0">{{ larafire_t('Recent attacks') }}</div>
+            <div class="fs-xs text-muted">{{ larafire_t('Latest blocked requests in this period') }}</div>
         </div>
         @can('View Firewall Logs')
-            <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border ms-auto ml-auto">All logs</a>
+            <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border ms-auto ml-auto">{{ larafire_t('All logs') }}</a>
         @endcan
     </div>
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th class="ps-3">Time</th>
-                    <th>IP</th>
-                    <th>Channel</th>
-                    <th>Rule</th>
-                    <th>Level</th>
-                    <th class="pe-3">URL</th>
+                    <th class="ps-3">{{ larafire_t('Time') }}</th>
+                    <th>{{ larafire_t('IP') }}</th>
+                    <th>{{ larafire_t('Channel') }}</th>
+                    <th>{{ larafire_t('Rule') }}</th>
+                    <th>{{ larafire_t('Level') }}</th>
+                    <th class="pe-3">{{ larafire_t('URL') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -243,7 +243,7 @@
                     <td class="pe-3 small"><x-truncated-text :text="$log->url" :limit="48" /></td>
                 </tr>
                 @empty
-                <tr><td colspan="6" class="text-center text-muted py-4">No attacks logged for this period.</td></tr>
+                <tr><td colspan="6" class="text-center text-muted py-4">{{ larafire_t('No attacks logged for this period.') }}</td></tr>
                 @endforelse
             </tbody>
         </table>

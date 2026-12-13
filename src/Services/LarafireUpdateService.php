@@ -176,7 +176,7 @@ final class LarafireUpdateService
         $current = LarafireVersion::current();
         $checks = [];
         $add = function (string $label, bool $ok, string $detail, string $level = '') use (&$checks): void {
-            $checks[] = ['label' => $label, 'ok' => $ok, 'level' => $level ?: ($ok ? 'ok' : 'error'), 'detail' => $detail];
+            $checks[] = ['label' => larafire_t($label), 'ok' => $ok, 'level' => $level ?: ($ok ? 'ok' : 'error'), 'detail' => $detail];
         };
 
         $add('Newer release', version_compare($target, $current, '>'),
@@ -276,23 +276,25 @@ final class LarafireUpdateService
         $publishedViews = function_exists('resource_path') && is_dir(resource_path('views/vendor/firewall'));
 
         $items = [
-            ['icon' => 'ph-package', 'title' => "LaraFire package v{$status['current']} → v{$target}",
-                'detail' => 'Downloaded from Packagist with Composer. Packages LaraFire depends on may update too.'],
+            ['icon' => 'ph-package', 'title' => larafire_t('LaraFire package v:from → v:to', ['from' => $status['current'], 'to' => $target]),
+                'detail' => larafire_t('Downloaded from Packagist with Composer. Packages LaraFire depends on may update too.')],
             ['icon' => 'ph-file-code', 'title' => 'composer.json & composer.lock',
-                'detail' => 'The LaraFire version constraint is raised to ^'.$target.' (future '.strtok((string) $target, '.').'.x releases stay allowed).'],
-            ['icon' => 'ph-database', 'title' => 'Database',
-                'detail' => 'Runs new LaraFire migrations only. Your app\'s own migrations are not touched.'],
-            ['icon' => 'ph-gear', 'title' => 'Your settings are kept',
-                'detail' => 'Profile, rules, channels, IP lists and notifications carry over; new options get safe defaults.'],
-            ['icon' => 'ph-archive', 'title' => 'Temporary backup first',
-                'detail' => 'Settings, rules, composer files'.($published ? ' and config/firewall.php' : '').' are backed up and restored automatically if anything fails.'],
-            ['icon' => 'ph-broom', 'title' => 'Caches',
-                'detail' => 'Compiled views are cleared; config and route caches are rebuilt if you use them.'],
+                'detail' => larafire_t('The LaraFire version constraint is raised to ^:version (future :major.x releases stay allowed).', ['version' => $target, 'major' => strtok((string) $target, '.')])],
+            ['icon' => 'ph-database', 'title' => larafire_t('Database'),
+                'detail' => larafire_t('Runs new LaraFire migrations only. Your app\'s own migrations are not touched.')],
+            ['icon' => 'ph-gear', 'title' => larafire_t('Your settings are kept'),
+                'detail' => larafire_t('Profile, rules, channels, IP lists and notifications carry over; new options get safe defaults.')],
+            ['icon' => 'ph-archive', 'title' => larafire_t('Temporary backup first'),
+                'detail' => $published
+                    ? larafire_t('Settings, rules, composer files and config/firewall.php are backed up and restored automatically if anything fails.')
+                    : larafire_t('Settings, rules, composer files are backed up and restored automatically if anything fails.')],
+            ['icon' => 'ph-broom', 'title' => larafire_t('Caches'),
+                'detail' => larafire_t('Compiled views are cleared; config and route caches are rebuilt if you use them.')],
         ];
 
         if ($publishedViews) {
-            $items[] = ['icon' => 'ph-warning', 'title' => 'Published views are not overwritten',
-                'detail' => 'resources/views/vendor/firewall overrides the new UI. Re-publish them after the update to get UI changes.'];
+            $items[] = ['icon' => 'ph-warning', 'title' => larafire_t('Published views are not overwritten'),
+                'detail' => larafire_t('resources/views/vendor/firewall overrides the new UI. Re-publish them after the update to get UI changes.')];
         }
 
         return $items;
@@ -1250,7 +1252,7 @@ final class LarafireUpdateService
         $steps = [];
 
         foreach (self::STEPS as $key => $label) {
-            $steps[] = ['key' => $key, 'label' => $label] + ($state['steps'][$key] ?? ['status' => 'pending', 'message' => null]);
+            $steps[] = ['key' => $key, 'label' => larafire_t($label)] + ($state['steps'][$key] ?? ['status' => 'pending', 'message' => null]);
         }
 
         $done = count(array_filter($steps, fn ($s) => $s['status'] === 'done'));

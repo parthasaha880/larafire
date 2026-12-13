@@ -6,10 +6,10 @@
 
 @endphp
 
-<x-form-section title="Protection profile" :icon="larafire_icon('ph-shield-checkered')">
-    <p class="text-muted fs-sm mb-3">Choose a protection profile for your application.</p>
+<x-form-section :title="larafire_t('Protection profile')" :icon="larafire_icon('ph-shield-checkered')">
+    <p class="text-muted fs-sm mb-3">{{ larafire_t('Choose a protection profile for your application.') }}</p>
 
-    <div class="{{ larafire_grid() }} lf-profiles" role="radiogroup" aria-label="Protection profile">
+    <div class="{{ larafire_grid() }} lf-profiles" role="radiogroup" aria-label="{{ larafire_t('Protection profile') }}">
         @foreach ($profiles as $key => $meta)
             <div class="{{ larafire_col(3) }}">
                 <label class="lf-profile border rounded p-3 h-100 w-100 d-block mb-0 {{ $activeProfile === $key ? 'is-active' : '' }}"
@@ -22,7 +22,7 @@
                                 <i class="{{ larafire_icon($meta['icon']) }}"></i>
                                 {{ $meta['label'] }}
                                 @if ($key === \Larafire\Support\ProtectionProfiles::DEFAULT)
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis ms-auto fw-normal">Default</span>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis ms-auto fw-normal">{{ larafire_t('Default') }}</span>
                                 @endif
                             </div>
                             <div class="fs-sm">{{ $meta['tagline'] }}</div>
@@ -39,7 +39,7 @@
 
     <details class="mt-3">
         <summary class="fw-semibold fs-sm" style="cursor:pointer">
-            <i class="{{ larafire_icon('ph-table') }} me-1"></i> Compare profiles
+            <i class="{{ larafire_icon('ph-table') }} me-1"></i> {{ larafire_t('Compare profiles') }}
         </summary>
 
         <div class="mt-2">

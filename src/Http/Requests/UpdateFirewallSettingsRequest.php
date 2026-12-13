@@ -22,6 +22,7 @@ class UpdateFirewallSettingsRequest extends FormRequest
     {
         return [
             'enabled' => ['required', 'boolean'],
+            'locale' => ['nullable', Rule::in(array_merge(['auto'], array_keys(\Larafire\Support\Languages::ALL)))],
             'profile' => ['required', Rule::in(ProtectionProfiles::keys())],
             'notify_mail' => ['nullable', 'boolean'],
             'notify_mail_to' => ['nullable', 'string', 'max:1000'],
@@ -52,9 +53,9 @@ class UpdateFirewallSettingsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'enabled.required' => 'Firewall enabled state is required.',
-            'profile.in' => 'Choose Basic, Standard, Advanced or Custom protection.',
-            'country_mode.in' => 'Country mode must be disabled, blocklist, or allowlist.',
+            'enabled.required' => larafire_t('Firewall enabled state is required.'),
+            'profile.in' => larafire_t('Choose Basic, Standard, Advanced or Custom protection.'),
+            'country_mode.in' => larafire_t('Country mode must be disabled, blocklist, or allowlist.'),
         ];
     }
 

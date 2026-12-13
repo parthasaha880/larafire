@@ -15,7 +15,7 @@ class Bot extends AbstractFirewallMiddleware
             return false;
         }
 
-        $config = $this->config->middleware($this->middleware);
+        $config = $this->ruleConfig();
         $crawlers = (array) ($config['crawlers'] ?? []);
         $block = (array) ($crawlers['block'] ?? []);
         $allow = (array) ($crawlers['allow'] ?? []);

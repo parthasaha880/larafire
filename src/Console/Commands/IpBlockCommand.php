@@ -46,7 +46,7 @@ class IpBlockCommand extends Command
                 return self::FAILURE;
             }
 
-            FirewallIp::query()->whitelist()->where('ip', $ip)->delete();
+            FirewallIp::query()->whitelist()->where('ip', $ip)->get()->each->delete(); // each one logged in the IP history
             $this->components->twoColumnDetail('Whitelist', 'removed');
         }
 

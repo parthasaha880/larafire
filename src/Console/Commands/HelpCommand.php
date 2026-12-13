@@ -33,7 +33,7 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('larafire:stop', 'Turn the firewall off (--force skips the production prompt)');
         $this->components->twoColumnDetail('larafire:restart', 'Clear settings/rules/IP caches and turn it on');
         $this->components->twoColumnDetail('larafire:dashboard', 'Dashboard summary + Firewall Health (--json)');
-        $this->components->twoColumnDetail('larafire:ipallow {ip}', 'Whitelist an IP (--reason=)');
+        $this->components->twoColumnDetail('larafire:ipallow {ip}', 'Whitelist an IP (--hours=, --reason=)');
         $this->components->twoColumnDetail('larafire:ipblock {ip}', 'Block an IP (--hours=, --reason=, --force)');
         $this->components->twoColumnDetail('larafire:ipunblock {ip}', 'Remove an IP from the blocklist');
         $this->components->twoColumnDetail('larafire:ipsearch {ip}', 'Is an IP allowed, blocked or not listed?');
@@ -43,7 +43,7 @@ class HelpCommand extends Command
         $this->line('<fg=cyan;options=bold>Install options</>');
         $this->components->twoColumnDetail('--flavor=', 'auto | laravel | go | rust');
         $this->components->twoColumnDetail('--frontend=', 'auto | blade | vue | react | api');
-        $this->components->twoColumnDetail('--locales=', 'en | en,bn (English always included)');
+        $this->components->twoColumnDetail('--locales=', 'Admin language, e.g. bn or zh-CN (20 languages; change later in Settings)');
         $this->components->twoColumnDetail('--no-migrate', 'Skip migrations');
         $this->components->twoColumnDetail('--skip-foundation', 'Skip Modules/Firewall bridge');
         $this->components->twoColumnDetail('--force', 'Overwrite published files / stubs');

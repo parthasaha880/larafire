@@ -82,6 +82,7 @@ class FirewallSettingsController extends Controller
             'updatePlan' => $updatePlan,
             'updateProgress' => $updateProgress,
             'enabled' => $config->enabled(),
+            'localeSetting' => (string) (data_get(FirewallSetting::getValue('locale'), 'value') ?: config('firewall.languages.default', 'en')),
             'profile' => $config->profile(),
             'profiles' => ProtectionProfiles::all(),
             'customRules' => $customRules,
@@ -118,6 +119,11 @@ class FirewallSettingsController extends Controller
         $middlewareInput = (array) ($data['middleware'] ?? []);
 
         FirewallSetting::putValue('enabled', ['value' => (bool) $data['enabled']]);
+
+        if (! empty($data['locale'])) {
+            FirewallSetting::putValue('locale', ['value' => (string) $data['locale']]);
+            app()->forgetInstance('larafire.locale');
+        }
 
         $channelInput = (array) ($data['channels'] ?? []);
         $channels = [];
@@ -193,7 +199,7 @@ class FirewallSettingsController extends Controller
 
         return redirect()
             ->route('admin.firewall.settings.index')
-            ->with('success', 'Firewall settings updated.');
+            ->with('success', larafire_t('Firewall settings updated.'));
     }
 
     /**

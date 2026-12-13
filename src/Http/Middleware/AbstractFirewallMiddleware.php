@@ -28,6 +28,7 @@ abstract class AbstractFirewallMiddleware
         }
 
         $channel = $this->resolveChannelName($request);
+        $this->channel = $channel;
 
         if (! $this->config->channelEnabled($channel)) {
             return $next($request);
@@ -63,6 +64,20 @@ abstract class AbstractFirewallMiddleware
 
     abstract protected function attackDetected(Request $request): bool;
 
+    /** Channel of the request being checked (web, mobile, api or a custom one). */
+    protected ?string $channel = null;
+
+    /**
+     * This detector's settings with the DB rules that apply to the current request's channel
+     * (rules for every channel + rules limited to this one).
+     *
+     * @return array<string, mixed>
+     */
+    protected function ruleConfig(): array
+    {
+        return $this->config->middleware($this->middleware, $this->channel);
+    }
+
     protected function resolveChannelName(Request $request): string
     {
         try {
@@ -82,7 +97,7 @@ abstract class AbstractFirewallMiddleware
 
     protected function methodAllowed(Request $request): bool
     {
-        $methods = (array) ($this->config->middleware($this->middleware)['methods'] ?? ['*']);
+        $methods = (array) ($this->ruleConfig()['methods'] ?? ['*']);
 
         if (in_array('*', $methods, true) || in_array('all', $methods, true)) {
             return true;
@@ -111,7 +126,7 @@ abstract class AbstractFirewallMiddleware
      */
     protected function inspectableValues(Request $request): array
     {
-        $except = (array) ($this->config->middleware($this->middleware)['except_inputs'] ?? []);
+        $except = (array) ($this->ruleConfig()['except_inputs'] ?? []);
         $values = [];
 
         foreach ($request->all() as $key => $value) {

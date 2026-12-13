@@ -60,7 +60,7 @@ class TopIpsCommand extends Command
             ->map(fn ($group) => $group->sortByDesc('hits')->first()?->middleware);
 
         $blocked = FirewallIp::query()->activeBlacklist()->whereIn('ip', $ips)->pluck('ip')->flip();
-        $allowed = FirewallIp::query()->whitelist()->whereIn('ip', $ips)->pluck('ip')->flip();
+        $allowed = FirewallIp::query()->activeWhitelist()->whereIn('ip', $ips)->pluck('ip')->flip();
         $fromEnv = array_flip($config->configWhitelist());
 
         $this->newLine();

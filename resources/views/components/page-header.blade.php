@@ -25,7 +25,7 @@
             @endif
             @if ($backUrl)
                 <a href="{{ $backUrl }}" class="small text-decoration-none mt-1 d-inline-block">
-                    ← {{ $backLabel ?? __('firewall::ui.back_to_list') }}
+                    ← {{ $backLabel ?? larafire_t('Back to list') }}
                 </a>
             @endif
         </div>

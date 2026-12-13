@@ -4,44 +4,44 @@
     $updateProgress = $updateProgress ?? ['status' => 'idle'];
     $checkedAt = ! empty($update['checked_at']) ? \Illuminate\Support\Carbon::parse($update['checked_at'])->diffForHumans() : null;
     $blockedReason = match (true) {
-        ! empty($update['dev_install']) => 'LaraFire is installed from a local path or dev branch — update it with git.',
-        empty($update['web_update']) => 'In-app updates are disabled (FIREWALL_WEB_UPDATE=false). Run php artisan larafire:update on the server.',
+        ! empty($update['dev_install']) => larafire_t('LaraFire is installed from a local path or dev branch — update it with git.'),
+        empty($update['web_update']) => larafire_t('In-app updates are disabled (FIREWALL_WEB_UPDATE=false). Run php artisan larafire:update on the server.'),
         ! empty($update['available']) && ! ($update['compatibility']['applicable'] ?? true)
-            => 'v'.$update['latest'].' can\'t be installed on this project: '.($update['compatibility']['reason'] ?? ''),
+            => larafire_t('v:version can\'t be installed on this project: :reason', ['version' => $update['latest'], 'reason' => $update['compatibility']['reason'] ?? '']),
         default => null,
     };
 @endphp
 
 <div id="larafire-updates" style="scroll-margin-top:80px">
-<x-form-section title="Updates" :icon="larafire_icon('ph-arrow-circle-up')">
+<x-form-section :title="larafire_t('Updates')" :icon="larafire_icon('ph-arrow-circle-up')">
     <div class="d-flex flex-wrap align-items-center gap-3">
         <div class="flex-grow-1 min-w-0">
             <div class="fw-semibold">
-                LaraFire <span id="lf-up-current">v{{ $update['current'] ?? '' }}</span>
+                {{ larafire_t('LaraFire') }} <span id="lf-up-current">v{{ $update['current'] ?? '' }}</span>
                 <span id="lf-up-badge" class="badge ms-1 {{ ! empty($update['available']) ? 'bg-info' : 'bg-success' }} {{ empty($update['latest']) ? 'd-none' : '' }}">
-                    {{ ! empty($update['available']) ? 'v'.$update['latest'].' available' : 'Up to date' }}
+                    {{ ! empty($update['available']) ? larafire_t('v:version available', ['version' => $update['latest']]) : larafire_t('Up to date') }}
                 </span>
             </div>
             <div class="fs-sm text-muted" id="lf-up-meta">
                 @if (! empty($update['error']))
                     <span class="text-danger">{{ $update['error'] }}</span>
                 @elseif ($checkedAt)
-                    Last checked {{ $checkedAt }}.
+                    {{ larafire_t('Last checked :time.', ['time' => $checkedAt]) }}
                 @else
-                    Not checked yet.
+                    {{ larafire_t('Not checked yet.') }}
                 @endif
                 @if (! empty($update['release_url']) && ! empty($update['available']))
-                    <a href="{{ $update['release_url'] }}" target="_blank" rel="noopener" id="lf-up-notes">What's new</a>
+                    <a href="{{ $update['release_url'] }}" target="_blank" rel="noopener" id="lf-up-notes">{{ larafire_t('What\'s new') }}</a>
                 @endif
             </div>
         </div>
         <div class="d-flex gap-2">
             <button type="button" class="btn btn-sm btn-light" id="lf-up-check">
-                <i class="{{ larafire_icon('ph-arrows-clockwise') }} me-1"></i> Check for updates
+                <i class="{{ larafire_icon('ph-arrows-clockwise') }} me-1"></i> {{ larafire_t('Check for updates') }}
             </button>
             <button type="button" class="btn btn-sm btn-primary {{ ! empty($update['available']) ? '' : 'd-none' }}" id="lf-up-now"
                 @disabled($blockedReason !== null)>
-                <i class="{{ larafire_icon('ph-download-simple') }} me-1"></i> Update now
+                <i class="{{ larafire_icon('ph-download-simple') }} me-1"></i> {{ larafire_t('Update now') }}
             </button>
         </div>
     </div>
@@ -53,34 +53,34 @@
 
     <div id="lf-up-failed" class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mt-3 mb-0 {{ ($updateProgress['status'] ?? '') === 'failed' ? '' : 'd-none' }}">
         <i class="{{ larafire_icon('ph-warning') }}"></i>
-        <span class="flex-grow-1">The last update did not finish. Restore the previous version and settings from the backup.</span>
-        <button type="button" class="btn btn-sm btn-warning" id="lf-up-restore">Restore now</button>
+        <span class="flex-grow-1">{{ larafire_t('The last update did not finish. Restore the previous version and settings from the backup.') }}</span>
+        <button type="button" class="btn btn-sm btn-warning" id="lf-up-restore">{{ larafire_t('Restore now') }}</button>
     </div>
 
     <div class="form-text mt-2">
-        Checks Packagist automatically every {{ (int) config('firewall.updates.check_interval_hours', 12) }}h.
-        Settings are backed up before every update and restored automatically if it fails.
-        CLI: <code>php artisan larafire:update</code>
+        {{ larafire_t('Checks Packagist automatically every :hours h.', ['hours' => (int) config('firewall.updates.check_interval_hours', 12)]) }}
+        {{ larafire_t('Settings are backed up before every update and restored automatically if it fails.') }}
+        {{ larafire_t('CLI:') }} <code>php artisan larafire:update</code>
     </div>
 </x-form-section>
 </div>
 
 {{-- Update modal: plan → progress → result --}}
 <div class="modal fade" id="lf-update-modal" tabindex="-1" aria-labelledby="lf-update-title" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content border-0 shadow-lg" style="border-radius:16px;">
             <div class="modal-header">
                 <h5 class="modal-title fw-bold" id="lf-update-title">
-                    Update LaraFire <span id="lf-up-title-versions"></span>
+                    {{ larafire_t('Update LaraFire') }} <span id="lf-up-title-versions"></span>
                 </h5>
-                <button type="button" class="btn-close" id="lf-up-close" aria-label="Close"></button>
+                <button type="button" class="btn-close" id="lf-up-close" aria-label="{{ larafire_t('Close') }}"></button>
             </div>
 
             <div class="modal-body">
                 {{-- 1. What will be updated --}}
                 <div id="lf-up-plan">
                     <div id="lf-up-plan-compat" class="mb-3"></div>
-                    <p class="fs-sm text-muted mb-3">Here's what will happen. Your site keeps running during the update.</p>
+                    <p class="fs-sm text-muted mb-3">{{ larafire_t('Here\'s what will happen. Your site keeps running during the update.') }}</p>
                     <ul class="list-unstyled mb-0" id="lf-up-plan-list">
                         @foreach ($updatePlan as $item)
                             <li class="d-flex gap-2 mb-2">
@@ -94,15 +94,15 @@
                 {{-- 2. Progress --}}
                 <div id="lf-up-progress" class="d-none">
                     <div class="d-flex justify-content-between fs-sm mb-1">
-                        <span id="lf-up-current-step">Starting…</span>
+                        <span id="lf-up-current-step">{{ larafire_t('Starting…') }}</span>
                         <span id="lf-up-percent">0%</span>
                     </div>
-                    <div class="progress mb-3" style="height:8px;" role="progressbar" aria-label="Update progress">
+                    <div class="progress mb-3" style="height:8px;" role="progressbar" aria-label="{{ larafire_t('Update progress') }}">
                         <div class="progress-bar progress-bar-striped progress-bar-animated" id="lf-up-bar" style="width:0%"></div>
                     </div>
                     <ol class="list-unstyled mb-3" id="lf-up-steps"></ol>
                     <details>
-                        <summary class="fs-sm" style="cursor:pointer">Show details</summary>
+                        <summary class="fs-sm" style="cursor:pointer">{{ larafire_t('Show details') }}</summary>
                         <pre id="lf-up-log" class="bg-body-tertiary border rounded p-2 mt-2 mb-0 fs-xs" style="max-height:220px;overflow:auto;white-space:pre-wrap;"></pre>
                     </details>
                 </div>
@@ -112,19 +112,52 @@
             </div>
 
             <div class="modal-footer">
-                <span class="fs-xs text-muted me-auto" id="lf-up-hint">Please keep this window open until the update finishes.</span>
-                <button type="button" class="btn btn-light" id="lf-up-cancel">Cancel</button>
+                <span class="fs-xs text-muted me-auto" id="lf-up-hint">{{ larafire_t('Please keep this window open until the update finishes.') }}</span>
+                <button type="button" class="btn btn-light" id="lf-up-cancel">{{ larafire_t('Cancel') }}</button>
                 <button type="button" class="btn btn-primary" id="lf-up-confirm">
-                    <i class="{{ larafire_icon('ph-download-simple') }} me-1"></i> Start update
+                    <i class="{{ larafire_icon('ph-download-simple') }} me-1"></i> {{ larafire_t('Start update') }}
                 </button>
-                <button type="button" class="btn btn-primary d-none" id="lf-up-reload">Reload page</button>
+                <button type="button" class="btn btn-primary d-none" id="lf-up-reload">{{ larafire_t('Reload page') }}</button>
             </div>
         </div>
     </div>
 </div>
 
+@php
+    $lfText = [
+        'compatPassed' => larafire_t('Compatibility check passed: v:version can be installed on this project.'),
+        'compatFailed' => larafire_t('Compatibility check failed: v:version can\'t be installed on this project.'),
+        'devInstall' => larafire_t('LaraFire is installed from a local path or dev branch — update it with git.'),
+        'webDisabled' => larafire_t('In-app updates are disabled (FIREWALL_WEB_UPDATE=false). Run php artisan larafire:update on the server.'),
+        'cantInstall' => larafire_t('v:version can\'t be installed on this project: :reason'),
+        'serverError' => larafire_t('Server error (HTTP :status)'),
+        'succeeded' => larafire_t('Update complete'),
+        'rolledBack' => larafire_t('Restored previous version'),
+        'failed' => larafire_t('Update failed'),
+        'blocked' => larafire_t('Update not applicable — nothing changed'),
+        'working' => larafire_t('Working…'),
+        'failedDot' => larafire_t('Update failed.'),
+        'successful' => larafire_t('Update successful.'),
+        'carriedOver' => larafire_t('Your settings were carried over to the new version.'),
+        'restoring' => larafire_t('Restoring previous version & settings…'),
+        'reason' => larafire_t('Reason: :reason'),
+        'notApplicable' => larafire_t('This update can\'t be applied to your project.'),
+        'nothingChanged' => larafire_t('Nothing was changed.'),
+        'nothingLost' => larafire_t('Update failed — nothing was lost.'),
+        'restoreIncomplete' => larafire_t('Update failed and automatic restore did not complete.'),
+        'runRollback' => larafire_t('Run on the server: php artisan larafire:update --rollback'),
+        'checking' => larafire_t('Checking…'),
+        'available' => larafire_t('v:version available'),
+        'upToDate' => larafire_t('Up to date'),
+        'newVersion' => larafire_t('A new version is ready.'),
+        'whatsNew' => larafire_t('What\'s new'),
+        'latest' => larafire_t('You have the latest version. Checked just now.'),
+        'couldNotStart' => larafire_t('Could not start the update.'),
+    ];
+@endphp
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const lfText = @json($lfText);
     const urls = {
         check: @json(route('admin.firewall.updates.check')),
         start: @json(route('admin.firewall.updates.start')),
@@ -160,8 +193,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const head = document.createElement('div');
             head.className = 'fw-semibold fs-sm mb-2 ' + (compat.applicable ? 'text-success' : 'text-danger');
             head.textContent = compat.applicable
-                ? 'Compatibility check passed: v' + status.latest + ' can be installed on this project.'
-                : 'Compatibility check failed: v' + status.latest + ' can\'t be installed on this project.';
+                ? lfText.compatPassed.replace(':version', status.latest)
+                : lfText.compatFailed.replace(':version', status.latest);
             box.appendChild(head);
 
             const ul = document.createElement('ul');
@@ -184,10 +217,10 @@ document.addEventListener('DOMContentLoaded', function () {
         note.classList.toggle('d-none', ! blocked);
         if (blocked) {
             note.textContent = status.dev_install
-                ? 'LaraFire is installed from a local path or dev branch — update it with git.'
+                ? lfText.devInstall
                 : (! status.web_update
-                    ? 'In-app updates are disabled (FIREWALL_WEB_UPDATE=false). Run php artisan larafire:update on the server.'
-                    : 'v' + status.latest + ' can\'t be installed on this project: ' + (compat.reason || ''));
+                    ? lfText.webDisabled
+                    : lfText.cantInstall.replace(':version', status.latest).replace(':reason', compat.reason || ''));
         }
     }
     const modalEl = $('lf-update-modal');
@@ -215,7 +248,7 @@ document.addEventListener('DOMContentLoaded', function () {
         let data = null;
         try { data = await res.json(); } catch (e) { /* non-JSON (e.g. PHP fatal) */ }
         if (! res.ok || ! data) {
-            const err = new Error((data && (data.error || data.message)) || ('Server error (HTTP ' + res.status + ')'));
+            const err = new Error((data && (data.error || data.message)) || lfText.serverError.replace(':status', res.status));
             err.progress = data && data.progress;
             throw err;
         }
@@ -268,9 +301,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         $('lf-up-current-step').textContent = current || ({
-            succeeded: 'Update complete', rolled_back: 'Restored previous version', failed: 'Update failed',
-            blocked: 'Update not applicable — nothing changed',
-        }[p.status] || 'Working…');
+            succeeded: lfText.succeeded, rolled_back: lfText.rolledBack, failed: lfText.failed,
+            blocked: lfText.blocked,
+        }[p.status] || lfText.working);
         $('lf-up-percent').textContent = (p.percent || 0) + '%';
         const bar = $('lf-up-bar');
         bar.style.width = (p.percent || 0) + '%';
@@ -323,14 +356,14 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (progress.status === 'succeeded') { break; }
                     if (progress.status === 'blocked') { stopPolling(); busy = false; return outcome(progress, null); }
                     if (progress.status === 'rolled_back' || finishesRun) { stopPolling(); busy = false; return outcome(progress, null); }
-                    throw new Error(progress.message || 'Update failed.');
+                    throw new Error(progress.message || lfText.failedDot);
                 }
             }
 
             stopPolling();
             busy = false;
-            result('success', '<strong>Update successful.</strong> ' + escapeHtml(progress.message || '')
-                + ' Your settings were carried over to the new version.');
+            result('success', '<strong>' + escapeHtml(lfText.successful) + '</strong> ' + escapeHtml(progress.message || '')
+                + ' ' + escapeHtml(lfText.carriedOver));
         } catch (e) {
             if (e.progress) { render(e.progress); }
             await restore(e.message);
@@ -340,7 +373,7 @@ document.addEventListener('DOMContentLoaded', function () {
     async function restore(reason) {
         busy = true;
         setMode('running');
-        $('lf-up-current-step').textContent = 'Restoring previous version & settings…';
+        $('lf-up-current-step').textContent = lfText.restoring;
         startPolling();
         let p = null;
         try {
@@ -359,17 +392,17 @@ document.addEventListener('DOMContentLoaded', function () {
         $('lf-up-failed').classList.toggle('d-none', p?.status !== 'failed');
         const failedStep = (p?.steps || []).find((s) => s.status === 'failed');
         reason = reason || (failedStep ? failedStep.label + ': ' + (failedStep.message || '') : null);
-        const why = reason ? '<div class="fs-sm mt-1">Reason: ' + escapeHtml(reason) + '</div>' : '';
+        const why = reason ? '<div class="fs-sm mt-1">' + escapeHtml(lfText.reason.replace(':reason', reason)) + '</div>' : '';
         if (p && p.status === 'blocked') {
-            result('warning', '<strong>This update can\'t be applied to your project.</strong> Nothing was changed.'
+            result('warning', '<strong>' + escapeHtml(lfText.notApplicable) + '</strong> ' + escapeHtml(lfText.nothingChanged)
                 + '<div class="fs-sm mt-1">' + escapeHtml((failedStep && failedStep.message) || p.message || '') + '</div>');
             return;
         }
         if (p && p.status === 'rolled_back') {
-            result('warning', '<strong>Update failed — nothing was lost.</strong> ' + escapeHtml(p.message) + why);
+            result('warning', '<strong>' + escapeHtml(lfText.nothingLost) + '</strong> ' + escapeHtml(p.message) + why);
         } else {
-            result('danger', '<strong>Update failed and automatic restore did not complete.</strong>'
-                + '<div class="fs-sm mt-1">' + escapeHtml(p?.message || 'Run on the server: php artisan larafire:update --rollback') + '</div>' + why);
+            result('danger', '<strong>' + escapeHtml(lfText.restoreIncomplete) + '</strong>'
+                + '<div class="fs-sm mt-1">' + escapeHtml(p?.message || lfText.runRollback) + '</div>' + why);
         }
     }
 
@@ -377,18 +410,18 @@ document.addEventListener('DOMContentLoaded', function () {
         const btn = ev.currentTarget;
         btn.disabled = true;
         const original = btn.innerHTML;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Checking…';
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> ' + escapeHtml(lfText.checking);
         try {
             const s = await call(urls.check);
             const badge = $('lf-up-badge');
             badge.classList.toggle('d-none', ! s.latest);
             badge.className = 'badge ms-1 ' + (s.available ? 'bg-info' : 'bg-success') + (s.latest ? '' : ' d-none');
-            badge.textContent = s.available ? 'v' + s.latest + ' available' : 'Up to date';
+            badge.textContent = s.available ? lfText.available.replace(':version', s.latest) : lfText.upToDate;
             $('lf-up-meta').innerHTML = s.error
                 ? '<span class="text-danger">' + escapeHtml(s.error) + '</span>'
                 : (s.available
-                    ? 'A new version is ready. <a href="' + escapeHtml(s.release_url) + '" target="_blank" rel="noopener">What\'s new</a>'
-                    : 'You have the latest version. Checked just now.');
+                    ? escapeHtml(lfText.newVersion) + ' <a href="' + escapeHtml(s.release_url) + '" target="_blank" rel="noopener">' + escapeHtml(lfText.whatsNew) + '</a>'
+                    : escapeHtml(lfText.latest));
             $('lf-up-now').classList.toggle('d-none', ! s.available);
             renderCompat(s);
 
@@ -421,7 +454,7 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (e) {
             busy = false;
             setMode('done');
-            result('danger', '<strong>Could not start the update.</strong> ' + escapeHtml(e.message));
+            result('danger', '<strong>' + escapeHtml(lfText.couldNotStart) + '</strong> ' + escapeHtml(e.message));
         }
     });
 

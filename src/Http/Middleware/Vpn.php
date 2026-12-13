@@ -11,7 +11,7 @@ class Vpn extends AbstractFirewallMiddleware
 
     protected function attackDetected(Request $request): bool
     {
-        $config = $this->config->middleware($this->middleware);
+        $config = $this->ruleConfig();
 
         $blockVpn = (bool) ($config['block_vpn'] ?? true);
         $blockProxy = (bool) ($config['block_proxy'] ?? true);

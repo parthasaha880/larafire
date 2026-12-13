@@ -4,50 +4,98 @@ use Larafire\Support\FirewallAccess;
 use Larafire\Support\UiLayout;
 
 if (! function_exists('larafire_locale')) {
+    /**
+     * Language of the LaraFire admin: the one chosen in Settings, else FIREWALL_LOCALE, else
+     * English. "auto" follows the host app's locale when LaraFire has it.
+     */
     function larafire_locale(): string
     {
-        $available = array_values(array_filter(array_map(
-            'strtolower',
-            (array) config('firewall.languages.available', ['en'])
-        )));
+        static $resolving = false;
 
-        if ($available === []) {
-            $available = ['en'];
+        if ($resolving) {
+            return \Larafire\Support\Languages::DEFAULT;
         }
 
-        $preferred = strtolower((string) (
-            app()->getLocale()
-            ?: config('firewall.languages.default', 'en')
-            ?: 'en'
-        ));
-
-        $short = substr($preferred, 0, 2);
-
-        if (in_array($preferred, $available, true)) {
-            return $preferred;
+        // Once per request (the container is per request, also under Octane).
+        if (app()->bound('larafire.locale')) {
+            return (string) app('larafire.locale');
         }
 
-        if (in_array($short, $available, true)) {
-            return $short;
+        $resolving = true;
+
+        try {
+            $chosen = null;
+
+            try {
+                $stored = \Larafire\Models\FirewallSetting::getValue('locale');
+                $chosen = is_array($stored) ? ($stored['value'] ?? null) : null;
+            } catch (\Throwable) {
+                // Settings table not migrated yet.
+            }
+
+            $chosen = $chosen ?: config('firewall.languages.default', 'en');
+
+            if (strtolower((string) $chosen) === 'auto') {
+                $chosen = app()->getLocale();
+            }
+
+            $locale = \Larafire\Support\Languages::normalize((string) $chosen) ?? \Larafire\Support\Languages::DEFAULT;
+            app()->instance('larafire.locale', $locale);
+
+            return $locale;
+        } finally {
+            $resolving = false;
+        }
+    }
+}
+
+if (! function_exists('larafire_t')) {
+    /**
+     * Translate LaraFire UI text. The English text is the key; :placeholders are replaced
+     * after translation. Untranslated text stays English.
+     *
+     * @param  array<string, scalar|null>  $replace
+     */
+    function larafire_t(string $text, array $replace = []): string
+    {
+        $locale = larafire_locale();
+        $line = $locale === 'en' ? $text : (\Larafire\Support\Languages::dictionary($locale)[$text] ?? $text);
+
+        if ($replace === []) {
+            return $line;
         }
 
-        return strtolower((string) config('firewall.languages.default', 'en'));
+        $pairs = [];
+        foreach ($replace as $key => $value) {
+            $pairs[':'.$key] = (string) $value;
+        }
+
+        // One pass, longest key first: a replaced value is never replaced again.
+        return strtr($line, $pairs);
+    }
+}
+
+if (! function_exists('larafire_rtl')) {
+    /** True for right-to-left languages (Arabic, Urdu). */
+    function larafire_rtl(): bool
+    {
+        return \Larafire\Support\Languages::isRtl(larafire_locale());
+    }
+}
+
+if (! function_exists('larafire_dir')) {
+    function larafire_dir(): string
+    {
+        return larafire_rtl() ? 'rtl' : 'ltr';
     }
 }
 
 if (! function_exists('larafire_is_bangla_locale')) {
     /**
-     * Bangla UI/digits only when "bn" was enabled at install and the active locale is bn.
-     * Never requires a host helper.
+     * Bangla digits when the LaraFire admin is shown in Bengali. Never requires a host helper.
      */
     function larafire_is_bangla_locale(): bool
     {
-        $available = array_map('strtolower', (array) config('firewall.languages.available', ['en']));
-
-        if (! in_array('bn', $available, true)) {
-            return false;
-        }
-
         return larafire_locale() === 'bn';
     }
 }

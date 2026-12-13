@@ -11,7 +11,7 @@ class Referrer extends AbstractFirewallMiddleware
     protected function attackDetected(Request $request): bool
     {
         $referer = (string) $request->headers->get('referer', '');
-        $config = $this->config->middleware($this->middleware);
+        $config = $this->ruleConfig();
         $block = (array) ($config['block'] ?? []);
         $allow = (array) ($config['allow'] ?? []);
 

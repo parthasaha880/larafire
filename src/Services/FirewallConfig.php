@@ -25,7 +25,7 @@ final class FirewallConfig
     /**
      * @return array<string, mixed>
      */
-    public function middleware(string $name): array
+    public function middleware(string $name, ?string $channel = null): array
     {
         $base = (array) config("firewall.middleware.{$name}", []);
         $override = FirewallSetting::getValue("middleware.{$name}");
@@ -37,7 +37,7 @@ final class FirewallConfig
         // A preset profile owns rule on/off + auto-block thresholds; "custom" keeps the overrides.
         $base = ProtectionProfiles::apply($this->profile(), $name, $base);
 
-        return $this->applyDatabaseRules($name, $base);
+        return $this->applyDatabaseRules($name, $base, $channel);
     }
 
     /**
@@ -247,12 +247,12 @@ final class FirewallConfig
     public function ruleLabel(?string $name): string
     {
         if ($name === null || $name === '') {
-            return 'Unknown';
+            return larafire_t('Unknown');
         }
 
         $labels = (array) config('firewall.rule_labels', []);
 
-        return (string) ($labels[$name] ?? strtoupper($name));
+        return larafire_t((string) ($labels[$name] ?? strtoupper($name)));
     }
 
     /**
@@ -260,24 +260,50 @@ final class FirewallConfig
      */
     public function ruleLabels(): array
     {
-        return (array) config('firewall.rule_labels', []);
+        return array_map(
+            static fn ($label): string => larafire_t((string) $label),
+            (array) config('firewall.rule_labels', [])
+        );
     }
 
     /**
      * @return list<array{action: string, match_type: string, pattern: string, name: string}>
      */
-    public function databaseRulesFor(string $group): array
+    /**
+     * Enabled DB rules of a group; with $channel, only those for every channel or that one.
+     *
+     * @return list<array{action: string, match_type: string, pattern: string, name: string, channels: ?list<string>}>
+     */
+    public function databaseRulesFor(string $group, ?string $channel = null): array
     {
-        return FirewallRule::cachedEnabledByGroup()[$group] ?? [];
+        $rules = FirewallRule::cachedEnabledByGroup()[$group] ?? [];
+
+        if ($channel === null) {
+            return $rules;
+        }
+
+        return array_values(array_filter($rules, static fn (array $rule): bool => FirewallRule::rowAppliesTo($rule, $channel)));
+    }
+
+    /**
+     * Every channel name LaraFire knows: config + Settings (custom ones included), on or off.
+     *
+     * @return list<string>
+     */
+    public function channelNames(): array
+    {
+        return array_keys($this->channels());
     }
 
     /**
      * @param  array<string, mixed>  $config
      * @return array<string, mixed>
      */
-    private function applyDatabaseRules(string $name, array $config): array
+    private function applyDatabaseRules(string $name, array $config, ?string $channel = null): array
     {
-        $rules = $this->databaseRulesFor($name);
+        // Rules limited to other channels don't count here. When none apply to this channel,
+        // the built-in patterns protect it (a group's rules never leave a channel unprotected).
+        $rules = $this->databaseRulesFor($name, $channel);
 
         if ($rules === []) {
             return $config;

@@ -31,8 +31,8 @@ class QuickBlockFirewallIpRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'ip.required' => 'An IP address is required.',
-            'ip.ip' => 'Enter a valid IPv4 or IPv6 address.',
+            'ip.required' => larafire_t('An IP address is required.'),
+            'ip.ip' => larafire_t('Enter a valid IPv4 or IPv6 address.'),
         ];
     }
 }

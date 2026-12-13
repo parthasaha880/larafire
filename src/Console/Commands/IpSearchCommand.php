@@ -23,7 +23,8 @@ class IpSearchCommand extends Command
             return self::INVALID;
         }
 
-        $allow = FirewallIp::query()->whitelist()->where('ip', $ip)->first();
+        $allowEntry = FirewallIp::query()->whitelist()->where('ip', $ip)->first();
+        $allow = $allowEntry !== null && ! $allowEntry->isExpired() ? $allowEntry : null;
         $blocks = FirewallIp::query()->blacklist()->where('ip', $ip)->get();
         $activeBlock = $blocks->first(fn (FirewallIp $entry): bool => ! $entry->isExpired());
         $fromEnv = $this->inConfigWhitelist($ip);
@@ -44,8 +45,14 @@ class IpSearchCommand extends Command
             $this->components->twoColumnDetail('Whitelist (.env)', 'FIREWALL_WHITELIST');
         }
 
-        if ($allow !== null) {
-            $this->components->twoColumnDetail('Whitelist', ($allow->reason ?: '—').' · added '.$allow->created_at?->format('M j, Y'));
+        if ($allowEntry !== null) {
+            $this->components->twoColumnDetail(
+                $allowEntry->isExpired() ? 'Whitelist (expired)' : 'Whitelist',
+                ($allowEntry->blocked_until === null
+                    ? 'always'
+                    : ($allowEntry->isExpired() ? 'ended ' : 'until ').$allowEntry->blocked_until->format('M j, Y g:i A').' ('.$allowEntry->blocked_until->diffForHumans().')')
+                .' · '.($allowEntry->reason ?: '—').' · added '.$allowEntry->created_at?->format('M j, Y')
+            );
         }
 
         foreach ($blocks as $entry) {
@@ -54,6 +61,19 @@ class IpSearchCommand extends Command
 
         if (($fromEnv || $allow !== null) && $activeBlock !== null) {
             $this->components->warn('It is also on the blocklist, but the whitelist wins. Run larafire:ipunblock '.$ip.' to tidy up.');
+        }
+
+        try {
+            $changes = \Larafire\Models\FirewallIpHistory::query()->forIp($ip)->count();
+            $lastChange = \Larafire\Models\FirewallIpHistory::query()->forIp($ip)->latest('id')->first();
+        } catch (\Throwable) {
+            $changes = 0; // history table not migrated yet
+            $lastChange = null;
+        }
+
+        if ($lastChange !== null) {
+            $this->components->twoColumnDetail('List history', $changes.' change'.($changes === 1 ? '' : 's').' · last: '
+                .$lastChange->action.' ('.$lastChange->type.') '.$lastChange->created_at?->diffForHumans().' by '.$lastChange->actorLabel());
         }
 
         $logs = FirewallLog::query()->where('ip', $ip);

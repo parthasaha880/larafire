@@ -23,7 +23,7 @@ php artisan larafire:topips      # top 20 IPs by blocked requests (--limit=, --d
 php artisan larafire:ipsearch 203.0.113.10            # allowed, blocked or not listed? + attack history
 php artisan larafire:ipblock 203.0.113.10 --hours=24  # omit --hours to block permanently (--reason=, --force)
 php artisan larafire:ipunblock 203.0.113.10
-php artisan larafire:ipallow 198.51.100.7 --reason="Office"   # whitelist: skips every rule
+php artisan larafire:ipallow 198.51.100.7 --reason="Office"   # whitelist: skips every rule (--hours= for a temporary whitelist)
 php artisan larafire:loadfakedata    # seed exact demo IPs + attack logs
 php artisan larafire:removefakedata  # remove only those exact fake rows
 php artisan larafire:uninstall   # remove config, env keys, tables, Foundation bridge and the Composer package
@@ -108,12 +108,32 @@ In **Custom** you choose:
 
 The Firewall **admin UI is Blade** (host layout when available, otherwise self-contained), so it works even when your app is Vue/React/Inertia. Blocked SPA/API requests get JSON (`{"error":"firewall_blocked"}`).
 
-**Languages** (English is always included and default):
+**Languages** (English is always included as the fallback). The admin language can be chosen at install and later in Settings → Language:
 
-- `en` — English (required / default)
-- `bn` — Bangla (optional; native digits only when enabled and app locale is `bn`)
+| Code | Language | Native name |
+|------|----------|-------------|
+| `en` | English | English |
+| `zh-CN` | Chinese (Simplified) | 简体中文 |
+| `es` | Spanish | Español |
+| `ar` | Arabic | العربية |
+| `fr` | French | Français |
+| `pt` | Portuguese | Português |
+| `de` | German | Deutsch |
+| `ja` | Japanese | 日本語 |
+| `ru` | Russian | Русский |
+| `hi` | Hindi | हिन्दी |
+| `bn` | Bengali | বাংলা |
+| `ur` | Urdu | اردو |
+| `id` | Indonesian | Bahasa Indonesia |
+| `ko` | Korean | 한국어 |
+| `it` | Italian | Italiano |
+| `tr` | Turkish | Türkçe |
+| `vi` | Vietnamese | Tiếng Việt |
+| `th` | Thai | ไทย |
+| `nl` | Dutch | Nederlands |
+| `pl` | Polish | Polski |
 
-Bangla is never assumed. Hosts without Bangla helpers still work.
+Arabic and Urdu use a right-to-left layout. Bengali can show native digits when `FIREWALL_NATIVE_DIGITS` is enabled. A missing translation falls back to English.
 
 Set options directly (no prompts; unset ones use the Auto defaults):
 

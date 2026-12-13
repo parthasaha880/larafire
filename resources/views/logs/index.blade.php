@@ -1,37 +1,37 @@
 @extends('firewall::layouts.master')
 
 @section('breadcrumb')
-<span class="breadcrumb-item active">{{ __('firewall::menu.firewall_logs') }}</span>
+<span class="breadcrumb-item active">{{ larafire_t('Attack logs') }}</span>
 @endsection
 
 @section('content')
 <x-search-card>
     <div class="{{ larafire_col(3) }}">
-        {!! \Larafire\Support\Form::label('search', __('firewall::ui.search'), ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => 'IP, URL, rule…']) !!}
+        {!! \Larafire\Support\Form::label('search', larafire_t('Search'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => larafire_t('IP, URL, rule…')]) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! \Larafire\Support\Form::label('ip', 'IP', ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::label('ip', larafire_t('IP'), ['class' => 'form-label fs-sm']) !!}
         {!! \Larafire\Support\Form::text('ip', request('ip'), ['class' => 'form-control form-control-sm']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! \Larafire\Support\Form::label('middleware', 'Rule', ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::select('middleware', ['' => 'All'] + $middlewareOptions, request('middleware'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('middleware', larafire_t('Rule'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('middleware', ['' => larafire_t('All')] + $middlewareOptions, request('middleware'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
-        {!! \Larafire\Support\Form::label('level', 'Level', ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::select('level', ['' => 'All', 'low' => 'Low', 'medium' => 'Medium', 'high' => 'High'], request('level'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::label('level', larafire_t('Level'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('level', ['' => larafire_t('All'), 'low' => larafire_t('Low'), 'medium' => larafire_t('Medium'), 'high' => larafire_t('High')], request('level'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
 </x-search-card>
 
-<x-table-view-pagination title="Firewall Logs" :data="$logs">
+<x-table-view-pagination :title="larafire_t('Firewall Logs')" :data="$logs">
     <x-slot name="actions">
         <x-table-actions>
             @can('Delete Firewall Logs')
                 <button type="button" class="btn btn-sm btn-outline-danger swal-delete"
                     data-url="{{ route('admin.firewall.logs.clear') }}"
-                    data-text="Clear all firewall logs? This cannot be undone.">
-                    <i class="{{ larafire_icon('ph-trash') }} me-1"></i> Clear all
+                    data-text="{{ larafire_t('Clear all firewall logs? This cannot be undone.') }}">
+                    <i class="{{ larafire_icon('ph-trash') }} me-1"></i> {{ larafire_t('Clear all') }}
                 </button>
             @endcan
         </x-table-actions>
@@ -40,13 +40,13 @@
     <thead>
         <tr>
             <th>#</th>
-            <th>Time</th>
-            <th>IP</th>
-            <th>Rule</th>
-            <th>Level</th>
-            <th>Method</th>
-            <th>URL</th>
-            <th class="text-end">Action</th>
+            <th>{{ larafire_t('Time') }}</th>
+            <th>{{ larafire_t('IP') }}</th>
+            <th>{{ larafire_t('Rule') }}</th>
+            <th>{{ larafire_t('Level') }}</th>
+            <th>{{ larafire_t('Method') }}</th>
+            <th>{{ larafire_t('URL') }}</th>
+            <th class="text-end">{{ larafire_t('Action') }}</th>
         </tr>
     </thead>
     <tbody>
@@ -67,14 +67,14 @@
                 <x-dropdown-menu>
                     @can('View Firewall Logs')
                     <x-dropdown-link :url="route('admin.firewall.logs.show', $log)">
-                        <i class="{{ larafire_icon('ph-eye') }} me-2"></i> View
+                        <i class="{{ larafire_icon('ph-eye') }} me-2"></i> {{ larafire_t('View') }}
                     </x-dropdown-link>
                     @endcan
                     @can('Delete Firewall Logs')
                     <button type="button" class="dropdown-item text-danger swal-delete"
                         data-url="{{ route('admin.firewall.logs.destroy', $log) }}"
-                        data-text="Delete this log entry?">
-                        <i class="{{ larafire_icon('ph-trash') }} me-2"></i> Delete
+                        data-text="{{ larafire_t('Delete this log entry?') }}">
+                        <i class="{{ larafire_icon('ph-trash') }} me-2"></i> {{ larafire_t('Delete') }}
                     </button>
                     @endcan
                 </x-dropdown-menu>

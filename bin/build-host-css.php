@@ -88,7 +88,58 @@ $keepSelector = function (string $selector) use ($tokens): bool {
     return true;
 };
 
-$process = function (string $block) use (&$process, $keepSelector, $withFallbacks, $scope): string {
+// Right-to-left (Arabic, Urdu): LaraFire's wrapper gets dir="rtl". Every kept rule that sets a
+// physical side (margin-left, text-align:right, …) gets a mirrored copy under that wrapper, which
+// also resets the original side — the host's own LTR Bootstrap may set it too.
+$rtlScope = $scope.'[dir=rtl]';
+$mirror = function (string $declarations): string {
+    $swap = [
+        'margin-left' => 'margin-right', 'margin-right' => 'margin-left',
+        'padding-left' => 'padding-right', 'padding-right' => 'padding-left',
+        'left' => 'right', 'right' => 'left',
+        'border-left' => 'border-right', 'border-right' => 'border-left',
+        'border-left-width' => 'border-right-width', 'border-right-width' => 'border-left-width',
+        'border-left-color' => 'border-right-color', 'border-right-color' => 'border-left-color',
+        'border-left-style' => 'border-right-style', 'border-right-style' => 'border-left-style',
+        'border-top-left-radius' => 'border-top-right-radius', 'border-top-right-radius' => 'border-top-left-radius',
+        'border-bottom-left-radius' => 'border-bottom-right-radius', 'border-bottom-right-radius' => 'border-bottom-left-radius',
+    ];
+    $neutral = ['margin' => '0', 'padding' => '0', 'left' => 'auto', 'right' => 'auto', 'border' => '0', 'border-left' => '0', 'border-right' => '0'];
+
+    $props = [];
+    foreach (array_filter(array_map('trim', explode(';', $declarations))) as $declaration) {
+        [$prop, $value] = array_map('trim', explode(':', $declaration, 2)) + [1 => ''];
+        $props[strtolower($prop)] = $value;
+    }
+
+    $out = [];
+    $changed = false;
+    foreach ($props as $prop => $value) {
+        $important = str_contains($value, '!important') ? '!important' : '';
+        if (isset($swap[$prop])) {
+            $out[$swap[$prop]] = $value;
+            if (! isset($props[$swap[$prop]])) {
+                $base = preg_replace('/-(width|color|style)$/', '', $prop);
+                $reset = str_contains($prop, 'radius') ? '0' : ($neutral[$base] ?? ($neutral[explode('-', $base)[0]] ?? null));
+                if ($reset !== null && ! isset($out[$prop])) {
+                    $out[$prop] = $reset.$important;
+                }
+            }
+            $changed = true;
+        } elseif (in_array($prop, ['text-align', 'float'], true) && preg_match('/\b(left|right)\b/', $value)) {
+            $out[$prop] = strtr($value, ['left' => 'right', 'right' => 'left']);
+            $changed = true;
+        }
+    }
+
+    if (! $changed) {
+        return '';
+    }
+
+    return implode(';', array_map(fn ($p, $v) => $p.':'.$v, array_keys($out), $out));
+};
+
+$process = function (string $block) use (&$process, $keepSelector, $withFallbacks, $scope, $rtlScope, $mirror): string {
     $out = '';
     $i = 0;
     $length = strlen($block);
@@ -133,6 +184,10 @@ $process = function (string $block) use (&$process, $keepSelector, $withFallback
         $scoped = implode(',', array_map(fn (string $s): string => $scope.' '.$s, $selectors));
         $declarations = trim(preg_replace('/\s+/', ' ', $withFallbacks($body)));
         $out .= $scoped.'{'.$declarations.'}';
+
+        if (($mirrored = $mirror($declarations)) !== '') {
+            $out .= implode(',', array_map(fn (string $s): string => $rtlScope.' '.$s, $selectors)).'{'.$mirrored.'}';
+        }
     }
 
     return $out;
@@ -157,10 +212,18 @@ $built .= $scope.' .fs-lg{font-size:1rem!important}'
     // Bootstrap "content" classes (from bootstrap.css, not the utilities) that hosts like
     // Foundation lack: the update steps list and its animated progress bar.
     .$scope.' .list-unstyled{padding-left:0;list-style:none}'
+    .$rtlScope.' .list-unstyled{padding-right:0}'
+    // RTL text flow inside LaraFire's content (tables, forms, cards follow dir automatically).
+    .$rtlScope.'{direction:rtl;text-align:right}'
     .$scope.' .progress-bar-striped{background-image:linear-gradient(45deg,rgba(255,255,255,.15) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.15) 50%,rgba(255,255,255,.15) 75%,transparent 75%,transparent);background-size:1rem 1rem}'
     .'@keyframes larafire-progress-bar-stripes{0%{background-position-x:1rem}}'
     .$scope.' .progress-bar-animated{animation:1s linear infinite larafire-progress-bar-stripes}'
-    .'@media (prefers-reduced-motion:reduce){'.$scope.' .progress-bar-animated{animation:none}}';
+    .'@media (prefers-reduced-motion:reduce){'.$scope.' .progress-bar-animated{animation:none}}'
+    // Tall dialogs (the update plan + progress) scroll inside the window, header and buttons stay put.
+    .$scope.' .modal{overflow-x:hidden;overflow-y:auto}'
+    .$scope.' .modal-dialog-scrollable{height:calc(100% - 3.5rem)}'
+    .$scope.' .modal-dialog-scrollable .modal-content{max-height:100%;overflow:hidden}'
+    .$scope.' .modal-dialog-scrollable .modal-body{overflow-y:auto}';
 
 $header = "/*! LaraFire host compatibility: Bootstrap v5.3.3 grid + utilities used by LaraFire, scoped to {$scope}.\n"
     ." * Bootstrap (c) 2011-2024 The Bootstrap Authors, MIT licence. Generated by bin/build-host-css.php — do not edit. */\n";

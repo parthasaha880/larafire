@@ -70,13 +70,13 @@ class FirewallReportController extends Controller
         if ($recipients === []) {
             return redirect()
                 ->route('admin.firewall.settings.index')
-                ->with('error', 'Add at least one recipient before sending a report.');
+                ->with('error', larafire_t('Add at least one recipient before sending a report.'));
         }
 
         if (config('mail.default') === 'log' && ! app()->environment('local')) {
             return redirect()
                 ->back()
-                ->with('error', 'Mailer is set to "log". Configure MAIL_MAILER/SMTP in your .env before sending reports.');
+                ->with('error', larafire_t('Mailer is set to "log". Configure MAIL_MAILER/SMTP in your .env before sending reports.'));
         }
 
         $days = isset($validated['days']) ? (int) $validated['days'] : null;
@@ -91,7 +91,7 @@ class FirewallReportController extends Controller
 
             return redirect()
                 ->back()
-                ->with('error', 'Failed to send firewall report: '.$exception->getMessage());
+                ->with('error', larafire_t('Failed to send firewall report: :error', ['error' => $exception->getMessage()]));
         }
 
         $reports->markSent();
@@ -104,7 +104,7 @@ class FirewallReportController extends Controller
 
         return redirect()
             ->back()
-            ->with('success', "Firewall report emailed ({$formatLabel}) to ".implode(', ', $recipients).'.');
+            ->with('success', larafire_t('Firewall report emailed (:format) to :recipients.', ['format' => $formatLabel, 'recipients' => implode(', ', $recipients)]));
     }
 
     private function authorizeView(): void

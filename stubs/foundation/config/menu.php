@@ -65,6 +65,19 @@ return [
     ],
     [
         'group' => 'firewall',
+        'label' => 'IP history',
+        'icon' => 'ph ph-clock-counter-clockwise',
+        'route' => 'admin.firewall.ip-history.index',
+        'routes' => [
+            'admin.firewall.ip-history.index',
+        ],
+        'permissions' => [
+            'View Firewall IPs',
+        ],
+        'order' => 35,
+    ],
+    [
+        'group' => 'firewall',
         'label' => 'Attack logs',
         'icon' => 'ph ph-list-bullets',
         'route' => 'admin.firewall.logs.index',

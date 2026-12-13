@@ -10,7 +10,7 @@ class Rfi extends AbstractFirewallMiddleware
 
     protected function attackDetected(Request $request): bool
     {
-        return $this->matchesPatterns($request, (array) ($this->config->middleware($this->middleware)['patterns'] ?? []));
+        return $this->matchesPatterns($request, (array) ($this->ruleConfig()['patterns'] ?? []));
     }
 
     /**
@@ -24,7 +24,7 @@ class Rfi extends AbstractFirewallMiddleware
      */
     protected function inspectableValues(Request $request): array
     {
-        $except = (array) ($this->config->middleware($this->middleware)['except_inputs'] ?? []);
+        $except = (array) ($this->ruleConfig()['except_inputs'] ?? []);
         $values = [];
 
         foreach ($request->all() as $key => $value) {

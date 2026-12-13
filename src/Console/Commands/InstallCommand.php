@@ -11,6 +11,7 @@ use Larafire\Support\FirewallAccess;
 use Larafire\Support\FoundationBridgeInstaller;
 use Larafire\Support\FoundationDetector;
 use Larafire\Support\FrontendDetector;
+use Larafire\Support\Languages;
 use Larafire\Support\LegacyFirewallModule;
 use Larafire\Models\FirewallSetting;
 use Larafire\Support\ProtectionProfiles;
@@ -24,7 +25,7 @@ class InstallCommand extends Command
                             {--mode= : auto (default, no questions) | custom (same as --custom)}
                             {--flavor= : auto|laravel|go|rust}
                             {--frontend= : auto|blade|vue|react|api}
-                            {--locales= : Comma-separated locales, e.g. en or en,bn (default: en)}
+                            {--locales= : Admin language(s), first is the default, e.g. bn or ar,en (default: en)}
                             {--no-migrate : Skip running migrations}
                             {--skip-foundation : Skip Foundation module bridge even if detected}
                             {--ui= : Admin UI layout: auto (default: host layout when it is Bootstrap) | host | standalone}
@@ -85,7 +86,7 @@ class InstallCommand extends Command
             $effectiveFrontend = $frontend;
         }
 
-        $defaultLocale = in_array('en', $locales, true) ? 'en' : ($locales[0] ?? 'en');
+        $defaultLocale = $locales[0] ?? 'en';
         $this->components->twoColumnDetail('Languages', implode(', ', $locales).' (default: '.$defaultLocale.')');
 
         $foundationPresent = $foundation->present();
@@ -571,64 +572,57 @@ class InstallCommand extends Command
     {
         $option = strtolower((string) $this->option('locales'));
 
+        // The first language is the admin default; English is always kept as the fallback.
         if ($option !== '') {
-            $locales = array_values(array_unique(array_filter(array_map(
-                'trim',
-                explode(',', $option)
-            ))));
+            $locales = [];
 
-            foreach ($locales as $locale) {
-                if (! in_array($locale, ['en', 'bn'], true)) {
-                    throw new \InvalidArgumentException('Invalid --locales. Supported: en, bn');
+            foreach (array_filter(array_map('trim', explode(',', $option))) as $code) {
+                $known = Languages::normalize($code);
+
+                if ($known === null || strtolower($known) !== str_replace('_', '-', $code)) {
+                    throw new \InvalidArgumentException('Invalid --locales value "'.$code.'". Supported: '.implode(', ', array_keys(Languages::ALL)));
                 }
+
+                $locales[] = $known;
             }
 
-            if ($locales === []) {
-                $locales = ['en'];
-            }
-
-            if (! in_array('en', $locales, true)) {
-                array_unshift($locales, 'en');
-            }
-
-            return $locales;
+            return $this->withEnglish($locales);
         }
 
         if (! $ask || ! $this->input->isInteractive()) {
             return ['en'];
         }
 
-        if (function_exists('Laravel\\Prompts\\multiselect')) {
-            $selected = \Laravel\Prompts\multiselect(
-                label: 'Which languages should Larafire support?',
-                options: [
-                    'en' => 'English (default)',
-                    'bn' => 'Bangla (optional)',
-                ],
-                default: ['en'],
-                hint: 'English is always included. Bangla is optional and not required.',
-                required: true,
-            );
+        $options = Languages::options();
 
-            $locales = array_values(array_unique(array_map('strval', $selected)));
+        if (function_exists('Laravel\\Prompts\\select')) {
+            $default = (string) \Laravel\Prompts\select(
+                label: 'Which language should the LaraFire admin use?',
+                options: $options,
+                default: 'en',
+                scroll: 10,
+                hint: 'Anyone can change it later in Settings → Language.',
+            );
         } else {
-            $choice = (string) $this->choice(
-                'Which languages should Larafire support?',
-                [
-                    'en' => 'English only (default)',
-                    'en,bn' => 'English + Bangla',
-                ],
-                'en'
-            );
-
-            $locales = array_values(array_filter(array_map('trim', explode(',', $choice))));
+            $default = (string) $this->choice('Which language should the LaraFire admin use?', $options, 'en');
         }
+
+        return $this->withEnglish([Languages::normalize($default) ?? 'en']);
+    }
+
+    /**
+     * @param  list<string>  $locales
+     * @return list<string>
+     */
+    private function withEnglish(array $locales): array
+    {
+        $locales = array_values(array_unique($locales));
 
         if (! in_array('en', $locales, true)) {
-            array_unshift($locales, 'en');
+            $locales[] = 'en';
         }
 
-        return array_values(array_unique($locales));
+        return $locales;
     }
 
     private function resolveFrontend(bool $ask = true): FrontendStack

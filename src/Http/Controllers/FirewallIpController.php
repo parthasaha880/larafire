@@ -50,10 +50,7 @@ class FirewallIpController extends Controller
         $data = $request->validated();
         $data['is_manual'] = true;
         $data['created_by'] = $request->user()?->getAuthIdentifier();
-
-        if (($data['type'] ?? null) === FirewallIp::TYPE_WHITELIST) {
-            $data['blocked_until'] = null;
-        }
+        $data['blocked_until'] ??= null; // empty = permanent (blacklist) / always (whitelist)
 
         FirewallIp::query()->updateOrCreate(
             ['ip' => $data['ip'], 'type' => $data['type']],
@@ -64,7 +61,7 @@ class FirewallIpController extends Controller
 
         return redirect()
             ->route('admin.firewall.ips.index')
-            ->with('success', 'Firewall IP entry saved.');
+            ->with('success', larafire_t('Firewall IP entry saved.'));
     }
 
     public function edit(FirewallIp $ip): View
@@ -80,10 +77,7 @@ class FirewallIpController extends Controller
 
         $data = $request->validated();
         $oldIp = $ip->ip;
-
-        if (($data['type'] ?? null) === FirewallIp::TYPE_WHITELIST) {
-            $data['blocked_until'] = null;
-        }
+        $data['blocked_until'] ??= null;
 
         $ip->update($data);
 
@@ -92,7 +86,7 @@ class FirewallIpController extends Controller
 
         return redirect()
             ->route('admin.firewall.ips.index')
-            ->with('success', 'Firewall IP entry updated.');
+            ->with('success', larafire_t('Firewall IP entry updated.'));
     }
 
     public function destroy(FirewallIp $ip, FirewallService $firewall): RedirectResponse
@@ -105,7 +99,7 @@ class FirewallIpController extends Controller
 
         return redirect()
             ->route('admin.firewall.ips.index')
-            ->with('success', 'Firewall IP entry deleted.');
+            ->with('success', larafire_t('Firewall IP entry deleted. It stays in the IP history.'));
     }
 
     public function quickBlock(QuickBlockFirewallIpRequest $request, FirewallService $firewall): JsonResponse
@@ -118,7 +112,7 @@ class FirewallIpController extends Controller
         if ($firewall->isWhitelisted($ip)) {
             return response()->json([
                 'success' => false,
-                'message' => 'That IP is whitelisted and cannot be blocked from here.',
+                'message' => larafire_t('That IP is whitelisted and cannot be blocked from here.'),
             ], 422);
         }
 
@@ -139,7 +133,7 @@ class FirewallIpController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Blocked {$ip} for {$hours}h.",
+            'message' => larafire_t('Blocked :ip for :hours h.', ['ip' => $ip, 'hours' => $hours]),
             'ip' => $entry->ip,
             'blocked_until' => $entry->blocked_until?->toIso8601String(),
         ]);

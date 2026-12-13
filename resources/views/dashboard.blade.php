@@ -1,7 +1,7 @@
 @extends('firewall::layouts.master')
 
 @section('breadcrumb')
-<span class="breadcrumb-item active">{{ __('firewall::menu.firewall_dashboard') }}</span>
+<span class="breadcrumb-item active">{{ larafire_t('Dashboard') }}</span>
 @endsection
 
 @section('content')
@@ -16,27 +16,27 @@
 <div class="larafire-overview-header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
     <div class="d-flex align-items-center gap-3 min-w-0">
         @if ($lfLogo = larafire_logo_src())
-            <img src="{{ $lfLogo }}" alt="LaraFire" class="larafire-overview-logo flex-shrink-0" width="200" height="66">
+            <img src="{{ $lfLogo }}" alt="{{ larafire_t('LaraFire') }}" class="larafire-overview-logo flex-shrink-0" width="200" height="66">
         @endif
         <div class="min-w-0">
-            <h5 class="mb-0 fw-bold lh-sm">LaraFire Overview <span class="larafire-overview-version">v{{ $update['current'] ?? \Larafire\Support\LarafireVersion::current() }}</span></h5>
-            <div class="text-muted fs-xs mt-1">Live WAF posture, attack trends, and blocked traffic</div>
+            <h5 class="mb-0 fw-bold lh-sm">{{ larafire_t('LaraFire Overview') }} <span class="larafire-overview-version">v{{ $update['current'] ?? \Larafire\Support\LarafireVersion::current() }}</span></h5>
+            <div class="text-muted fs-xs mt-1">{{ larafire_t('Live WAF posture, attack trends, and blocked traffic') }}</div>
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
         @if (larafire_can('View Firewall Logs'))
             <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border">
-                <i class="ph ph-list-bullets me-1"></i> Attack Logs
+                <i class="ph ph-list-bullets me-1"></i> {{ larafire_t('Attack Logs') }}
             </a>
         @endif
         @if (larafire_can('View Firewall IPs'))
             <a href="{{ route('admin.firewall.ips.index') }}" class="btn btn-sm btn-light border">
-                <i class="ph ph-globe-hemisphere-west me-1"></i> IP Lists
+                <i class="ph ph-globe-hemisphere-west me-1"></i> {{ larafire_t('IP Lists') }}
             </a>
         @endif
         @if (larafire_can('Edit Firewall Settings'))
             <a href="{{ route('admin.firewall.settings.index') }}" class="btn btn-sm btn-primary">
-                <i class="ph ph-gear me-1"></i> Settings
+                <i class="ph ph-gear me-1"></i> {{ larafire_t('Settings') }}
             </a>
         @endif
     </div>
@@ -50,26 +50,26 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <h5 class="mb-0 fw-bold text-sky-900" style="color:#0c4a6e;">Web Application Firewall</h5>
+                    <h5 class="mb-0 fw-bold text-sky-900" style="color:#0c4a6e;">{{ larafire_t('Web Application Firewall') }}</h5>
                     @if ($stats['enabled'])
                         <span class="badge bg-success-subtle text-success border border-success-subtle">
                             <span class="d-inline-block rounded-circle bg-success me-1" style="width:7px;height:7px;"></span>
-                            Protection active
+                            {{ larafire_t('Protection active') }}
                         </span>
                     @else
-                        <span class="badge bg-secondary-subtle text-secondary border">Disabled</span>
+                        <span class="badge bg-secondary-subtle text-secondary border">{{ larafire_t('Disabled') }}</span>
                     @endif
                 </div>
                 <div class="text-muted fs-sm">
-                    <i class="ph ph-calendar-blank me-1"></i>{{ locale_number($stats['logs_week']) }} attacks in last 7 days
+                    <i class="ph ph-calendar-blank me-1"></i>{{ larafire_t(':count attacks in last 7 days', ['count' => locale_number($stats['logs_week'])]) }}
                     <span class="mx-2 text-black-50">·</span>
-                    <i class="ph ph-shield-warning me-1"></i>{{ locale_number($stats['high_today']) }} high-severity today
+                    <i class="ph ph-shield-warning me-1"></i>{{ larafire_t(':count high-severity today', ['count' => locale_number($stats['high_today'])]) }}
                     <span class="mx-2 text-black-50">·</span>
-                    <i class="ph ph-lock-key me-1"></i>{{ $protectionPct }}% rules enabled
+                    <i class="ph ph-lock-key me-1"></i>{{ larafire_t(':percent% rules enabled', ['percent' => locale_number($protectionPct)]) }}
                 </div>
             </div>
             <div class="text-end">
-                <div class="fs-xs text-muted text-uppercase fw-semibold mb-1">Coverage</div>
+                <div class="fs-xs text-muted text-uppercase fw-semibold mb-1">{{ larafire_t('Coverage') }}</div>
                 <div class="progress" style="width:160px;height:8px;">
                     <div class="progress-bar bg-success" role="progressbar" style="width: {{ $protectionPct }}%;" aria-valuenow="{{ $protectionPct }}" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
@@ -87,10 +87,10 @@
                 <div class="dash-stat-icon"><i class="ph ph-shield-check"></i></div>
                 <div class="dash-stat-content">
                     <div class="dash-stat-value">{{ $stats['enabled'] ? 'On' : 'Off' }}</div>
-                    <div class="dash-stat-label">WAF Status</div>
+                    <div class="dash-stat-label">{{ larafire_t('WAF Status') }}</div>
                     <div class="dash-stat-meta">
                         <span class="dash-stat-dot dash-stat-dot-{{ $stats['enabled'] ? 'success' : 'danger' }}"></span>
-                        Master protection switch
+                        {{ larafire_t('Master protection switch') }}
                     </div>
                 </div>
             </div>
@@ -103,10 +103,10 @@
                 <div class="dash-stat-icon"><i class="ph ph-warning-octagon"></i></div>
                 <div class="dash-stat-content">
                     <div class="dash-stat-value">{{ locale_number($stats['logs_today']) }}</div>
-                    <div class="dash-stat-label">Attacks Today</div>
+                    <div class="dash-stat-label">{{ larafire_t('Attacks Today') }}</div>
                     <div class="dash-stat-meta">
                         <span class="dash-stat-dot dash-stat-dot-danger"></span>
-                        <span id="firewall-hour-count">{{ locale_number($stats['logs_hour']) }}</span> last hour
+                        <span id="firewall-hour-count">{{ locale_number($stats['logs_hour']) }}</span> {{ larafire_t('last hour') }}
                     </div>
                 </div>
             </div>
@@ -119,10 +119,10 @@
                 <div class="dash-stat-icon"><i class="ph ph-prohibit"></i></div>
                 <div class="dash-stat-content">
                     <div class="dash-stat-value">{{ locale_number($stats['blacklist']) }}</div>
-                    <div class="dash-stat-label">Blocked IPs</div>
+                    <div class="dash-stat-label">{{ larafire_t('Blocked IPs') }}</div>
                     <div class="dash-stat-meta">
                         <span class="dash-stat-dot dash-stat-dot-success"></span>
-                        {{ locale_number($stats['whitelist']) }} whitelisted
+                        {{ larafire_t(':count whitelisted', ['count' => locale_number($stats['whitelist'])]) }}
                     </div>
                 </div>
             </div>
@@ -135,10 +135,10 @@
                 <div class="dash-stat-icon"><i class="ph ph-sliders-horizontal"></i></div>
                 <div class="dash-stat-content">
                     <div class="dash-stat-value">{{ locale_number($stats['active_rules']) }}</div>
-                    <div class="dash-stat-label">Active Rules</div>
+                    <div class="dash-stat-label">{{ larafire_t('Active Rules') }}</div>
                     <div class="dash-stat-meta">
                         <span class="dash-stat-dot dash-stat-dot-success"></span>
-                        Detection middleware
+                        {{ larafire_t('Detection middleware') }}
                     </div>
                 </div>
             </div>
@@ -186,8 +186,8 @@
                             <i class="ph {{ $healthTone['icon'] }}"></i>
                         </div>
                         <div class="min-w-0">
-                            <div class="fw-bold fs-sm" style="color:#0f172a;">Firewall Health</div>
-                            <div class="fs-xs text-muted">Posture score & checks</div>
+                            <div class="fw-bold fs-sm" style="color:#0f172a;">{{ larafire_t('Firewall Health') }}</div>
+                            <div class="fs-xs text-muted">{{ larafire_t('Posture score & checks') }}</div>
                         </div>
                     </div>
 
@@ -215,12 +215,12 @@
                             <div class="firewall-health-meta justify-content-start">
                                 <div>
                                     <span class="fw-semibold text-body">{{ locale_number($health['coverage']) }}%</span>
-                                    <span class="text-muted"> cov.</span>
+                                    <span class="text-muted"> {{ larafire_t('cov.') }}</span>
                                 </div>
                                 <div class="firewall-health-meta-dot" aria-hidden="true"></div>
                                 <div>
                                     <span class="fw-semibold text-body" id="firewall-live-pressure">{{ locale_number($stats['logs_hour']) }}</span>
-                                    <span class="text-muted"> /hr</span>
+                                    <span class="text-muted"> {{ larafire_t('/hr') }}</span>
                                 </div>
                             </div>
                         </div>
@@ -267,11 +267,11 @@
                             <i class="ph ph-chart-line-up"></i>
                         </div>
                         <div>
-                            <div class="fw-semibold">Attack trend</div>
-                            <div class="fs-xs text-muted">Blocked requests over the last 14 days</div>
+                            <div class="fw-semibold">{{ larafire_t('Attack trend') }}</div>
+                            <div class="fs-xs text-muted">{{ larafire_t('Blocked requests over the last 14 days') }}</div>
                         </div>
                     </div>
-                    <span class="badge bg-light text-muted border">14-day</span>
+                    <span class="badge bg-light text-muted border">{{ larafire_t('14-day') }}</span>
                 </div>
             </div>
             <div class="card-body pt-2">
@@ -288,11 +288,11 @@
                             <i class="ph ph-chart-pie-slice"></i>
                         </div>
                         <div>
-                            <div class="fw-semibold">By severity</div>
-                            <div class="fs-xs text-muted">Threat level mix</div>
+                            <div class="fw-semibold">{{ larafire_t('By severity') }}</div>
+                            <div class="fs-xs text-muted">{{ larafire_t('Threat level mix') }}</div>
                         </div>
                     </div>
-                    <span class="badge bg-light text-muted border">Levels</span>
+                    <span class="badge bg-light text-muted border">{{ larafire_t('Levels') }}</span>
                 </div>
             </div>
             <div class="card-body pt-2">
@@ -312,11 +312,11 @@
                             <i class="ph ph-target"></i>
                         </div>
                         <div>
-                            <div class="fw-semibold">Attacks by rule</div>
-                            <div class="fs-xs text-muted">Which WAF rules fire most</div>
+                            <div class="fw-semibold">{{ larafire_t('Attacks by rule') }}</div>
+                            <div class="fs-xs text-muted">{{ larafire_t('Which WAF rules fire most') }}</div>
                         </div>
                     </div>
-                    <span class="badge bg-light text-muted border">Composition</span>
+                    <span class="badge bg-light text-muted border">{{ larafire_t('Composition') }}</span>
                 </div>
             </div>
             <div class="card-body pt-2">
@@ -333,11 +333,11 @@
                             <i class="ph ph-globe"></i>
                         </div>
                         <div>
-                            <div class="fw-semibold">Top attacking IPs</div>
-                            <div class="fs-xs text-muted">Highest hit volume sources</div>
+                            <div class="fw-semibold">{{ larafire_t('Top attacking IPs') }}</div>
+                            <div class="fs-xs text-muted">{{ larafire_t('Highest hit volume sources') }}</div>
                         </div>
                     </div>
-                    <span class="badge bg-light text-muted border">Sources</span>
+                    <span class="badge bg-light text-muted border">{{ larafire_t('Sources') }}</span>
                 </div>
             </div>
             <div class="card-body pt-2">
@@ -357,11 +357,11 @@
                             <i class="ph ph-clock-afternoon"></i>
                         </div>
                         <div>
-                            <div class="fw-semibold">Hourly attack pattern</div>
-                            <div class="fs-xs text-muted">Distribution by hour of day (last 7 days)</div>
+                            <div class="fw-semibold">{{ larafire_t('Hourly attack pattern') }}</div>
+                            <div class="fs-xs text-muted">{{ larafire_t('Distribution by hour of day (last 7 days)') }}</div>
                         </div>
                     </div>
-                    <span class="badge bg-light text-muted border">24h profile</span>
+                    <span class="badge bg-light text-muted border">{{ larafire_t('24h profile') }}</span>
                 </div>
             </div>
             <div class="card-body pt-2">
@@ -383,24 +383,24 @@
                         </div>
                         <div class="min-w-0">
                             <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span class="fw-semibold" style="color:#0f172a;">Live attacks</span>
+                                <span class="fw-semibold" style="color:#0f172a;">{{ larafire_t('Live attacks') }}</span>
                                 <span class="firewall-live-pill">
                                     <span class="firewall-live-dot"></span>
-                                    Live
+                                    {{ larafire_t('Live') }}
                                 </span>
                             </div>
                             <div class="fs-xs text-muted text-truncate">
-                                Auto-refresh · <strong id="firewall-live-feed-hour">{{ locale_number($stats['logs_hour']) }}</strong>/hr
+                                {{ larafire_t('Auto-refresh') }} · {!! larafire_t(':count/hr', ['count' => '<strong id="firewall-live-feed-hour">'.e(locale_number($stats['logs_hour'])).'</strong>']) !!}
                             </div>
                         </div>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="firewall-live-status" id="firewall-live-status">
-                            <i class="ph ph-arrows-clockwise me-1"></i> Watching…
+                            <i class="ph ph-arrows-clockwise me-1"></i> {{ larafire_t('Watching…') }}
                         </span>
                         @if (larafire_can('View Firewall Logs'))
                             <a href="{{ route('admin.firewall.logs.index') }}" class="btn btn-sm btn-light border py-1">
-                                View all
+                                {{ larafire_t('View all') }}
                             </a>
                         @endif
                     </div>
@@ -443,15 +443,15 @@
                                 <span><x-truncated-text :text="$log->url" :limit="40" /></span>
                             </div>
                             <div class="firewall-attack-actions">
-                                <span class="firewall-level-chip firewall-level-{{ $levelTone }}">{{ ucfirst($levelTone) }}</span>
+                                <span class="firewall-level-chip firewall-level-{{ $levelTone }}">{{ larafire_t(ucfirst($levelTone)) }}</span>
                                 @if ($isBlocked)
-                                    <span class="firewall-blocked-chip">Blocked</span>
+                                    <span class="firewall-blocked-chip">{{ larafire_t('Blocked') }}</span>
                                 @elseif (larafire_can('Create Firewall IP'))
                                     <button type="button"
                                         class="btn btn-sm firewall-block-btn firewall-quick-block"
                                         data-ip="{{ $log->ip }}"
-                                        title="Blacklist this IP for 24 hours">
-                                        Block
+                                        title="{{ larafire_t('Blacklist this IP for 24 hours') }}">
+                                        {{ larafire_t('Block') }}
                                     </button>
                                 @endif
                             </div>
@@ -459,8 +459,8 @@
                     </article>
                 @empty
                     <div class="firewall-live-empty text-center text-muted py-4 px-3">
-                        <div class="fw-semibold text-body mb-1">All quiet</div>
-                        <div class="fs-xs">No attacks logged yet.</div>
+                        <div class="fw-semibold text-body mb-1">{{ larafire_t('All quiet') }}</div>
+                        <div class="fs-xs">{{ larafire_t('No attacks logged yet.') }}</div>
                     </div>
                 @endforelse
             </div>
@@ -475,8 +475,8 @@
                         <i class="ph ph-globe-hemisphere-west"></i>
                     </div>
                     <div>
-                        <div class="fw-semibold">Top attacking IPs</div>
-                        <div class="fs-xs text-muted">Highest hit volume</div>
+                        <div class="fw-semibold">{{ larafire_t('Top attacking IPs') }}</div>
+                        <div class="fs-xs text-muted">{{ larafire_t('Highest hit volume') }}</div>
                     </div>
                 </div>
             </div>
@@ -499,7 +499,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="text-muted fs-sm py-3">No data</div>
+                    <div class="text-muted fs-sm py-3">{{ larafire_t('No data') }}</div>
                 @endforelse
             </div>
         </div>
@@ -511,8 +511,8 @@
                         <i class="ph ph-target"></i>
                     </div>
                     <div>
-                        <div class="fw-semibold">By rule</div>
-                        <div class="fs-xs text-muted">Detection volume</div>
+                        <div class="fw-semibold">{{ larafire_t('By rule') }}</div>
+                        <div class="fs-xs text-muted">{{ larafire_t('Detection volume') }}</div>
                     </div>
                 </div>
             </div>
@@ -532,7 +532,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="text-muted fs-sm py-3">No data</div>
+                    <div class="text-muted fs-sm py-3">{{ larafire_t('No data') }}</div>
                 @endforelse
             </div>
         </div>
@@ -1126,6 +1126,21 @@
 </style>
 @endpush
 
+@php
+    $lfText = [
+        'blocked' => larafire_t('Blocked'),
+        'block' => larafire_t('Block'),
+        'blockTitle' => larafire_t('Blacklist this IP for 24 hours'),
+        'justNow' => larafire_t('just now'),
+        'updatedJustNow' => larafire_t('Updated just now'),
+        'reconnect' => larafire_t('Reconnect…'),
+        'pollFailed' => larafire_t('Live poll failed'),
+        'blockFailed' => larafire_t('Could not block IP'),
+        'quickBlockFailed' => larafire_t('Quick block failed'),
+        'blockedIp' => larafire_t('Blocked :ip'),
+        'levels' => ['critical' => larafire_t('Critical'), 'high' => larafire_t('High'), 'medium' => larafire_t('Medium'), 'low' => larafire_t('Low')],
+    ];
+@endphp
 @push('scripts')
 @include('firewall::partials.echarts-loader')
 <script>
@@ -1143,6 +1158,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const quickBlockUrl = @json(route('admin.firewall.ips.quick-block'));
     const logsIndexUrl = @json(route('admin.firewall.logs.index'));
     const canQuickBlock = @json(larafire_can('Create Firewall IP'));
+    const lfText = @json($lfText);
     const canViewLogs = @json(larafire_can('View Firewall Logs'));
     let latestLogId = @json((int) $latestLogId);
     const liveBody = document.getElementById('firewall-live-body');
@@ -1169,12 +1185,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const actionHtml = (attack) => {
         if (attack.is_blocked) {
-            return '<span class="firewall-blocked-chip">Blocked</span>';
+            return '<span class="firewall-blocked-chip">' + escapeHtml(lfText.blocked) + '</span>';
         }
         if (! canQuickBlock || ! attack.ip) {
             return '';
         }
-        return `<button type="button" class="btn btn-sm firewall-block-btn firewall-quick-block" data-ip="${escapeHtml(attack.ip)}" title="Blacklist this IP for 24 hours">Block</button>`;
+        return `<button type="button" class="btn btn-sm firewall-block-btn firewall-quick-block" data-ip="${escapeHtml(attack.ip)}" title="${escapeHtml(lfText.blockTitle)}">${escapeHtml(lfText.block)}</button>`;
     };
 
     const ipHtml = (ip) => {
@@ -1201,12 +1217,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     ${rule}
                 </div>
                 <div class="firewall-attack-meta text-truncate" title="${escapeHtml(attack.url || '')}">
-                    <span>${escapeHtml(attack.created_human || 'just now')}</span>
+                    <span>${escapeHtml(attack.created_human || lfText.justNow)}</span>
                     <span class="firewall-attack-sep">·</span>
                     <span>${escapeHtml(truncate(attack.url, 40))}</span>
                 </div>
                 <div class="firewall-attack-actions">
-                    <span class="firewall-level-chip firewall-level-${tone}">${tone.charAt(0).toUpperCase()}${tone.slice(1)}</span>
+                    <span class="firewall-level-chip firewall-level-${tone}">${escapeHtml(lfText.levels[tone] || tone)}</span>
                     ${actionHtml(attack)}
                 </div>
             </div>
@@ -1229,7 +1245,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             actions.querySelector('.firewall-quick-block')?.remove();
             if (! actions.querySelector('.firewall-blocked-chip')) {
-                actions.insertAdjacentHTML('beforeend', '<span class="firewall-blocked-chip"><i class="ph ph-check-circle me-1"></i> Blocked</span>');
+                actions.insertAdjacentHTML('beforeend', '<span class="firewall-blocked-chip"><i class="ph ph-check-circle me-1"></i> ' + escapeHtml(lfText.blocked) + '</span>');
             }
         });
     };
@@ -1270,7 +1286,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 credentials: 'same-origin',
             });
             if (! response.ok) {
-                throw new Error('Live poll failed');
+                throw new Error(lfText.pollFailed);
             }
             const payload = await response.json();
             prependAttacks(payload.attacks || []);
@@ -1284,11 +1300,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('firewall-live-feed-hour') && (document.getElementById('firewall-live-feed-hour').textContent = hourLabel);
             }
             if (liveStatus) {
-                liveStatus.innerHTML = '<i class="ph ph-check me-1"></i>Updated just now';
+                liveStatus.innerHTML = '<i class="ph ph-check me-1"></i>' + escapeHtml(lfText.updatedJustNow);
             }
         } catch (error) {
             if (liveStatus) {
-                liveStatus.innerHTML = '<i class="ph ph-warning me-1"></i>Reconnect…';
+                liveStatus.innerHTML = '<i class="ph ph-warning me-1"></i>' + escapeHtml(lfText.reconnect);
             }
         }
     };
@@ -1329,21 +1345,21 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const payload = await response.json().catch(() => ({}));
             if (! response.ok || ! payload.success) {
-                throw new Error(payload.message || 'Could not block IP');
+                throw new Error(payload.message || lfText.blockFailed);
             }
 
             markBlocked(ip);
             if (window.toastr) {
-                toastr.success(payload.message || `Blocked ${ip}`);
+                toastr.success(payload.message || lfText.blockedIp.replace(':ip', ip));
             }
         } catch (error) {
             button.disabled = false;
             button.dataset.loading = '0';
             button.innerHTML = original;
             if (window.toastr) {
-                toastr.error(error.message || 'Quick block failed');
+                toastr.error(error.message || lfText.quickBlockFailed);
             } else {
-                alert(error.message || 'Quick block failed');
+                alert(error.message || lfText.quickBlockFailed);
             }
         }
     });

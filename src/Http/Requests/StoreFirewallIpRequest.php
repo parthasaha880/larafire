@@ -34,11 +34,11 @@ class StoreFirewallIpRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'ip.required' => 'An IP address is required.',
-            'ip.ip' => 'Enter a valid IPv4 or IPv6 address.',
-            'type.required' => 'Select blacklist or whitelist.',
-            'type.in' => 'Type must be blacklist or whitelist.',
-            'blocked_until.after' => 'Block expiry must be in the future.',
+            'ip.required' => larafire_t('An IP address is required.'),
+            'ip.ip' => larafire_t('Enter a valid IPv4 or IPv6 address.'),
+            'type.required' => larafire_t('Select blacklist or whitelist.'),
+            'type.in' => larafire_t('Type must be blacklist or whitelist.'),
+            'blocked_until.after' => larafire_t('The "until" date must be in the future.'),
         ];
     }
 }

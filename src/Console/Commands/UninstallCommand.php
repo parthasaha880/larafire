@@ -71,6 +71,7 @@ class UninstallCommand extends Command
      */
     private array $tables = [
         'firewall_logs',
+        'firewall_ip_histories',
         'firewall_ips',
         'firewall_rules',
         'firewall_settings',
@@ -382,6 +383,8 @@ class UninstallCommand extends Command
                 '2026_03_26_100000_create_firewall_tables',
                 '2026_03_26_110000_create_firewall_rules_table',
                 '2026_12_09_190833_add_channel_to_firewall_logs_table',
+                '2026_12_13_120000_add_history_to_firewall_ips_table',
+                '2026_12_13_130000_add_channels_to_firewall_rules_table',
             ] as $migration) {
                 \Illuminate\Support\Facades\DB::table('migrations')
                     ->where('migration', $migration)

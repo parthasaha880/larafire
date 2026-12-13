@@ -5,7 +5,7 @@
             class="btn btn-sm btn-light border"
             data-bs-toggle="dropdown"
             aria-expanded="false"
-            title="{{ $label ?? __('firewall::ui.actions') }}">
+            title="{{ $label ?? larafire_t('Actions') }}">
         <i class="{{ larafire_icon('ph-dots-three-vertical') }}"></i>
     </button>
     <div class="dropdown-menu dropdown-menu-end">

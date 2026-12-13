@@ -11,7 +11,7 @@ class Country extends AbstractFirewallMiddleware
 
     protected function attackDetected(Request $request): bool
     {
-        $config = $this->config->middleware($this->middleware);
+        $config = $this->ruleConfig();
         $mode = (string) ($config['mode'] ?? 'disabled');
 
         if ($mode === 'disabled' || $mode === '') {
@@ -29,7 +29,7 @@ class Country extends AbstractFirewallMiddleware
         $allowed = array_map('strtoupper', array_filter((array) ($config['allow'] ?? [])));
 
         // DB rules (group=country) also contribute ISO codes.
-        foreach ($this->config->databaseRulesFor('country') as $rule) {
+        foreach ($this->config->databaseRulesFor('country', $this->channel) as $rule) {
             $pattern = strtoupper(trim((string) ($rule['pattern'] ?? '')));
             if ($pattern === '') {
                 continue;

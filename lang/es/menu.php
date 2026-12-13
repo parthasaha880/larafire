@@ -1,0 +1,13 @@
+<?php
+
+return [
+    'firewall' => 'Firewall',
+    'firewall_dashboard' => 'Panel',
+    'firewall_rules' => 'Reglas',
+    'firewall_ips' => 'Listas de IP',
+    'firewall_ip_history' => 'Historial de IP',
+    'firewall_logs' => 'Registros de ataques',
+    'firewall_report' => 'Informe',
+    'firewall_settings' => 'Configuración',
+    'firewall_manual' => 'Manual',
+];

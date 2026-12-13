@@ -35,6 +35,8 @@ if ($middleware === []) {
     $middleware = ['web', 'auth'];
 }
 
+$middleware[] = \Larafire\Http\Middleware\UseLarafireLocale::class;
+
 Route::middleware($middleware)
     ->prefix($prefix === '' ? 'firewall' : $prefix.'/firewall')
     ->name('admin.firewall.')
@@ -65,6 +67,7 @@ Route::middleware($middleware)
         Route::resource('logs', FirewallLogController::class)->only(['index', 'show', 'destroy']);
 
         Route::post('ips/quick-block', [FirewallIpController::class, 'quickBlock'])->name('ips.quick-block');
+        Route::get('ip-history', [\Larafire\Http\Controllers\FirewallIpHistoryController::class, 'index'])->name('ip-history.index');
         Route::resource('ips', FirewallIpController::class)->except(['show']);
 
         Route::post('rules/generate-defaults', [FirewallRuleController::class, 'generateDefaults'])

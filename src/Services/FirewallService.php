@@ -28,7 +28,7 @@ final class FirewallService
 
         return Cache::remember("firewall.whitelist.{$ip}", 60, function () use ($ip): bool {
             return FirewallIp::query()
-                ->whitelist()
+                ->activeWhitelist()
                 ->where('ip', $ip)
                 ->exists();
         });
@@ -148,13 +148,16 @@ final class FirewallService
             return;
         }
 
-        FirewallIp::query()->updateOrCreate(
-            ['ip' => $ip, 'type' => FirewallIp::TYPE_BLACKLIST],
-            [
-                'reason' => "Auto-blocked by {$middleware} after {$count} attempt(s)",
-                'blocked_until' => now()->addSeconds($period),
-                'is_manual' => false,
-            ],
+        \Larafire\Models\FirewallIpHistory::withSource(
+            \Larafire\Models\FirewallIpHistory::SOURCE_AUTO,
+            fn () => FirewallIp::query()->updateOrCreate(
+                ['ip' => $ip, 'type' => FirewallIp::TYPE_BLACKLIST],
+                [
+                    'reason' => "Auto-blocked by {$middleware} after {$count} attempt(s)",
+                    'blocked_until' => now()->addSeconds($period),
+                    'is_manual' => false,
+                ],
+            ),
         );
 
         $this->clearIpCache($ip);

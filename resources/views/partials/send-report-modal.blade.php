@@ -4,7 +4,7 @@
 @endphp
 
 <div class="modal fade" id="firewall-send-report-modal" tabindex="-1" aria-labelledby="firewall-send-report-title" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius:16px;">
             <div class="px-4 pt-4 pb-3" style="background:linear-gradient(135deg,rgba(3,105,161,.12),rgba(14,165,233,.05));">
                 <div class="d-flex align-items-start gap-3">
@@ -13,12 +13,12 @@
                         <i class="{{ larafire_icon('ph-paper-plane-tilt') }} fs-4"></i>
                     </div>
                     <div class="min-w-0">
-                        <h5 class="modal-title fw-bold mb-1" id="firewall-send-report-title">Send firewall report</h5>
+                        <h5 class="modal-title fw-bold mb-1" id="firewall-send-report-title">{{ larafire_t('Send firewall report') }}</h5>
                         <div class="fs-sm text-muted">
-                            Choose how recipients should receive the security report.
+                            {{ larafire_t('Choose how recipients should receive the security report.') }}
                         </div>
                     </div>
-                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="{{ larafire_t('Close') }}"></button>
                 </div>
             </div>
 
@@ -29,14 +29,14 @@
                 @endif
 
                 <div class="modal-body px-4 py-3">
-                    <div class="fs-xs text-muted text-uppercase fw-semibold mb-2">Delivery format</div>
+                    <div class="fs-xs text-muted text-uppercase fw-semibold mb-2">{{ larafire_t('Delivery format') }}</div>
                     <div class="d-flex flex-column gap-2" id="firewall-report-format-options">
                             <label class="firewall-format-option active">
                                 <input type="radio" name="format" value="both" class="d-none" checked>
                                 <span class="firewall-format-option-icon"><i class="{{ larafire_icon('ph-files') }}"></i></span>
                                 <span class="firewall-format-option-body">
-                                    <span class="fw-semibold d-block">HTML + PDF</span>
-                                    <span class="fs-xs text-muted">Full report in the email body with a PDF attachment</span>
+                                    <span class="fw-semibold d-block">{{ larafire_t('HTML + PDF') }}</span>
+                                    <span class="fs-xs text-muted">{{ larafire_t('Full report in the email body with a PDF attachment') }}</span>
                                 </span>
                                 <span class="firewall-format-option-check"><i class="{{ larafire_icon('ph-check-circle') }}"></i></span>
                             </label>
@@ -44,8 +44,8 @@
                                 <input type="radio" name="format" value="html" class="d-none">
                                 <span class="firewall-format-option-icon"><i class="{{ larafire_icon('ph-code') }}"></i></span>
                                 <span class="firewall-format-option-body">
-                                    <span class="fw-semibold d-block">HTML only</span>
-                                    <span class="fs-xs text-muted">Formatted report in the email body, no attachment</span>
+                                    <span class="fw-semibold d-block">{{ larafire_t('HTML only') }}</span>
+                                    <span class="fs-xs text-muted">{{ larafire_t('Formatted report in the email body, no attachment') }}</span>
                                 </span>
                                 <span class="firewall-format-option-check"><i class="{{ larafire_icon('ph-check-circle') }}"></i></span>
                             </label>
@@ -53,17 +53,17 @@
                                 <input type="radio" name="format" value="pdf" class="d-none">
                                 <span class="firewall-format-option-icon"><i class="{{ larafire_icon('ph-file-pdf') }}"></i></span>
                                 <span class="firewall-format-option-body">
-                                    <span class="fw-semibold d-block">PDF only</span>
-                                    <span class="fs-xs text-muted">Short note in the email with the PDF attached</span>
+                                    <span class="fw-semibold d-block">{{ larafire_t('PDF only') }}</span>
+                                    <span class="fs-xs text-muted">{{ larafire_t('Short note in the email with the PDF attached') }}</span>
                                 </span>
                                 <span class="firewall-format-option-check"><i class="{{ larafire_icon('ph-check-circle') }}"></i></span>
                             </label>
                     </div>
 
                     <div class="mt-3 p-3 rounded-3 border bg-body-tertiary">
-                        <div class="fs-xs text-muted text-uppercase fw-semibold mb-1">Recipients</div>
+                        <div class="fs-xs text-muted text-uppercase fw-semibold mb-1">{{ larafire_t('Recipients') }}</div>
                         @if ($recipients === [])
-                            <div class="text-danger fs-sm">No recipients configured. Add emails in Settings first.</div>
+                            <div class="text-danger fs-sm">{{ larafire_t('No recipients configured. Add emails in Settings first.') }}</div>
                         @else
                             <div class="fs-sm">{{ implode(', ', $recipients) }}</div>
                         @endif
@@ -71,9 +71,9 @@
                 </div>
 
                 <div class="modal-footer border-0 px-4 pb-4 pt-0 gap-2">
-                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">{{ larafire_t('Cancel') }}</button>
                     <button type="submit" class="btn btn-primary px-4" @disabled($recipients === [])>
-                        <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> Send report
+                        <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> {{ larafire_t('Send report') }}
                     </button>
                 </div>
             </form>

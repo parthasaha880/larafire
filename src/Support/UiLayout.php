@@ -163,7 +163,7 @@ final class UiLayout
             return $label;
         }
 
-        return (string) __('firewall::menu.firewall');
+        return larafire_t('Firewall');
     }
 
     public function moduleLayoutAvailable(): bool

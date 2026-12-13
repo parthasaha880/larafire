@@ -60,12 +60,12 @@ final class ProtectionProfiles
         // auto_block tuples: [attempts, window seconds, block seconds]
         return [
             self::BASIC => [
-                'label' => 'Basic',
-                'tagline' => 'Essential protection',
+                'label' => larafire_t('Basic'),
+                'tagline' => larafire_t('Essential protection'),
                 'icon' => 'ph-shield',
-                'description' => 'Blocks well-known injection attacks with the lowest risk of blocking real visitors. Best starting point.',
-                'best_for' => 'Most sites, first-time setup',
-                'false_positive_risk' => 'Very low',
+                'description' => larafire_t('Blocks well-known injection attacks with the lowest risk of blocking real visitors. Best starting point.'),
+                'best_for' => larafire_t('Most sites, first-time setup'),
+                'false_positive_risk' => larafire_t('Very low'),
                 'rules' => [
                     'ip' => true, 'sqli' => true, 'xss' => true, 'lfi' => true, 'php' => true,
                     'url' => true, 'login' => true,
@@ -79,12 +79,12 @@ final class ProtectionProfiles
                 ],
             ],
             self::STANDARD => [
-                'label' => 'Standard',
-                'tagline' => 'Balanced protection',
+                'label' => larafire_t('Standard'),
+                'tagline' => larafire_t('Balanced protection'),
                 'icon' => 'ph-shield-check',
-                'description' => 'Adds bad-bot, scripted-client and cookie-tampering checks with moderate auto-blocking.',
-                'best_for' => 'Business sites, logged-in users',
-                'false_positive_risk' => 'Low',
+                'description' => larafire_t('Adds bad-bot, scripted-client and cookie-tampering checks with moderate auto-blocking.'),
+                'best_for' => larafire_t('Business sites, logged-in users'),
+                'false_positive_risk' => larafire_t('Low'),
                 'rules' => [
                     'ip' => true, 'sqli' => true, 'xss' => true, 'lfi' => true, 'php' => true,
                     'url' => true, 'login' => true,
@@ -98,12 +98,12 @@ final class ProtectionProfiles
                 ],
             ],
             self::ADVANCED => [
-                'label' => 'Advanced',
-                'tagline' => 'Enhanced protection',
+                'label' => larafire_t('Advanced'),
+                'tagline' => larafire_t('Enhanced protection'),
                 'icon' => 'ph-shield-star',
-                'description' => 'Every detector on, including remote-URL inputs, with strict 24-hour blocks. May need allowlists for URL fields.',
-                'best_for' => 'Admin panels, high-risk or regulated apps',
-                'false_positive_risk' => 'Medium',
+                'description' => larafire_t('Every detector on, including remote-URL inputs, with strict 24-hour blocks. May need allowlists for URL fields.'),
+                'best_for' => larafire_t('Admin panels, high-risk or regulated apps'),
+                'false_positive_risk' => larafire_t('Medium'),
                 'rules' => [
                     'ip' => true, 'sqli' => true, 'xss' => true, 'lfi' => true, 'php' => true,
                     'url' => true, 'login' => true,
@@ -117,12 +117,12 @@ final class ProtectionProfiles
                 ],
             ],
             self::CUSTOM => [
-                'label' => 'Custom',
-                'tagline' => 'Full control',
+                'label' => larafire_t('Custom'),
+                'tagline' => larafire_t('Full control'),
                 'icon' => 'ph-sliders-horizontal',
-                'description' => 'Pick each detection rule yourself. Thresholds come from config/firewall.php.',
-                'best_for' => 'Security administrators',
-                'false_positive_risk' => 'Depends on your choices',
+                'description' => larafire_t('Pick each detection rule yourself. Thresholds come from config/firewall.php.'),
+                'best_for' => larafire_t('Security administrators'),
+                'false_positive_risk' => larafire_t('Depends on your choices'),
                 'rules' => null,
                 'auto_block' => null,
             ],
@@ -194,12 +194,11 @@ final class ProtectionProfiles
             return '—';
         }
 
-        return sprintf(
-            '%d hits / %s → %s',
-            $auto['attempts'],
-            self::humanSeconds($auto['frequency']),
-            self::humanSeconds($auto['period']),
-        );
+        return larafire_t(':count hits / :window → :duration', [
+            'count' => (int) $auto['attempts'],
+            'window' => self::humanSeconds($auto['frequency']),
+            'duration' => self::humanSeconds($auto['period']),
+        ]);
     }
 
     public static function humanSeconds(int $seconds): string

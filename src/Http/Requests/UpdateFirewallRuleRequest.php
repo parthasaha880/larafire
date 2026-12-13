@@ -10,6 +10,8 @@ use Larafire\Models\FirewallRule;
 
 class UpdateFirewallRuleRequest extends FormRequest
 {
+    use \Larafire\Http\Requests\Concerns\ValidatesRuleChannels;
+
     public function authorize(): bool
     {
         return FirewallAccess::check($this->user(), 'Edit Firewall Rule');
@@ -34,7 +36,7 @@ class UpdateFirewallRuleRequest extends FormRequest
             'pattern' => ['required', 'string', 'max:1000'],
             'is_enabled' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
-        ];
+        ] + $this->channelRules();
     }
 
     /**
@@ -43,9 +45,10 @@ class UpdateFirewallRuleRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'group.required' => 'Select a rule group.',
-            'name.required' => 'A rule name is required.',
-            'pattern.required' => 'A pattern or value is required.',
+            'group.required' => larafire_t('Select a rule group.'),
+            'name.required' => larafire_t('A rule name is required.'),
+            'pattern.required' => larafire_t('A pattern or value is required.'),
+            ...$this->channelMessages(),
         ];
     }
 
@@ -54,6 +57,7 @@ class UpdateFirewallRuleRequest extends FormRequest
         $this->merge([
             'is_enabled' => $this->boolean('is_enabled'),
         ]);
+        $this->prepareChannels();
     }
 
     public function withValidator($validator): void

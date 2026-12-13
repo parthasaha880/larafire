@@ -12,6 +12,8 @@
             'can' => ['View Firewall Rules', 'Create Firewall Rule', 'Edit Firewall Rule', 'Delete Firewall Rule', 'Generate Firewall Rules']],
         ['route' => 'admin.firewall.ips.index', 'match' => 'admin.firewall.ips.', 'icon' => 'ph-globe-hemisphere-west', 'label' => 'firewall_ips',
             'can' => ['View Firewall IPs', 'Create Firewall IP', 'Edit Firewall IP', 'Delete Firewall IP']],
+        ['route' => 'admin.firewall.ip-history.index', 'match' => 'admin.firewall.ip-history.', 'icon' => 'ph-clock-counter-clockwise', 'label' => 'firewall_ip_history',
+            'can' => ['View Firewall IPs']],
         ['route' => 'admin.firewall.logs.index', 'match' => 'admin.firewall.logs.', 'icon' => 'ph-list-bullets', 'label' => 'firewall_logs',
             'can' => ['View Firewall Logs', 'Delete Firewall Logs']],
         ['route' => 'admin.firewall.report.show', 'match' => 'admin.firewall.report.', 'icon' => 'ph-chart-bar', 'label' => 'firewall_report',
@@ -27,15 +29,15 @@
 <li class="nav-item nav-item-submenu @if ($lfOpen) nav-item-expanded nav-item-open @endif">
     <a href="#" class="nav-link @if ($lfOpen) active @endif">
         <i class="ph-shield-checkered"></i>
-        <span>{{ __('firewall::menu.firewall') }}</span>
+        <span>{{ larafire_t('Firewall') }}</span>
     </a>
-    <ul class="nav-group-sub collapse @if ($lfOpen) show @endif" data-submenu-title="{{ __('firewall::menu.firewall') }}">
+    <ul class="nav-group-sub collapse @if ($lfOpen) show @endif" data-submenu-title="{{ larafire_t('Firewall') }}">
         @foreach ($lfItems as $item)
             <li class="nav-item">
                 <a href="{{ route($item['route']) }}"
                    class="nav-link @if (str_starts_with((string) $current_route, $item['match'])) active @endif">
                     <i class="{{ $item['icon'] }} me-1"></i>
-                    {{ __('firewall::menu.'.$item['label']) }}
+                    {{ larafire_t(\Larafire\Support\Languages::menuLabel($item['label'])) }}
                 </a>
             </li>
         @endforeach

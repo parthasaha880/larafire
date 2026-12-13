@@ -67,7 +67,7 @@ class FirewallLogController extends Controller
 
         return redirect()
             ->route('admin.firewall.logs.index')
-            ->with('success', 'Firewall log deleted.');
+            ->with('success', larafire_t('Firewall log deleted.'));
     }
 
     public function destroyAll(Request $request): RedirectResponse
@@ -78,6 +78,6 @@ class FirewallLogController extends Controller
 
         return redirect()
             ->route('admin.firewall.logs.index')
-            ->with('success', 'All firewall logs cleared.');
+            ->with('success', larafire_t('All firewall logs cleared.'));
     }
 }

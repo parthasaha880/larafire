@@ -5,6 +5,7 @@ return [
     'firewall_dashboard' => 'ড্যাশবোর্ড',
     'firewall_rules' => 'নিয়ম',
     'firewall_ips' => 'আইপি তালিকা',
+    'firewall_ip_history' => 'আইপি ইতিহাস',
     'firewall_logs' => 'অ্যাটাক লগ',
     'firewall_report' => 'রিপোর্ট',
     'firewall_settings' => 'সেটিংস',

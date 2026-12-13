@@ -4,6 +4,7 @@ namespace Larafire\Support;
 
 use Illuminate\Support\Facades\Schema;
 use Larafire\Models\FirewallIp;
+use Larafire\Models\FirewallIpHistory;
 use Larafire\Models\FirewallLog;
 
 /**
@@ -84,9 +85,17 @@ class FakeData
      */
     public function remove(): array
     {
-        $ips = FirewallIp::query()
-            ->where('reason', 'like', self::REASON_PREFIX.'%')
-            ->delete();
+        // Demo rows leave no trace: remove them for good (deleted ones too) with their history.
+        $fake = FirewallIp::withTrashed()->where('reason', 'like', self::REASON_PREFIX.'%');
+        $ids = (clone $fake)->pluck('id');
+        $ips = (clone $fake)->whereNull('deleted_at')->count();
+        (clone $fake)->forceDelete();
+
+        if ($ids->isNotEmpty() && Schema::hasTable('firewall_ip_histories')) {
+            foreach ($ids->chunk(500) as $chunk) {
+                FirewallIpHistory::query()->whereIn('firewall_ip_id', $chunk)->toBase()->delete();
+            }
+        }
 
         $logs = FirewallLog::query()
             ->where('user_agent', self::USER_AGENT)

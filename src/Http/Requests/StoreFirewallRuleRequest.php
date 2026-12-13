@@ -10,6 +10,8 @@ use Larafire\Models\FirewallRule;
 
 class StoreFirewallRuleRequest extends FormRequest
 {
+    use \Larafire\Http\Requests\Concerns\ValidatesRuleChannels;
+
     public function authorize(): bool
     {
         return FirewallAccess::check($this->user(), 'Create Firewall Rule');
@@ -34,7 +36,7 @@ class StoreFirewallRuleRequest extends FormRequest
             'pattern' => ['required', 'string', 'max:1000'],
             'is_enabled' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
-        ];
+        ] + $this->channelRules();
     }
 
     /**
@@ -43,11 +45,12 @@ class StoreFirewallRuleRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'group.required' => 'Select a rule group.',
-            'group.in' => 'Invalid rule group.',
-            'name.required' => 'A rule name is required.',
-            'pattern.required' => 'A pattern or value is required.',
-            'match_type.in' => 'Match type must be regex, contains, or wildcard.',
+            'group.required' => larafire_t('Select a rule group.'),
+            'group.in' => larafire_t('Invalid rule group.'),
+            'name.required' => larafire_t('A rule name is required.'),
+            'pattern.required' => larafire_t('A pattern or value is required.'),
+            ...$this->channelMessages(),
+            'match_type.in' => larafire_t('Match type must be regex, contains, or wildcard.'),
         ];
     }
 
@@ -56,6 +59,7 @@ class StoreFirewallRuleRequest extends FormRequest
         $this->merge([
             'is_enabled' => $this->boolean('is_enabled'),
         ]);
+        $this->prepareChannels();
     }
 
     public function withValidator($validator): void

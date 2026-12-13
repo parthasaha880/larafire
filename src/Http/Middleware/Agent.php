@@ -11,7 +11,7 @@ class Agent extends AbstractFirewallMiddleware
     protected function attackDetected(Request $request): bool
     {
         $ua = strtolower(trim((string) $request->userAgent()));
-        $config = $this->config->middleware($this->middleware);
+        $config = $this->ruleConfig();
 
         if (($config['block_empty_user_agent'] ?? false) && $ua === '') {
             return true;

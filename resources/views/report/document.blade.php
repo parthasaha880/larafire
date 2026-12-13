@@ -21,7 +21,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Firewall Security Report — {{ $appName }}</title>
+    <title>{{ larafire_t('Firewall Security Report — :app', ['app' => $appName]) }}</title>
     <style>
         body {
             font-family: DejaVu Sans, Arial, Helvetica, sans-serif;
@@ -236,8 +236,8 @@
 <body>
     @if ($forPrint)
         <div class="no-print" style="margin-bottom:12px;">
-            <button type="button" onclick="window.print()" style="padding:7px 12px;border:0;border-radius:6px;background:#0369a1;color:#fff;font-weight:600;cursor:pointer;">Print</button>
-            <a href="{{ route('admin.firewall.report.show', ['days' => $report['period_days'] ?? 7]) }}" style="margin-left:6px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:6px;color:#334155;text-decoration:none;font-weight:600;">Back to report</a>
+            <button type="button" onclick="window.print()" style="padding:7px 12px;border:0;border-radius:6px;background:#0369a1;color:#fff;font-weight:600;cursor:pointer;">{{ larafire_t('Print') }}</button>
+            <a href="{{ route('admin.firewall.report.show', ['days' => $report['period_days'] ?? 7]) }}" style="margin-left:6px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:6px;color:#334155;text-decoration:none;font-weight:600;">{{ larafire_t('Back to report') }}</a>
         </div>
         <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });</script>
     @endif
@@ -245,45 +245,45 @@
     @if ($logoSrc !== '')
         <table class="brand" role="presentation">
             <tr>
-                <td><img src="{{ $logoSrc }}" alt="LaraFire" width="121" height="40" style="display:block;width:121px;height:40px;border:0;"></td>
-                <td class="brand-tag">Web Application Firewall</td>
+                <td><img src="{{ $logoSrc }}" alt="{{ larafire_t('LaraFire') }}" width="121" height="40" style="display:block;width:121px;height:40px;border:0;"></td>
+                <td class="brand-tag">{{ larafire_t('Web Application Firewall') }}</td>
             </tr>
         </table>
     @endif
 
     <div class="banner">
-        <div class="banner-kicker">{{ $appName }} · Security operations</div>
+        <div class="banner-kicker">{{ $appName }} · {{ larafire_t('Security operations') }}</div>
         <h1>
-            Firewall security report
+            {{ larafire_t('Firewall security report') }}
             <span class="status-pill {{ $postureOk ? 'status-ok' : 'status-critical' }}">
-                {{ $postureOk ? 'Protected' : 'At risk' }}
+                {{ $postureOk ? larafire_t('Protected') : larafire_t('At risk') }}
             </span>
         </h1>
         <div class="banner-meta">
-            Reporting window: {{ $periodLabel }}
-            · Generated {{ ($report['generated_at'] ?? now())->format('M j, Y g:i A') }}
-            · Period {{ (int) ($report['period_days'] ?? 7) }} days
+            {{ larafire_t('Reporting window: :window', ['window' => $periodLabel]) }}
+            · {{ larafire_t('Generated :time', ['time' => ($report['generated_at'] ?? now())->format('M j, Y g:i A')]) }}
+            · {{ larafire_t('Period :days days', ['days' => (int) ($report['period_days'] ?? 7)]) }}
         </div>
     </div>
 
-    <div class="section-title">Executive snapshot</div>
+    <div class="section-title">{{ larafire_t('Executive snapshot') }}</div>
     <table class="kpis" role="presentation">
         <tr>
             <td class="kpi kpi-attacks" width="25%">
                 <div class="value">{{ number_format($attacks) }}</div>
-                <div class="label">Attacks blocked</div>
+                <div class="label">{{ larafire_t('Attacks blocked') }}</div>
             </td>
             <td class="kpi kpi-high" width="25%">
                 <div class="value">{{ number_format($high) }}</div>
-                <div class="label">High severity</div>
+                <div class="label">{{ larafire_t('High severity') }}</div>
             </td>
             <td class="kpi kpi-blocked" width="25%">
                 <div class="value">{{ number_format((int) ($totals['blacklist'] ?? 0)) }}</div>
-                <div class="label">Blocked IPs</div>
+                <div class="label">{{ larafire_t('Blocked IPs') }}</div>
             </td>
             <td class="kpi kpi-status" width="25%">
                 <div class="value">{{ $postureOk ? 'On' : 'Off' }}</div>
-                <div class="label">WAF status</div>
+                <div class="label">{{ larafire_t('WAF status') }}</div>
             </td>
         </tr>
     </table>
@@ -310,13 +310,13 @@
     </table>
     <table class="sev-legend" role="presentation">
         <tr>
-            <td width="33%"><span class="dot" style="background:#dc2626;"></span>High {{ number_format($high) }} ({{ $highShare }}%)</td>
-            <td width="33%"><span class="dot" style="background:#f59e0b;"></span>Medium {{ number_format($medium) }}</td>
-            <td width="34%"><span class="dot" style="background:#94a3b8;"></span>Low {{ number_format($low) }}</td>
+            <td width="33%"><span class="dot" style="background:#dc2626;"></span>{{ larafire_t('High :count (:percent%)', ['count' => number_format($high), 'percent' => $highShare]) }}</td>
+            <td width="33%"><span class="dot" style="background:#f59e0b;"></span>{{ larafire_t('Medium :count', ['count' => number_format($medium)]) }}</td>
+            <td width="34%"><span class="dot" style="background:#94a3b8;"></span>{{ larafire_t('Low :count', ['count' => number_format($low)]) }}</td>
         </tr>
     </table>
 
-    <div class="section-title">Highlighted facts</div>
+    <div class="section-title">{{ larafire_t('Highlighted facts') }}</div>
     <table class="facts" role="presentation">
         @foreach (array_chunk($highlights, 2) as $row)
             <tr>
@@ -335,30 +335,28 @@
     </table>
 
     <div class="callout">
-        <strong>Key takeaway:</strong>
+        <strong>{{ larafire_t('Key takeaway:') }}</strong>
         @if ($attacks === 0)
-            No blocked attacks in this window. Keep detectors enabled and review schedule/alert settings.
+            {{ larafire_t('No blocked attacks in this window. Keep detectors enabled and review schedule/alert settings.') }}
         @elseif ($highShare >= 40)
-            High-severity traffic is elevated at {{ $highShare }}%. Prioritize blocking the top source IP and reviewing SQLi/XSS rules.
+            {{ larafire_t('High-severity traffic is elevated at :percent%. Prioritize blocking the top source IP and reviewing SQLi/XSS rules.', ['percent' => $highShare]) }}
         @elseif (! empty($report['top_ips'][0]) && (int) $report['top_ips'][0]['hits'] >= 5)
-            Source <strong class="mono">{{ $report['top_ips'][0]['ip'] }}</strong> accounts for the highest volume — consider a quick blacklist if still active.
+            {!! larafire_t('Source :ip accounts for the highest volume — consider a quick blacklist if still active.', ['ip' => '<strong class="mono">'.e($report['top_ips'][0]['ip']).'</strong>']) !!}
         @else
-            Attack volume is moderate. Top detector:
-            <strong>{{ $report['by_middleware'][0]['label'] ?? 'n/a' }}</strong>
-            with {{ number_format((int) ($report['by_middleware'][0]['hits'] ?? 0)) }} hits.
+            {!! larafire_t('Attack volume is moderate. Top detector: :detector with :count hits.', ['detector' => '<strong>'.e(larafire_t($report['by_middleware'][0]['label'] ?? 'n/a')).'</strong>', 'count' => number_format((int) ($report['by_middleware'][0]['hits'] ?? 0))]) !!}
         @endif
     </div>
 
     <table class="two-col" role="presentation">
         <tr>
             <td>
-                <div class="section-title" style="margin-top:0;">Top rules</div>
+                <div class="section-title" style="margin-top:0;">{{ larafire_t('Top rules') }}</div>
                 <table class="data">
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Rule</th>
-                            <th class="num">Hits</th>
+                            <th>{{ larafire_t('Rule') }}</th>
+                            <th class="num">{{ larafire_t('Hits') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -369,19 +367,19 @@
                                 <td class="num"><strong>{{ number_format((int) ($row['hits'] ?? 0)) }}</strong></td>
                             </tr>
                         @empty
-                            <tr><td colspan="3">No rule activity.</td></tr>
+                            <tr><td colspan="3">{{ larafire_t('No rule activity.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </td>
             <td>
-                <div class="section-title" style="margin-top:0;">Top attacking IPs</div>
+                <div class="section-title" style="margin-top:0;">{{ larafire_t('Top attacking IPs') }}</div>
                 <table class="data">
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>IP</th>
-                            <th class="num">Hits</th>
+                            <th>{{ larafire_t('IP') }}</th>
+                            <th class="num">{{ larafire_t('Hits') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -392,7 +390,7 @@
                                 <td class="num"><strong>{{ number_format((int) ($row['hits'] ?? 0)) }}</strong></td>
                             </tr>
                         @empty
-                            <tr><td colspan="3">No attacking IPs.</td></tr>
+                            <tr><td colspan="3">{{ larafire_t('No attacking IPs.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -400,13 +398,13 @@
         </tr>
     </table>
 
-    <div class="section-title">Attacks by channel</div>
+    <div class="section-title">{{ larafire_t('Attacks by channel') }}</div>
     <table class="data">
         <thead>
             <tr>
-                <th>Channel</th>
-                <th class="num">Hits</th>
-                <th class="num">Share</th>
+                <th>{{ larafire_t('Channel') }}</th>
+                <th class="num">{{ larafire_t('Hits') }}</th>
+                <th class="num">{{ larafire_t('Share') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -418,21 +416,21 @@
                     <td class="num">{{ $share }}%</td>
                 </tr>
             @empty
-                <tr><td colspan="3">No channel data.</td></tr>
+                <tr><td colspan="3">{{ larafire_t('No channel data.') }}</td></tr>
             @endforelse
         </tbody>
     </table>
 
-    <div class="section-title">Recent attacks</div>
+    <div class="section-title">{{ larafire_t('Recent attacks') }}</div>
     <table class="data">
         <thead>
             <tr>
-                <th>Time</th>
-                <th>IP</th>
-                <th>Channel</th>
-                <th>Rule</th>
-                <th>Level</th>
-                <th>URL</th>
+                <th>{{ larafire_t('Time') }}</th>
+                <th>{{ larafire_t('IP') }}</th>
+                <th>{{ larafire_t('Channel') }}</th>
+                <th>{{ larafire_t('Rule') }}</th>
+                <th>{{ larafire_t('Level') }}</th>
+                <th>{{ larafire_t('URL') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -447,19 +445,19 @@
                     <td class="mono">{{ $log->ip }}</td>
                     <td>{{ $log->channel ? strtoupper($log->channel) : '—' }}</td>
                     <td>{{ $ruleLabels[$log->middleware] ?? strtoupper((string) $log->middleware) }}</td>
-                    <td><span class="badge {{ $badge }}">{{ ucfirst($level) }}</span></td>
+                    <td><span class="badge {{ $badge }}">{{ larafire_t(ucfirst($level)) }}</span></td>
                     <td>{{ \Illuminate\Support\Str::limit((string) $log->url, 42) }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6">No attacks logged for this period.</td></tr>
+                <tr><td colspan="6">{{ larafire_t('No attacks logged for this period.') }}</td></tr>
             @endforelse
         </tbody>
     </table>
 
     <div class="footer">
-        Confidential — generated by {{ $appName }} Firewall.
+        {{ larafire_t('Confidential — generated by :app Firewall.', ['app' => $appName]) }}
         @if (! $forEmail)
-            Do not distribute outside your security team without approval.
+            {{ larafire_t('Do not distribute outside your security team without approval.') }}
         @endif
         Whitelisted IPs: {{ number_format((int) ($totals['whitelist'] ?? 0)) }}
         · Channels enabled: {{ (int) ($totals['channels_enabled'] ?? 0) }}/3

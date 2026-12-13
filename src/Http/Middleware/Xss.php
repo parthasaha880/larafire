@@ -10,6 +10,6 @@ class Xss extends AbstractFirewallMiddleware
 
     protected function attackDetected(Request $request): bool
     {
-        return $this->matchesPatterns($request, (array) ($this->config->middleware($this->middleware)['patterns'] ?? []));
+        return $this->matchesPatterns($request, (array) ($this->ruleConfig()['patterns'] ?? []));
     }
 }

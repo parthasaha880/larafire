@@ -10,7 +10,7 @@ class Session extends AbstractFirewallMiddleware
 
     protected function attackDetected(Request $request): bool
     {
-        $patterns = (array) ($this->config->middleware($this->middleware)['patterns'] ?? []);
+        $patterns = (array) ($this->ruleConfig()['patterns'] ?? []);
 
         if ($patterns === []) {
             return false;

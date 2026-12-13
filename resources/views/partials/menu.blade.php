@@ -42,14 +42,14 @@
 
 @if ($canFirewallMenu)
 <ul class="lf-nav">
-    <li class="nav-section">{{ __('firewall::menu.firewall') }}</li>
+    <li class="nav-section">{{ larafire_t('Firewall') }}</li>
 
     @if (larafire_can('View Firewall Dashboard') || larafire_can('View Firewall Logs'))
     <li>
         <a href="{{ route('admin.firewall.dashboard') }}"
            class="{{ $current_route === 'admin.firewall.dashboard' ? 'active' : '' }}">
             <i class="{{ larafire_icon('ph-gauge') }}"></i>
-            <span>{{ __('firewall::menu.firewall_dashboard') }}</span>
+            <span>{{ larafire_t('Dashboard') }}</span>
         </a>
     </li>
     @endif
@@ -59,7 +59,7 @@
         <a href="{{ route('admin.firewall.rules.index') }}"
            class="{{ str_starts_with($current_route, 'admin.firewall.rules.') ? 'active' : '' }}">
             <i class="{{ larafire_icon('ph-shield-plus') }}"></i>
-            <span>{{ __('firewall::menu.firewall_rules') }}</span>
+            <span>{{ larafire_t('Rules') }}</span>
         </a>
     </li>
     @endif
@@ -69,7 +69,17 @@
         <a href="{{ route('admin.firewall.ips.index') }}"
            class="{{ str_starts_with($current_route, 'admin.firewall.ips.') ? 'active' : '' }}">
             <i class="{{ larafire_icon('ph-globe-hemisphere-west') }}"></i>
-            <span>{{ __('firewall::menu.firewall_ips') }}</span>
+            <span>{{ larafire_t('IP lists') }}</span>
+        </a>
+    </li>
+    @endif
+
+    @if (larafire_can('View Firewall IPs'))
+    <li>
+        <a href="{{ route('admin.firewall.ip-history.index') }}"
+           class="{{ str_starts_with($current_route, 'admin.firewall.ip-history.') ? 'active' : '' }}">
+            <i class="{{ larafire_icon('ph-clock-counter-clockwise') }}"></i>
+            <span>{{ larafire_t('IP history') }}</span>
         </a>
     </li>
     @endif
@@ -79,7 +89,7 @@
         <a href="{{ route('admin.firewall.logs.index') }}"
            class="{{ str_starts_with($current_route, 'admin.firewall.logs.') ? 'active' : '' }}">
             <i class="{{ larafire_icon('ph-list-bullets') }}"></i>
-            <span>{{ __('firewall::menu.firewall_logs') }}</span>
+            <span>{{ larafire_t('Attack logs') }}</span>
         </a>
     </li>
     @endif
@@ -89,7 +99,7 @@
         <a href="{{ route('admin.firewall.report.show') }}"
            class="{{ $current_route === 'admin.firewall.report.show' ? 'active' : '' }}">
             <i class="{{ larafire_icon('ph-chart-bar') }}"></i>
-            <span>{{ __('firewall::menu.firewall_report') }}</span>
+            <span>{{ larafire_t('Report') }}</span>
         </a>
     </li>
     @endif
@@ -99,7 +109,7 @@
         <a href="{{ route('admin.firewall.settings.index') }}"
            class="{{ $current_route === 'admin.firewall.settings.index' ? 'active' : '' }}">
             <i class="{{ larafire_icon('ph-gear') }}"></i>
-            <span>{{ __('firewall::menu.firewall_settings') }}</span>
+            <span>{{ larafire_t('Settings') }}</span>
         </a>
     </li>
     @endif
@@ -108,7 +118,7 @@
         <a href="{{ route('admin.firewall.manual') }}"
            class="{{ $current_route === 'admin.firewall.manual' ? 'active' : '' }}">
             <i class="{{ larafire_icon('ph-book-open') }}"></i>
-            <span>{{ __('firewall::menu.firewall_manual') }}</span>
+            <span>{{ larafire_t('Manual') }}</span>
         </a>
     </li>
 </ul>

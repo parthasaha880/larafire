@@ -1,13 +1,13 @@
 @extends('firewall::layouts.master')
 
 @section('breadcrumb')
-<span class="breadcrumb-item active">{{ __('firewall::menu.firewall_settings') }}</span>
+<span class="breadcrumb-item active">{{ larafire_t('Settings') }}</span>
 @endsection
 
 @section('content')
 <x-page-header
-    title="Firewall Settings"
-    subtitle="Master switch, geo/VPN restrictions, notifications, and per-rule toggles"
+    :title="larafire_t('Firewall Settings')"
+    :subtitle="larafire_t('Master switch, geo/VPN restrictions, notifications, and per-rule toggles')"
     icon="ph ph-gear" />
 
 @if (session('success'))
@@ -26,22 +26,37 @@
 <form action="{{ route('admin.firewall.settings.update') }}" method="POST">
     @csrf
 
-    <x-form-section title="WAF master & channels" :icon="larafire_icon('ph-shield-checkered')">
+    <x-form-section :title="larafire_t('Language')" :icon="larafire_icon('ph-translate')">
+        <div class="{{ larafire_grid() }}">
+            <div class="{{ larafire_col(6) }}">
+                <label for="locale" class="form-label fw-semibold fs-sm">{{ larafire_t('LaraFire language') }}</label>
+                <select name="locale" id="locale" class="form-control form-control-sm select">
+                    <option value="auto" @selected(old('locale', $localeSetting) === 'auto')>{{ larafire_t('Same as the application (:locale)', ['locale' => app()->getLocale()]) }}</option>
+                    @foreach (\Larafire\Support\Languages::options() as $code => $label)
+                        <option value="{{ $code }}" @selected(old('locale', $localeSetting) === $code)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <div class="form-text">{{ larafire_t('Language of the LaraFire pages, reports and emails. Arabic and Urdu use a right-to-left layout.') }}</div>
+            </div>
+        </div>
+    </x-form-section>
+
+    <x-form-section :title="larafire_t('WAF master & channels')" :icon="larafire_icon('ph-shield-checkered')">
         <div class="form-check form-switch mb-3">
             <input type="hidden" name="enabled" value="0">
             <input type="checkbox" class="form-check-input" name="enabled" id="firewall_enabled" value="1"
                 {{ $enabled ? 'checked' : '' }}>
-            <label class="form-check-label fw-semibold" for="firewall_enabled">Enable Web Application Firewall</label>
+            <label class="form-check-label fw-semibold" for="firewall_enabled">{{ larafire_t('Enable Web Application Firewall') }}</label>
         </div>
-        <div class="form-text mb-3">When disabled, all firewall middleware is skipped.</div>
+        <div class="form-text mb-3">{{ larafire_t('When disabled, all firewall middleware is skipped.') }}</div>
 
-        <div class="fw-semibold fs-sm mb-2">Apply to channels</div>
+        <div class="fw-semibold fs-sm mb-2">{{ larafire_t('Apply to channels') }}</div>
         <div class="{{ larafire_grid() }}">
             @php
                 $channelMeta = [
-                    'web' => ['icon' => 'ph-desktop', 'hint' => 'Browser / Blade / Inertia sessions'],
-                    'mobile' => ['icon' => 'ph-device-mobile', 'hint' => 'Apps sending X-Client-Channel: mobile'],
-                    'api' => ['icon' => 'ph-plugs-connected', 'hint' => 'JSON / third-party API clients'],
+                    'web' => ['icon' => 'ph-desktop', 'hint' => larafire_t('Browser / Blade / Inertia sessions')],
+                    'mobile' => ['icon' => 'ph-device-mobile', 'hint' => larafire_t('Apps sending X-Client-Channel: mobile')],
+                    'api' => ['icon' => 'ph-plugs-connected', 'hint' => larafire_t('JSON / third-party API clients')],
                 ];
                 $ordered = array_unique(array_merge(['web', 'mobile', 'api'], array_keys($channels)));
             @endphp
@@ -54,7 +69,7 @@
                                 {{ ($channels[$channelName] ?? true) ? 'checked' : '' }}>
                             <label class="form-check-label fw-semibold" for="channel_{{ $channelName }}">
                                 <i class="{{ larafire_icon($channelMeta[$channelName]['icon'] ?? 'ph-broadcast') }} me-1"></i>
-                                {{ strtoupper($channelName) === $channelName ? $channelName : ucfirst($channelName) }}
+                                {{ larafire_t($channelName === 'api' ? 'API' : (strtoupper($channelName) === $channelName ? $channelName : ucfirst($channelName))) }}
                             </label>
                         </div>
                         <div class="fs-xs text-muted mt-1">
@@ -66,24 +81,23 @@
         </div>
 
         <div class="mt-3">
-            <label class="form-label fs-sm fw-semibold" for="custom_channels">Add custom channels</label>
+            <label class="form-label fs-sm fw-semibold" for="custom_channels">{{ larafire_t('Add custom channels') }}</label>
             <input type="text" class="form-control form-control-sm" name="custom_channels" id="custom_channels"
                 value="{{ old('custom_channels', implode(', ', $customChannelNames ?? [])) }}"
-                placeholder="admin, pos, kiosk">
-            <div class="form-text">Comma-separated. Not limited to web/mobile/api — any name works with <code>X-Client-Channel</code>.</div>
+                placeholder="{{ larafire_t('admin, pos, kiosk') }}">
+            <div class="form-text">{!! larafire_t('Comma-separated. Not limited to web/mobile/api — any name works with <code>X-Client-Channel</code>.') !!}</div>
         </div>
 
         <div class="mt-3">
-            <label class="form-label fs-sm fw-semibold" for="unknown_channels">Unlisted channels</label>
+            <label class="form-label fs-sm fw-semibold" for="unknown_channels">{{ larafire_t('Unlisted channels') }}</label>
             <select class="form-select form-select-sm" name="unknown_channels" id="unknown_channels">
-                <option value="protect" @selected(($unknownChannels ?? 'protect') === 'protect')>Protect (scan new channels)</option>
-                <option value="skip" @selected(($unknownChannels ?? 'protect') === 'skip')>Skip (bypass WAF if not in list)</option>
+                <option value="protect" @selected(($unknownChannels ?? 'protect') === 'protect')>{{ larafire_t('Protect (scan new channels)') }}</option>
+                <option value="skip" @selected(($unknownChannels ?? 'protect') === 'skip')>{{ larafire_t('Skip (bypass WAF if not in list)') }}</option>
             </select>
         </div>
 
         <div class="form-text mt-2">
-            Middleware groups come from <code>FIREWALL_MIDDLEWARE_GROUPS</code> (default <code>web,mobile,api</code>).
-            Blocked SPA/API/mobile requests receive JSON <code>{"error":"firewall_blocked"}</code>.
+            {!! larafire_t('Middleware groups come from <code>FIREWALL_MIDDLEWARE_GROUPS</code> (default <code>web,mobile,api</code>). Blocked SPA/API/mobile requests receive JSON <code>{"error":"firewall_blocked"}</code>.') !!}
         </div>
     </x-form-section>
 
@@ -91,111 +105,109 @@
 
     <div class="{{ larafire_grid() }}">
         <div class="{{ larafire_col(6) }}">
-            <x-form-section title="Country restriction" :icon="larafire_icon('ph-globe-hemisphere-west')">
+            <x-form-section :title="larafire_t('Country restriction')" :icon="larafire_icon('ph-globe-hemisphere-west')">
                 <div class="form-check form-switch mb-3">
                     <input type="hidden" name="middleware[country][enabled]" value="0">
                     <input type="checkbox" class="form-check-input"
                         name="middleware[country][enabled]"
                         id="mw_country" value="1"
                         {{ ($middleware['country']['enabled'] ?? false) ? 'checked' : '' }}>
-                    <label class="form-check-label fw-semibold" for="mw_country">Enable country filter</label>
+                    <label class="form-check-label fw-semibold" for="mw_country">{{ larafire_t('Enable country filter') }}</label>
                 </div>
 
-                {!! \Larafire\Support\Form::label('country_mode', 'Mode', ['class' => 'form-label fs-sm']) !!}
+                {!! \Larafire\Support\Form::label('country_mode', larafire_t('Mode'), ['class' => 'form-label fs-sm']) !!}
                 {!! \Larafire\Support\Form::select('country_mode', [
-                    'disabled' => 'Disabled (ignore lists)',
-                    'blocklist' => 'Blocklist — block listed countries',
-                    'allowlist' => 'Allowlist — allow only listed countries',
+                    'disabled' => larafire_t('Disabled (ignore lists)'),
+                    'blocklist' => larafire_t('Blocklist — block listed countries'),
+                    'allowlist' => larafire_t('Allowlist — allow only listed countries'),
                 ], old('country_mode', $countryMode), ['class' => 'form-control form-control-sm mb-3']) !!}
 
-                {!! \Larafire\Support\Form::label('country_block', 'Block countries (ISO codes)', ['class' => 'form-label fs-sm']) !!}
+                {!! \Larafire\Support\Form::label('country_block', larafire_t('Block countries (ISO codes)'), ['class' => 'form-label fs-sm']) !!}
                 {!! \Larafire\Support\Form::text('country_block', old('country_block', $countryBlock), [
                     'class' => 'form-control form-control-sm',
-                    'placeholder' => 'CN, RU, KP',
+                    'placeholder' => larafire_t('CN, RU, KP'),
                 ]) !!}
-                <div class="form-text mb-3">Comma-separated ISO 3166-1 alpha-2 codes used in blocklist mode.</div>
+                <div class="form-text mb-3">{{ larafire_t('Comma-separated ISO 3166-1 alpha-2 codes used in blocklist mode.') }}</div>
 
-                {!! \Larafire\Support\Form::label('country_allow', 'Allow countries (ISO codes)', ['class' => 'form-label fs-sm']) !!}
+                {!! \Larafire\Support\Form::label('country_allow', larafire_t('Allow countries (ISO codes)'), ['class' => 'form-label fs-sm']) !!}
                 {!! \Larafire\Support\Form::text('country_allow', old('country_allow', $countryAllow), [
                     'class' => 'form-control form-control-sm',
-                    'placeholder' => 'BD, US, GB',
+                    'placeholder' => larafire_t('BD, US, GB'),
                 ]) !!}
-                <div class="form-text mb-3">Comma-separated codes used in allowlist mode. You can also add ISO codes as Rules (group: country).</div>
+                <div class="form-text mb-3">{{ larafire_t('Comma-separated codes used in allowlist mode. You can also add ISO codes as Rules (group: country).') }}</div>
 
                 <div class="form-check form-switch">
                     <input type="hidden" name="country_block_unknown" value="0">
                     <input type="checkbox" class="form-check-input" name="country_block_unknown" id="country_block_unknown" value="1"
                         {{ old('country_block_unknown', $countryBlockUnknown) ? 'checked' : '' }}>
-                    <label class="form-check-label" for="country_block_unknown">Block unknown / unresolved countries</label>
+                    <label class="form-check-label" for="country_block_unknown">{{ larafire_t('Block unknown / unresolved countries') }}</label>
                 </div>
             </x-form-section>
         </div>
 
         <div class="{{ larafire_col(6) }}">
-            <x-form-section title="VPN / proxy restriction" :icon="larafire_icon('ph-shield-warning')">
+            <x-form-section :title="larafire_t('VPN / proxy restriction')" :icon="larafire_icon('ph-shield-warning')">
                 <div class="form-check form-switch mb-3">
                     <input type="hidden" name="middleware[vpn][enabled]" value="0">
                     <input type="checkbox" class="form-check-input"
                         name="middleware[vpn][enabled]"
                         id="mw_vpn" value="1"
                         {{ ($middleware['vpn']['enabled'] ?? false) ? 'checked' : '' }}>
-                    <label class="form-check-label fw-semibold" for="mw_vpn">Enable VPN / proxy filter</label>
+                    <label class="form-check-label fw-semibold" for="mw_vpn">{{ larafire_t('Enable VPN / proxy filter') }}</label>
                 </div>
 
                 <div class="form-check form-switch mb-2">
                     <input type="hidden" name="vpn_block_vpn" value="0">
                     <input type="checkbox" class="form-check-input" name="vpn_block_vpn" id="vpn_block_vpn" value="1"
                         {{ old('vpn_block_vpn', $vpnBlockVpn) ? 'checked' : '' }}>
-                    <label class="form-check-label" for="vpn_block_vpn">Block known VPN exits</label>
+                    <label class="form-check-label" for="vpn_block_vpn">{{ larafire_t('Block known VPN exits') }}</label>
                 </div>
 
                 <div class="form-check form-switch mb-2">
                     <input type="hidden" name="vpn_block_proxy" value="0">
                     <input type="checkbox" class="form-check-input" name="vpn_block_proxy" id="vpn_block_proxy" value="1"
                         {{ old('vpn_block_proxy', $vpnBlockProxy) ? 'checked' : '' }}>
-                    <label class="form-check-label" for="vpn_block_proxy">Block open proxies / anonymizers</label>
+                    <label class="form-check-label" for="vpn_block_proxy">{{ larafire_t('Block open proxies / anonymizers') }}</label>
                 </div>
 
                 <div class="form-check form-switch mb-3">
                     <input type="hidden" name="vpn_block_hosting" value="0">
                     <input type="checkbox" class="form-check-input" name="vpn_block_hosting" id="vpn_block_hosting" value="1"
                         {{ old('vpn_block_hosting', $vpnBlockHosting) ? 'checked' : '' }}>
-                    <label class="form-check-label" for="vpn_block_hosting">Block hosting / datacenter IPs</label>
+                    <label class="form-check-label" for="vpn_block_hosting">{{ larafire_t('Block hosting / datacenter IPs') }}</label>
                 </div>
 
                 <div class="form-text">
-                    Uses Cloudflare country headers when present, then ip-api.com, then optional IPinfo
-                    (<code>FIREWALL_IPINFO_TOKEN</code>). Results are cached for
-                    {{ (int) config('firewall.geo.cache_hours', 12) }} hours.
+                    {!! larafire_t('Uses Cloudflare country headers when present, then ip-api.com, then optional IPinfo (:token). Results are cached for :hours hours.', ['token' => '<code>FIREWALL_IPINFO_TOKEN</code>', 'hours' => (int) config('firewall.geo.cache_hours', 12)]) !!}
                 </div>
             </x-form-section>
         </div>
 
         <div class="{{ larafire_col(6) }}">
-            <x-form-section title="Email notifications" :icon="larafire_icon('ph-envelope-simple')">
+            <x-form-section :title="larafire_t('Email notifications')" :icon="larafire_icon('ph-envelope-simple')">
                 <div class="d-flex flex-wrap gap-1 mb-3">
                     <a href="{{ route('admin.firewall.report.show') }}" class="btn btn-sm btn-light border py-0">
-                        <i class="{{ larafire_icon('ph-chart-bar') }} me-1"></i> View report
+                        <i class="{{ larafire_icon('ph-chart-bar') }} me-1"></i> {{ larafire_t('View report') }}
                     </a>
                     <a href="{{ route('admin.firewall.report.print') }}" target="_blank" class="btn btn-sm btn-light border py-0">
-                        <i class="{{ larafire_icon('ph-printer') }} me-1"></i> Print
+                        <i class="{{ larafire_icon('ph-printer') }} me-1"></i> {{ larafire_t('Print') }}
                     </a>
                     <button type="button"
                         class="btn btn-sm btn-primary py-0"
                         data-bs-toggle="modal"
                         data-bs-target="#firewall-send-report-modal">
-                        <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> Send now
+                        <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> {{ larafire_t('Send now') }}
                     </button>
                 </div>
                 <div class="form-check form-switch mb-3">
                     <input type="hidden" name="notify_mail" value="0">
                     <input type="checkbox" class="form-check-input" name="notify_mail" id="notify_mail" value="1"
                         {{ $notifyMail ? 'checked' : '' }}>
-                    <label class="form-check-label" for="notify_mail">Notify on attack</label>
+                    <label class="form-check-label" for="notify_mail">{{ larafire_t('Notify on attack') }}</label>
                 </div>
-                {!! \Larafire\Support\Form::label('notify_mail_to', 'Recipients (comma-separated)', ['class' => 'form-label fs-sm']) !!}
-                {!! \Larafire\Support\Form::text('notify_mail_to', old('notify_mail_to', $notifyMailTo), ['class' => 'form-control form-control-sm', 'placeholder' => 'security@example.com']) !!}
-                <div class="form-text mb-3">Used for instant attack alerts and security reports.</div>
+                {!! \Larafire\Support\Form::label('notify_mail_to', larafire_t('Recipients (comma-separated)'), ['class' => 'form-label fs-sm']) !!}
+                {!! \Larafire\Support\Form::text('notify_mail_to', old('notify_mail_to', $notifyMailTo), ['class' => 'form-control form-control-sm', 'placeholder' => larafire_t('security@example.com')]) !!}
+                <div class="form-text mb-3">{{ larafire_t('Used for instant attack alerts and security reports.') }}</div>
 
                 <div class="border rounded p-3 bg-body-tertiary bg-opacity-50">
                     <div class="form-check form-switch mb-2">
@@ -203,52 +215,52 @@
                         <input type="checkbox" class="form-check-input" name="report_schedule_enabled" id="report_schedule_enabled" value="1"
                             {{ old('report_schedule_enabled', $reportScheduleEnabled) ? 'checked' : '' }}
                             data-bs-toggle="collapse" data-bs-target="#firewall-report-schedule" aria-expanded="{{ old('report_schedule_enabled', $reportScheduleEnabled) ? 'true' : 'false' }}">
-                        <label class="form-check-label fw-semibold" for="report_schedule_enabled">Schedule report auto-send</label>
+                        <label class="form-check-label fw-semibold" for="report_schedule_enabled">{{ larafire_t('Schedule report auto-send') }}</label>
                     </div>
-                    <div class="fs-xs text-muted mb-2">Optional. Keep off to only send reports manually.</div>
+                    <div class="fs-xs text-muted mb-2">{{ larafire_t('Optional. Keep off to only send reports manually.') }}</div>
 
                     <div class="collapse {{ old('report_schedule_enabled', $reportScheduleEnabled) ? 'show' : '' }}" id="firewall-report-schedule">
                         <div class="{{ larafire_grid() }}">
                             <div class="{{ larafire_col(6) }}">
-                                {!! \Larafire\Support\Form::label('report_frequency', 'Frequency', ['class' => 'form-label fs-sm']) !!}
+                                {!! \Larafire\Support\Form::label('report_frequency', larafire_t('Frequency'), ['class' => 'form-label fs-sm']) !!}
                                 {!! \Larafire\Support\Form::select('report_frequency', [
-                                    'daily' => 'Daily',
-                                    'weekly' => 'Weekly',
+                                    'daily' => larafire_t('Daily'),
+                                    'weekly' => larafire_t('Weekly'),
                                 ], old('report_frequency', $reportFrequency), ['class' => 'form-control form-control-sm', 'id' => 'report_frequency']) !!}
                             </div>
                             <div class="{{ larafire_col(6) }}">
-                                {!! \Larafire\Support\Form::label('report_time', 'Send at', ['class' => 'form-label fs-sm']) !!}
+                                {!! \Larafire\Support\Form::label('report_time', larafire_t('Send at'), ['class' => 'form-label fs-sm']) !!}
                                 <input type="time" name="report_time" id="report_time"
                                     value="{{ old('report_time', $reportTime) }}"
                                     class="form-control form-control-sm">
                             </div>
                             <div class="{{ larafire_col(6) }}" id="report_day_wrap">
-                                {!! \Larafire\Support\Form::label('report_day_of_week', 'Weekday', ['class' => 'form-label fs-sm']) !!}
+                                {!! \Larafire\Support\Form::label('report_day_of_week', larafire_t('Weekday'), ['class' => 'form-label fs-sm']) !!}
                                 {!! \Larafire\Support\Form::select('report_day_of_week', [
-                                    0 => 'Sunday',
-                                    1 => 'Monday',
-                                    2 => 'Tuesday',
-                                    3 => 'Wednesday',
-                                    4 => 'Thursday',
-                                    5 => 'Friday',
-                                    6 => 'Saturday',
+                                    0 => larafire_t('Sunday'),
+                                    1 => larafire_t('Monday'),
+                                    2 => larafire_t('Tuesday'),
+                                    3 => larafire_t('Wednesday'),
+                                    4 => larafire_t('Thursday'),
+                                    5 => larafire_t('Friday'),
+                                    6 => larafire_t('Saturday'),
                                 ], old('report_day_of_week', $reportDayOfWeek), ['class' => 'form-control form-control-sm']) !!}
                             </div>
                             <div class="{{ larafire_col(6) }}">
-                                {!! \Larafire\Support\Form::label('report_period_days', 'Report covers (days)', ['class' => 'form-label fs-sm']) !!}
+                                {!! \Larafire\Support\Form::label('report_period_days', larafire_t('Report covers (days)'), ['class' => 'form-label fs-sm']) !!}
                                 {!! \Larafire\Support\Form::number('report_period_days', old('report_period_days', $reportPeriodDays), ['class' => 'form-control form-control-sm', 'min' => 1, 'max' => 90]) !!}
                             </div>
                         </div>
                         <div class="fs-xs text-muted mt-2">
-                            Timezone: {{ $reportScheduleStatus['timezone'] ?? config('app.timezone') }}
+                            {{ larafire_t('Timezone: :zone', ['zone' => $reportScheduleStatus['timezone'] ?? config('app.timezone')]) }}
                             @if (! empty($reportScheduleStatus['next_at']))
-                                · Next auto-send: {{ $reportScheduleStatus['next_at'] }}
+                                · {{ larafire_t('Next auto-send: :time', ['time' => $reportScheduleStatus['next_at']]) }}
                                 @if (! empty($reportScheduleStatus['reason']))
                                     ({{ $reportScheduleStatus['reason'] }})
                                 @endif
                             @endif
                             @if (! empty($reportLastSentAt))
-                                · Last sent: {{ \Illuminate\Support\Carbon::parse($reportLastSentAt)->diffForHumans() }}
+                                · {{ larafire_t('Last sent: :time', ['time' => \Illuminate\Support\Carbon::parse($reportLastSentAt)->diffForHumans()]) }}
                             @endif
                         </div>
                     </div>
@@ -260,11 +272,10 @@
             @php
                 $isPreset = \Larafire\Support\ProtectionProfiles::isPreset(old('profile', $profile));
             @endphp
-            <x-form-section title="Detection rules" :icon="larafire_icon('ph-sliders-horizontal')">
+            <x-form-section :title="larafire_t('Detection rules')" :icon="larafire_icon('ph-sliders-horizontal')">
                 <div id="lf_rules_managed" class="alert alert-info py-2 fs-sm {{ $isPreset ? '' : 'd-none' }}">
                     <i class="{{ larafire_icon('ph-info') }} me-1"></i>
-                    Managed by the <strong id="lf_rules_profile">{{ $profiles[old('profile', $profile)]['label'] ?? '' }}</strong> profile.
-                    Choose <strong>Custom</strong> above to change individual rules.
+                    {!! larafire_t('Managed by the :profile profile. Choose :custom above to change individual rules.', ['profile' => '<strong id="lf_rules_profile">'.e($profiles[old('profile', $profile)]['label'] ?? '').'</strong>', 'custom' => '<strong>'.e(larafire_t('Custom')).'</strong>']) !!}
                 </div>
                 <div class="{{ larafire_grid() }}">
                     @foreach ($middleware as $name => $rule)
@@ -286,14 +297,14 @@
                     </div>
                     @endforeach
                 </div>
-                <div class="form-text mt-2">Country and VPN are configured in the cards above and apply in every profile. Patterns remain in <code>config/firewall.php</code>; in Custom, auto-block thresholds do too.</div>
+                <div class="form-text mt-2">{!! larafire_t('Country and VPN are configured in the cards above and apply in every profile. Patterns remain in <code>config/firewall.php</code>; in Custom, auto-block thresholds do too.') !!}</div>
             </x-form-section>
         </div>
     </div>
 
     <div class="d-flex justify-content-end mt-2">
         <x-primary-button class="px-5">
-            <i class="{{ larafire_icon('ph-floppy-disk') }} me-1"></i> Save settings
+            <i class="{{ larafire_icon('ph-floppy-disk') }} me-1"></i> {{ larafire_t('Save settings') }}
         </x-primary-button>
     </div>
 </form>

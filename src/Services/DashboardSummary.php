@@ -35,7 +35,7 @@ final class DashboardSummary
             'logs_week' => FirewallLog::query()->where('created_at', '>=', now()->subDays(7))->count(),
             'logs_hour' => FirewallLog::query()->where('created_at', '>=', now()->subHour())->count(),
             'blacklist' => FirewallIp::query()->activeBlacklist()->count(),
-            'whitelist' => FirewallIp::query()->whitelist()->count(),
+            'whitelist' => FirewallIp::query()->activeWhitelist()->count(),
             'active_rules' => $activeRules,
             'detectable_rules' => $detectableRules->count(),
             'high_today' => FirewallLog::query()
@@ -70,75 +70,75 @@ final class DashboardSummary
         $checks = [
             [
                 'key' => 'master',
-                'label' => 'Master switch',
+                'label' => larafire_t('Master switch'),
                 'status' => $stats['enabled'] ? 'ok' : 'critical',
-                'detail' => $stats['enabled'] ? 'WAF is enabled' : 'WAF is disabled — all detectors skipped',
+                'detail' => $stats['enabled'] ? larafire_t('WAF is enabled') : larafire_t('WAF is disabled — all detectors skipped'),
             ],
             [
                 'key' => 'coverage',
-                'label' => 'Detector coverage',
+                'label' => larafire_t('Detector coverage'),
                 'status' => $coverage >= 70 ? 'ok' : ($coverage >= 40 ? 'warn' : 'critical'),
-                'detail' => "{$stats['active_rules']}/{$stats['detectable_rules']} detectors on ({$coverage}%)",
+                'detail' => larafire_t(':active/:total detectors on (:percent%)', ['active' => $stats['active_rules'], 'total' => $stats['detectable_rules'], 'percent' => $coverage]),
             ],
             [
                 'key' => 'patterns',
-                'label' => 'Pattern rules',
+                'label' => larafire_t('Pattern rules'),
                 'status' => $dbRulesTotal === 0
                     ? 'warn'
                     : ($dbRulesEnabled > 0 ? 'ok' : 'warn'),
                 'detail' => $dbRulesTotal === 0
-                    ? 'No DB rules yet — generate defaults'
-                    : "{$dbRulesEnabled}/{$dbRulesTotal} pattern rules enabled",
+                    ? larafire_t('No DB rules yet — generate defaults')
+                    : larafire_t(':enabled/:total pattern rules enabled', ['enabled' => $dbRulesEnabled, 'total' => $dbRulesTotal]),
             ],
             [
                 'key' => 'country',
-                'label' => 'Country restriction',
+                'label' => larafire_t('Country restriction'),
                 'status' => ($country['enabled'] ?? false) && ($country['mode'] ?? 'disabled') !== 'disabled' ? 'ok' : 'warn',
                 'detail' => ($country['enabled'] ?? false) && ($country['mode'] ?? 'disabled') !== 'disabled'
-                    ? 'Mode: '.ucfirst((string) $country['mode'])
-                    : 'Not enforcing geo country filters',
+                    ? larafire_t('Mode: :mode', ['mode' => larafire_t(ucfirst((string) $country['mode']))])
+                    : larafire_t('Not enforcing geo country filters'),
             ],
             [
                 'key' => 'vpn',
-                'label' => 'VPN / proxy filter',
+                'label' => larafire_t('VPN / proxy filter'),
                 'status' => ($vpn['enabled'] ?? false) ? 'ok' : 'warn',
                 'detail' => ($vpn['enabled'] ?? false)
-                    ? 'Blocking VPN/proxy signals'
-                    : 'VPN / proxy filter is off',
+                    ? larafire_t('Blocking VPN/proxy signals')
+                    : larafire_t('VPN / proxy filter is off'),
             ],
             [
                 'key' => 'pressure',
-                'label' => 'Live pressure',
+                'label' => larafire_t('Live pressure'),
                 'status' => $stats['logs_hour'] >= 40 ? 'critical' : ($stats['logs_hour'] >= 15 ? 'warn' : 'ok'),
-                'detail' => $stats['logs_hour'].' attacks in the last hour',
+                'detail' => larafire_t(':count attacks in the last hour', ['count' => $stats['logs_hour']]),
             ],
             [
                 'key' => 'notify',
-                'label' => 'Attack alerts',
+                'label' => larafire_t('Attack alerts'),
                 'status' => ($mail['enabled'] ?? false) && (($mail['to'] ?? []) !== []) ? 'ok' : 'warn',
                 'detail' => ($mail['enabled'] ?? false) && (($mail['to'] ?? []) !== [])
-                    ? 'Email notifications enabled'
-                    : 'Email alerts are off or have no recipients',
+                    ? larafire_t('Email notifications enabled')
+                    : larafire_t('Email alerts are off or have no recipients'),
             ],
             [
                 'key' => 'hygiene',
-                'label' => 'IP list hygiene',
+                'label' => larafire_t('IP list hygiene'),
                 'status' => $expiredBlacklist > 20 ? 'warn' : 'ok',
                 'detail' => $expiredBlacklist > 0
-                    ? "{$expiredBlacklist} expired blacklist entries"
-                    : 'No expired blacklist entries',
+                    ? larafire_t(':count expired blacklist entries', ['count' => $expiredBlacklist])
+                    : larafire_t('No expired blacklist entries'),
             ],
             [
                 'key' => 'channels',
-                'label' => 'Channel coverage',
+                'label' => larafire_t('Channel coverage'),
                 'status' => ($channels['web'] && $channels['mobile'] && $channels['api'])
                     ? 'ok'
                     : (($channels['web'] || $channels['mobile'] || $channels['api']) ? 'warn' : 'critical'),
                 'detail' => collect([
-                    $channels['web'] ? 'Web' : null,
-                    $channels['mobile'] ? 'Mobile' : null,
-                    $channels['api'] ? 'API' : null,
-                ])->filter()->implode(', ') ?: 'No channels enabled',
+                    $channels['web'] ? larafire_t('Web') : null,
+                    $channels['mobile'] ? larafire_t('Mobile') : null,
+                    $channels['api'] ? larafire_t('API') : null,
+                ])->filter()->implode(', ') ?: larafire_t('No channels enabled'),
             ],
         ];
 
@@ -155,9 +155,9 @@ final class DashboardSummary
 
         $status = $hasCritical ? 'critical' : ($hasWarn || $score < 80 ? 'warn' : 'ok');
         $label = match ($status) {
-            'critical' => 'Needs attention',
-            'warn' => 'Stable with gaps',
-            default => 'Healthy',
+            'critical' => larafire_t('Needs attention'),
+            'warn' => larafire_t('Stable with gaps'),
+            default => larafire_t('Healthy'),
         };
 
         return [

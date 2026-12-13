@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>Sign-in required · LaraFire</title>
+    <title>{{ larafire_t('Sign-in required · LaraFire') }}</title>
     <style>
         body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f1f5f9; color: #0f172a;
                font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -21,14 +21,14 @@
 <body>
     <div class="box">
         @if ($logo = larafire_logo_src())
-            <img src="{{ $logo }}" alt="LaraFire" width="200" height="66">
+            <img src="{{ $logo }}" alt="{{ larafire_t('LaraFire') }}" width="200" height="66">
         @endif
-        <h1>Sign in to open the firewall admin</h1>
-        <p>The LaraFire admin is only for signed-in users, but this app has no login page yet (no route named <code>login</code>). Your site is still protected; only this admin screen is waiting for a sign-in page.</p>
+        <h1>{{ larafire_t('Sign in to open the firewall admin') }}</h1>
+        <p>{!! larafire_t('The LaraFire admin is only for signed-in users, but this app has no login page yet (no route named <code>login</code>). Your site is still protected; only this admin screen is waiting for a sign-in page.') !!}</p>
         <ol>
-            <li>Add a login page, for example a Laravel starter kit or <code>laravel/fortify</code>, with a route named <code>login</code>.</li>
-            <li>Limit who can manage the firewall: <code>FIREWALL_ADMINS=you@example.com</code> in <code>.env</code>.</li>
-            <li>Sign in, then open <code>{{ '/'.request()->path() }}</code> again.</li>
+            <li>{!! larafire_t('Add a login page, for example a Laravel starter kit or <code>laravel/fortify</code>, with a route named <code>login</code>.') !!}</li>
+            <li>{!! larafire_t('Limit who can manage the firewall: :setting in :file.', ['setting' => '<code>FIREWALL_ADMINS=you@example.com</code>', 'file' => '<code>.env</code>']) !!}</li>
+            <li>{!! larafire_t('Sign in, then open :path again.', ['path' => '<code>'.e('/'.request()->path()).'</code>']) !!}</li>
         </ol>
     </div>
 </body>
