@@ -83,9 +83,19 @@ final class FirewallService
 
         $channel = $this->resolveChannel($request);
 
+        // Country for every log (the dashboard charts it); the lookup is cached per IP for 12 hours.
+        $geo = null;
+        try {
+            $geo = app(FirewallGeoService::class)->lookup($request->ip(), $request);
+        } catch (\Throwable) {
+            // Geo enrichment must never break blocking/logging.
+        }
+        $countryCode = is_string($geo['country_code'] ?? null) && preg_match('/^[A-Z]{2}$/', $geo['country_code']) === 1
+            ? $geo['country_code']
+            : null;
+
         if (config('firewall.log.store_body', true) && is_array($input)) {
-            try {
-                $geo = app(FirewallGeoService::class)->lookup($request->ip(), $request);
+            if ($geo !== null) {
                 $input['_geo'] = [
                     'country_code' => $geo['country_code'],
                     'is_vpn' => $geo['is_vpn'],
@@ -94,8 +104,6 @@ final class FirewallService
                     'isp' => $geo['isp'],
                     'source' => $geo['source'],
                 ];
-            } catch (\Throwable) {
-                // Geo enrichment must never break blocking/logging.
             }
 
             $input['_channel'] = $channel;
@@ -113,6 +121,7 @@ final class FirewallService
             'request' => config('firewall.log.store_body', true) ? $input : null,
             'headers' => $headers,
             'response_code' => $this->config->blockOptions()['code'],
+            ...(FirewallLog::hasCountryColumn() ? ['country_code' => $countryCode] : []),
             ...$payload,
         ]);
 

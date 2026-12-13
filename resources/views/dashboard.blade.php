@@ -14,14 +14,18 @@
 
 {{-- Header with the LaraFire logo (host <x-page-header> components only take an icon name) --}}
 <div class="larafire-overview-header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-    <div class="d-flex align-items-center gap-3 min-w-0">
-        @if ($lfLogo = larafire_logo_src())
-            <img src="{{ $lfLogo }}" alt="{{ larafire_t('LaraFire') }}" class="larafire-overview-logo flex-shrink-0" width="200" height="66">
-        @endif
-        <div class="min-w-0">
-            <h5 class="mb-0 fw-bold lh-sm">{{ larafire_t('LaraFire Overview') }} <span class="larafire-overview-version">v{{ $update['current'] ?? \Larafire\Support\LarafireVersion::current() }}</span></h5>
-            <div class="text-muted fs-xs mt-1">{{ larafire_t('Live WAF posture, attack trends, and blocked traffic') }}</div>
+    <div class="min-w-0">
+        {{-- [LaraFire logo] (v1.0.25) on one line, the tagline under it. --}}
+        <div class="d-flex align-items-center gap-2">
+            @if ($lfLogo = larafire_logo_src())
+                <img src="{{ $lfLogo }}" alt="{{ larafire_t('LaraFire') }}" class="larafire-overview-logo flex-shrink-0" width="200" height="66">
+                <h5 class="visually-hidden">{{ larafire_t('LaraFire Overview') }}</h5>
+            @else
+                <h5 class="mb-0 fw-bold lh-sm">{{ larafire_t('LaraFire Overview') }}</h5>
+            @endif
+            <span class="larafire-overview-version">v{{ $update['current'] ?? \Larafire\Support\LarafireVersion::current() }}</span>
         </div>
+        <div class="text-muted fs-sm mt-1">{{ larafire_t('Live WAF posture, attack trends, and blocked traffic') }}</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
         @if (larafire_can('View Firewall Logs'))
@@ -302,6 +306,52 @@
     </div>
 </div>
 
+{{-- Where attacks come from: top countries (bar) and their share (pie). --}}
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent border-0 pb-0">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;background:rgba(20,184,166,.12);color:#0f766e;">
+                            <i class="ph ph-globe-hemisphere-east"></i>
+                        </div>
+                        <div>
+                            <div class="fw-semibold">{{ larafire_t('Attacks by country') }}</div>
+                            <div class="fs-xs text-muted">{{ larafire_t('Countries attacks come from') }}</div>
+                        </div>
+                    </div>
+                    <span class="badge bg-light text-muted border">{{ larafire_t('Sources') }}</span>
+                </div>
+            </div>
+            <div class="card-body pt-2">
+                <div id="firewall-country-bar-chart" style="height: 320px;"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent border-0 pb-0">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded d-flex align-items-center justify-content-center" style="width:36px;height:36px;background:rgba(139,92,246,.12);color:#6d28d9;">
+                            <i class="ph ph-chart-pie-slice"></i>
+                        </div>
+                        <div>
+                            <div class="fw-semibold">{{ larafire_t('Country share') }}</div>
+                            <div class="fs-xs text-muted">{{ larafire_t('Share of attacks per country') }}</div>
+                        </div>
+                    </div>
+                    <span class="badge bg-light text-muted border">{{ larafire_t('Share') }}</span>
+                </div>
+            </div>
+            <div class="card-body pt-2">
+                <div id="firewall-country-pie-chart" style="height: 320px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="row g-3 mb-4">
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm h-100">
@@ -546,7 +596,7 @@
 .larafire-dashboard .larafire-overview-logo { height: 44px; width: auto; display: block; }
 .larafire-dashboard .larafire-overview-header h5 { font-size: 1.15rem; color: #0f172a; }
 .larafire-dashboard .larafire-overview-version {
-    display: inline-block; margin-left: .35rem; padding: .1rem .5rem; border-radius: 999px;
+    display: inline-block; flex-shrink: 0; padding: .1rem .5rem; border-radius: 999px;
     font-size: .72rem; font-weight: 600; vertical-align: middle;
     color: #c2410c; background: rgba(249, 115, 22, .12); border: 1px solid rgba(249, 115, 22, .25);
 }
@@ -1380,6 +1430,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const ips = @json($ipChart);
     const levels = @json($levelChart);
     const hours = @json($hourChart);
+    const countries = @json($countryChart);
+    const noCountryData = @json(larafire_t('No country data yet.'));
+    // Charts with nothing to show say so instead of an empty frame.
+    const emptyGraphic = (text) => ({
+        type: 'text', left: 'center', top: 'middle',
+        style: { text, fill: '#94a3b8', fontSize: 13 },
+    });
 
     const tooltipDark = {
         backgroundColor: 'rgba(15, 23, 42, 0.92)',
@@ -1487,6 +1544,81 @@ document.addEventListener('DOMContentLoaded', function () {
             }],
         });
         window.addEventListener('resize', () => ruleChart.resize());
+    }
+
+    const countryBarEl = document.getElementById('firewall-country-bar-chart');
+    if (countryBarEl) {
+        const countryBarChart = echarts.init(countryBarEl);
+        const bar = countries.bar;
+        countryBarChart.setOption({
+            graphic: bar.values.length ? [] : [emptyGraphic(noCountryData)],
+            tooltip: {
+                ...tooltipDark,
+                trigger: 'axis',
+                axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(15,118,110,0.08)' } },
+                valueFormatter: (v) => toLocaleDigits(v),
+            },
+            grid: { left: '2%', right: '4%', bottom: '2%', top: '6%', containLabel: true },
+            xAxis: {
+                type: 'value',
+                show: bar.values.length > 0,
+                minInterval: 1,
+                axisLabel: { color: '#64748b', fontSize: 11, formatter: (v) => toLocaleDigits(v) },
+                splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+            },
+            yAxis: {
+                type: 'category',
+                show: bar.values.length > 0,
+                data: bar.labels.map((name, i) => name + ' (' + bar.codes[i] + ')').reverse(),
+                axisTick: { show: false },
+                axisLine: { show: false },
+                axisLabel: { color: '#475569', fontSize: 11, width: 150, overflow: 'truncate' },
+            },
+            series: [{
+                type: 'bar',
+                barWidth: '58%',
+                data: bar.values.slice().reverse().map((value) => ({
+                    value,
+                    itemStyle: {
+                        borderRadius: [0, 8, 8, 0],
+                        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                            { offset: 0, color: '#0f766e' },
+                            { offset: 1, color: '#5eead4' },
+                        ]),
+                    },
+                })),
+                animationDuration: 700,
+            }],
+        });
+        window.addEventListener('resize', () => countryBarChart.resize());
+    }
+
+    const countryPieEl = document.getElementById('firewall-country-pie-chart');
+    if (countryPieEl) {
+        const countryPieChart = echarts.init(countryPieEl);
+        const piePalette = ['#0f766e', '#14b8a6', '#6366f1', '#f59e0b', '#ef4444', '#8b5cf6', '#0ea5e9', '#94a3b8'];
+        countryPieChart.setOption({
+            graphic: countries.pie.length ? [] : [emptyGraphic(noCountryData)],
+            tooltip: {
+                ...tooltipDark,
+                trigger: 'item',
+                formatter: (p) => `${p.name}<br/>${toLocaleDigits(p.value)} (${p.percent}%)`,
+            },
+            legend: { type: 'scroll', bottom: 0, textStyle: { color: '#64748b', fontSize: 11 } },
+            series: [{
+                type: 'pie',
+                radius: ['40%', '68%'],
+                center: ['50%', '42%'],
+                itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 },
+                label: { show: false },
+                data: countries.pie.map((row, i) => ({
+                    ...row,
+                    itemStyle: { color: piePalette[i % piePalette.length] },
+                })),
+                animationDuration: 700,
+            }],
+        });
+        window.addEventListener('resize', () => countryPieChart.resize());
     }
 
     const ipEl = document.getElementById('firewall-ip-chart');

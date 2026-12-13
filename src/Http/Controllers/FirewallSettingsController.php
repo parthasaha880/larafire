@@ -207,9 +207,7 @@ class FirewallSettingsController extends Controller
      */
     private function parseCountryCodes(string $raw): array
     {
-        return array_values(array_unique(array_filter(array_map(
-            static fn (string $code): string => strtoupper(trim($code)),
-            preg_split('/[\s,;]+/', $raw) ?: []
-        ), static fn (string $code): bool => preg_match('/^[A-Z]{2}$/', $code) === 1)));
+        // Codes ("CN, RU KP") and country names ("Bangladesh"), in English or the LaraFire language.
+        return \Larafire\Support\Countries::parse($raw);
     }
 }

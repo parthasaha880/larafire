@@ -123,17 +123,39 @@
                 ], old('country_mode', $countryMode), ['class' => 'form-control form-control-sm mb-3']) !!}
 
                 {!! \Larafire\Support\Form::label('country_block', larafire_t('Block countries (ISO codes)'), ['class' => 'form-label fs-sm']) !!}
-                {!! \Larafire\Support\Form::text('country_block', old('country_block', $countryBlock), [
-                    'class' => 'form-control form-control-sm',
-                    'placeholder' => larafire_t('CN, RU, KP'),
-                ]) !!}
+                <div class="d-flex gap-2">
+                    {!! \Larafire\Support\Form::text('country_block', old('country_block', $countryBlock), [
+                        'class' => 'form-control form-control-sm',
+                        'placeholder' => larafire_t('CN, RU, KP'),
+                        'list' => 'lf-countries-country_block',
+                        'autocomplete' => 'off',
+                        'data-lf-country-input' => '1',
+                    ]) !!}
+                    <datalist id="lf-countries-country_block"></datalist>
+                    <button type="button" class="btn btn-sm btn-light border flex-shrink-0 text-nowrap"
+                        data-bs-toggle="modal" data-bs-target="#lf-country-modal"
+                        data-lf-country-for="country_block" data-lf-country-title="{{ larafire_t('Block countries (ISO codes)') }}">
+                        <i class="{{ larafire_icon('ph-list-checks') }} me-1"></i>{{ larafire_t('Select') }}
+                    </button>
+                </div>
                 <div class="form-text mb-3">{{ larafire_t('Comma-separated ISO 3166-1 alpha-2 codes used in blocklist mode.') }}</div>
 
                 {!! \Larafire\Support\Form::label('country_allow', larafire_t('Allow countries (ISO codes)'), ['class' => 'form-label fs-sm']) !!}
-                {!! \Larafire\Support\Form::text('country_allow', old('country_allow', $countryAllow), [
-                    'class' => 'form-control form-control-sm',
-                    'placeholder' => larafire_t('BD, US, GB'),
-                ]) !!}
+                <div class="d-flex gap-2">
+                    {!! \Larafire\Support\Form::text('country_allow', old('country_allow', $countryAllow), [
+                        'class' => 'form-control form-control-sm',
+                        'placeholder' => larafire_t('BD, US, GB'),
+                        'list' => 'lf-countries-country_allow',
+                        'autocomplete' => 'off',
+                        'data-lf-country-input' => '1',
+                    ]) !!}
+                    <datalist id="lf-countries-country_allow"></datalist>
+                    <button type="button" class="btn btn-sm btn-light border flex-shrink-0 text-nowrap"
+                        data-bs-toggle="modal" data-bs-target="#lf-country-modal"
+                        data-lf-country-for="country_allow" data-lf-country-title="{{ larafire_t('Allow countries (ISO codes)') }}">
+                        <i class="{{ larafire_icon('ph-list-checks') }} me-1"></i>{{ larafire_t('Select') }}
+                    </button>
+                </div>
                 <div class="form-text mb-3">{{ larafire_t('Comma-separated codes used in allowlist mode. You can also add ISO codes as Rules (group: country).') }}</div>
 
                 <div class="form-check form-switch">
@@ -312,6 +334,8 @@
 <div class="mt-4">
     @include('firewall::settings._updates')
 </div>
+
+@include('firewall::settings._country-picker')
 
 @include('firewall::partials.send-report-modal', [
     'recipients' => $reportRecipients ?? [],

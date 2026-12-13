@@ -14,6 +14,7 @@ use Larafire\Models\FirewallLog;
 use Larafire\Services\DashboardSummary;
 use Larafire\Services\FirewallConfig;
 use Larafire\Services\LarafireUpdateService;
+use Larafire\Support\Countries;
 use Larafire\Support\FirewallAccess;
 use Larafire\Support\LarafireVersion;
 
@@ -49,6 +50,8 @@ class FirewallDashboardController extends Controller
             ->orderByDesc('hits')
             ->limit(10)
             ->get();
+
+        $countryChart = $this->countryChart();
 
         $byLevel = FirewallLog::query()
             ->selectRaw('level, COUNT(*) as hits')
@@ -107,6 +110,7 @@ class FirewallDashboardController extends Controller
             'trendChart' => $trendChart,
             'ruleChart' => $ruleChart,
             'ipChart' => $ipChart,
+            'countryChart' => $countryChart,
             'levelChart' => $levelChart,
             'hourChart' => $hourChart,
             'latestLogId' => (int) ($recentLogs->first()?->id ?? 0),
@@ -236,5 +240,55 @@ class FirewallDashboardController extends Controller
     private function authorizeDashboard(): void
     {
         abort_unless(FirewallAccess::checkAny(auth()->user(), ['View Firewall Dashboard', 'View Firewall Logs']), 403);
+    }
+
+    /**
+     * Attacks per country: the top 10 for the bar chart, and the top 7 plus "Other countries" for the pie.
+     *
+     * @return array{bar: array{labels: list<string>, codes: list<string>, values: list<int>}, pie: list<array{name: string, value: int}>}
+     */
+    private function countryChart(): array
+    {
+        $empty = ['bar' => ['labels' => [], 'codes' => [], 'values' => []], 'pie' => []];
+
+        if (! FirewallLog::hasCountryColumn()) {
+            return $empty;
+        }
+
+        $rows = FirewallLog::query()
+            ->selectRaw('country_code, COUNT(*) as hits')
+            ->whereNotNull('country_code')
+            ->groupBy('country_code')
+            ->orderByDesc('hits')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return $empty;
+        }
+
+        $names = Countries::all();
+        $label = static fn (string $code): string => $code === 'LO'
+            ? larafire_t('Local network')
+            : ($names[$code] ?? $code);
+
+        $top = $rows->take(10);
+        $pie = $rows->take(7)->map(fn ($row): array => [
+            'name' => $label((string) $row->country_code),
+            'value' => (int) $row->hits,
+        ])->values()->all();
+
+        $rest = (int) $rows->slice(7)->sum('hits');
+        if ($rest > 0) {
+            $pie[] = ['name' => larafire_t('Other countries'), 'value' => $rest];
+        }
+
+        return [
+            'bar' => [
+                'labels' => $top->map(fn ($row): string => $label((string) $row->country_code))->values()->all(),
+                'codes' => $top->pluck('country_code')->map(fn ($c): string => (string) $c)->values()->all(),
+                'values' => $top->map(fn ($row): int => (int) $row->hits)->values()->all(),
+            ],
+            'pie' => $pie,
+        ];
     }
 }

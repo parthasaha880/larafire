@@ -25,6 +25,7 @@ class FirewallLog extends Model
         'level',
         'middleware',
         'channel',
+        'country_code',
         'user_id',
         'url',
         'method',
@@ -44,6 +45,31 @@ class FirewallLog extends Model
             'headers' => 'array',
             'response_code' => 'integer',
         ];
+    }
+
+    /**
+     * Whether the country_code column exists yet: new code can run before its migration
+     * (between Composer and migrate, or on a host that skipped migrate). Checked every 10 minutes.
+     */
+    public static function hasCountryColumn(): bool
+    {
+        static $known = null;
+
+        if ($known !== null) {
+            return $known;
+        }
+
+        try {
+            $table = (new static)->getTable();
+
+            return $known = (bool) \Illuminate\Support\Facades\Cache::remember(
+                'larafire.logs.has_country_code',
+                now()->addMinutes(10),
+                fn (): bool => \Illuminate\Support\Facades\Schema::hasColumn($table, 'country_code'),
+            );
+        } catch (\Throwable) {
+            return $known = false;
+        }
     }
 
     public function user(): BelongsTo
