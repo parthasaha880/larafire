@@ -249,6 +249,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try { data = await res.json(); } catch (e) { /* non-JSON (e.g. PHP fatal) */ }
         if (! res.ok || ! data) {
             const err = new Error((data && (data.error || data.message)) || lfText.serverError.replace(':status', res.status));
+            err.status = res.status;
             err.progress = data && data.progress;
             throw err;
         }
@@ -338,6 +339,23 @@ document.addEventListener('DOMContentLoaded', function () {
     function stopPolling() { if (poller) { clearInterval(poller); poller = null; } }
 
     /* ---------- update flow ---------- */
+    async function waitForStep(stepKey, progress, finishesRun) {
+        const started = Date.now();
+        while (true) {
+            render(progress);
+            const current = (progress.steps || []).find((s) => s.key === stepKey);
+            const settled = finishesRun
+                ? progress.status !== 'running'
+                : progress.status !== 'running' || (current && current.status !== 'running' && current.status !== 'pending');
+            if (settled) { return progress; }
+            if (Date.now() - started > 15 * 60 * 1000) {
+                throw new Error(lfText.failedDot);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            progress = await call(urls.progress, 'GET');
+        }
+    }
+
     async function runSteps(progress) {
         busy = true;
         setMode('running');
@@ -347,16 +365,27 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
             for (const step of progress.steps) {
                 if (step.status === 'done') { continue; }
-                // The "download" request finishes every remaining step on the server and
+                // The "download" worker finishes every remaining step on the server and
                 // restores automatically if one fails (the new version may lack this updater).
                 const finishesRun = step.key === 'download';
-                progress = await call(urls.step.replace('__STEP__', step.key));
+                try {
+                    progress = await call(urls.step.replace('__STEP__', step.key));
+                } catch (e) {
+                    // A proxy timeout does not mean the step stopped. Keep watching progress.
+                    if (! (e.status >= 502 && e.status <= 504) && ! /Failed to fetch|NetworkError|Load failed/i.test(e.message || '')) { throw e; }
+                    progress = await call(urls.progress, 'GET');
+                }
+                progress = await waitForStep(step.key, progress, finishesRun);
                 render(progress);
                 if (finishesRun || progress.status !== 'running') {
                     if (progress.status === 'succeeded') { break; }
                     if (progress.status === 'blocked') { stopPolling(); busy = false; return outcome(progress, null); }
                     if (progress.status === 'rolled_back' || finishesRun) { stopPolling(); busy = false; return outcome(progress, null); }
                     throw new Error(progress.message || lfText.failedDot);
+                }
+                const finished = (progress.steps || []).find((s) => s.key === step.key);
+                if (finished && finished.status === 'failed') {
+                    throw new Error(finished.message || progress.message || lfText.failedDot);
                 }
             }
 
@@ -378,6 +407,13 @@ document.addEventListener('DOMContentLoaded', function () {
         let p = null;
         try {
             p = await call(urls.rollback);
+            const restoreStarted = Date.now();
+            while (p && p.status === 'running') {
+                render(p);
+                if (Date.now() - restoreStarted > 15 * 60 * 1000) { break; }
+                await new Promise((resolve) => setTimeout(resolve, 1500));
+                p = await call(urls.progress, 'GET');
+            }
             render(p);
         } catch (e) {
             p = e.progress || null;

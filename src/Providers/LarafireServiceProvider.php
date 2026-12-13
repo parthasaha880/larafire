@@ -258,6 +258,7 @@ class LarafireServiceProvider extends ServiceProvider
             RemoveFakeDataCommand::class,
             SendFirewallReportCommand::class,
             UpdateCommand::class,
+            \Larafire\Console\Commands\UpdateRunCommand::class,
             \Larafire\Console\Commands\DashboardCommand::class,
             \Larafire\Console\Commands\IpAllowCommand::class,
             \Larafire\Console\Commands\IpBlockCommand::class,

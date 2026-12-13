@@ -358,6 +358,110 @@ final class LarafireUpdateService
     }
 
     /**
+     * Start a web update step in a background CLI process and return immediately.
+     *
+     * @return array<string, mixed>
+     */
+    public function dispatchStep(string $step): array
+    {
+        $state = $this->state();
+
+        if (($state['status'] ?? null) !== 'running') {
+            throw new RuntimeException('No update is running.');
+        }
+
+        if (! array_key_exists($step, self::STEPS)) {
+            throw new RuntimeException("Unknown update step [{$step}].");
+        }
+
+        foreach (array_keys(self::STEPS) as $key) {
+            if ($key === $step) {
+                break;
+            }
+
+            if (($state['steps'][$key]['status'] ?? null) !== 'done') {
+                throw new RuntimeException("Step [{$key}] must finish before [{$step}].");
+            }
+        }
+
+        $current = $state['steps'][$step]['status'] ?? 'pending';
+
+        if (in_array($current, ['done', 'running'], true)) {
+            return $state;
+        }
+
+        $this->setStep($step, 'running');
+        $this->spawnWorker($step);
+
+        return $this->state();
+    }
+
+    /**
+     * Start a restore in a background CLI process and return immediately.
+     *
+     * @return array<string, mixed>
+     */
+    public function dispatchRollback(): array
+    {
+        $state = $this->state();
+
+        if (! in_array($state['status'] ?? null, ['failed', 'running'], true)) {
+            throw new RuntimeException('There is no failed update to restore.');
+        }
+
+        if (($state['worker'] ?? null) === 'rollback' && ($state['status'] ?? null) === 'running') {
+            return $state;
+        }
+
+        // Keep status "running" so the browser waits until the restore finishes.
+        $this->patchState(['status' => 'running', 'worker' => 'rollback', 'message' => 'Restoring previous version and settings']);
+        $this->spawnWorker('rollback');
+
+        return $this->state();
+    }
+
+    private function spawnWorker(string $step): void
+    {
+        $php = $this->phpBinary();
+        $artisan = base_path('artisan');
+        $log = $this->updatesDir('worker.log');
+        File::ensureDirectoryExists(dirname($log));
+
+        $this->patchState(['worker' => $step]);
+
+        try {
+            if (PHP_OS_FAMILY === 'Windows') {
+                $command = 'cmd /C start /B "" '.escapeshellarg($php).' '.escapeshellarg($artisan)
+                    .' larafire:update-run '.escapeshellarg($step)
+                    .' >> '.escapeshellarg($log).' 2>&1';
+                $handle = @popen($command, 'r');
+
+                if ($handle === false) {
+                    throw new RuntimeException('Could not start the update worker.');
+                }
+
+                pclose($handle);
+
+                return;
+            }
+
+            $command = 'cd '.escapeshellarg(base_path()).' && '.escapeshellarg($php).' '.escapeshellarg($artisan)
+                .' larafire:update-run '.escapeshellarg($step)
+                .' >> '.escapeshellarg($log).' 2>&1 &';
+            exec($command);
+        } catch (Throwable $e) {
+            if ($step !== 'rollback') {
+                $this->setStep($step, 'failed', $e->getMessage());
+            } else {
+                $this->patchState(['status' => 'failed', 'worker' => null]);
+            }
+            $this->log('✖ '.$e->getMessage());
+
+            throw new RuntimeException('Could not start the update worker: '.$e->getMessage());
+        }
+    }
+
+    /**
      * Run one step. Throws nothing: failures are recorded in the state and returned.
      *
      * @return array<string, mixed>

@@ -50,11 +50,8 @@ class FirewallUpdateController extends Controller
         $this->authorizeUpdates();
 
         return $this->attempt(function () use ($step) {
-            // From the download on, this request finishes the update (and restores on failure)
-            // with the code already in memory — see LarafireUpdateService::runFrom().
-            LarafireUpdateService::runsToCompletion($step)
-                ? $this->updates->runFrom($step)
-                : $this->updates->runStep($step);
+            // Run outside this request. Composer can take longer than the web server timeout.
+            $this->updates->dispatchStep($step);
 
             return $this->updates->progress();
         });
@@ -72,7 +69,7 @@ class FirewallUpdateController extends Controller
         $this->authorizeUpdates();
 
         return $this->attempt(function () {
-            $this->updates->rollback();
+            $this->updates->dispatchRollback();
 
             return $this->updates->progress();
         });
