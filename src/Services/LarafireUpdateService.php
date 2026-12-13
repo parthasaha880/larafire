@@ -413,6 +413,14 @@ final class LarafireUpdateService
             return $state;
         }
 
+        // A step worker still at work (e.g. Composer installing): restoring now would run two
+        // Composer processes on the same vendor/. That worker restores by itself if it fails.
+        $stepRunning = collect((array) ($state['steps'] ?? []))->contains(fn ($s) => ($s['status'] ?? null) === 'running');
+
+        if ($stepRunning && $this->isRunning($state)) {
+            throw new RuntimeException('An update step is still running. Wait for it to finish, or run php artisan larafire:update --rollback on the server.');
+        }
+
         // Keep status "running" so the browser waits until the restore finishes.
         $this->patchState(['status' => 'running', 'worker' => 'rollback', 'message' => 'Restoring previous version and settings']);
         $this->spawnWorker('rollback');

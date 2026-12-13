@@ -251,9 +251,32 @@ document.addEventListener('DOMContentLoaded', function () {
             const err = new Error((data && (data.error || data.message)) || lfText.serverError.replace(':status', res.status));
             err.status = res.status;
             err.progress = data && data.progress;
+            // No JSON answer, or a gateway/server error: while Composer swaps vendor/ the app
+            // can't boot for a moment. That says nothing about the update itself.
+            err.transient = ! data || res.status >= 500;
             throw err;
         }
         return data;
+    }
+
+    function isTransient(e) {
+        return !! (e && (e.transient || /Failed to fetch|NetworkError|Load failed/i.test(e.message || '')));
+    }
+
+    // Progress, retried through the moments the app can't answer (vendor/ being replaced).
+    async function fetchProgress(deadline) {
+        while (true) {
+            try {
+                return await call(urls.progress, 'GET');
+            } catch (e) {
+                if (! isTransient(e) || Date.now() > deadline) { throw e; }
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+            }
+        }
+    }
+
+    function stepRunning(p) {
+        return !! (p && p.status === 'running' && (p.steps || []).some((s) => s.status === 'running'));
     }
 
     /* ---------- rendering ---------- */
@@ -352,7 +375,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 throw new Error(lfText.failedDot);
             }
             await new Promise((resolve) => setTimeout(resolve, 1500));
-            progress = await call(urls.progress, 'GET');
+            progress = await fetchProgress(started + 15 * 60 * 1000);
         }
     }
 
@@ -371,9 +394,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 try {
                     progress = await call(urls.step.replace('__STEP__', step.key));
                 } catch (e) {
-                    // A proxy timeout does not mean the step stopped. Keep watching progress.
-                    if (! (e.status >= 502 && e.status <= 504) && ! /Failed to fetch|NetworkError|Load failed/i.test(e.message || '')) { throw e; }
-                    progress = await call(urls.progress, 'GET');
+                    // A timeout or an unreadable answer does not mean the step stopped. Keep watching progress.
+                    if (! isTransient(e)) { throw e; }
+                    progress = await fetchProgress(Date.now() + 15 * 60 * 1000);
                 }
                 progress = await waitForStep(step.key, progress, finishesRun);
                 render(progress);
@@ -406,13 +429,39 @@ document.addEventListener('DOMContentLoaded', function () {
         startPolling();
         let p = null;
         try {
-            p = await call(urls.rollback);
-            const restoreStarted = Date.now();
+            const deadline = Date.now() + 15 * 60 * 1000;
+            // Never restore over a step that is still working on the server: wait for it first.
+            // It may well finish (the browser only lost sight of it), or restore by itself.
+            p = await fetchProgress(deadline);
+            while (stepRunning(p) && Date.now() < deadline) {
+                render(p);
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                p = await fetchProgress(deadline);
+            }
+            if (p && (p.status === 'succeeded' || p.status === 'rolled_back' || p.status === 'blocked')) {
+                render(p);
+                stopPolling();
+                busy = false;
+                if (p.status === 'succeeded') {
+                    result('success', '<strong>' + escapeHtml(lfText.successful) + '</strong> ' + escapeHtml(p.message || '')
+                        + ' ' + escapeHtml(lfText.carriedOver));
+                } else {
+                    outcome(p, null);
+                }
+                return;
+            }
+
+            try {
+                p = await call(urls.rollback);
+            } catch (e) {
+                if (! isTransient(e)) { throw e; }
+                p = await fetchProgress(deadline);
+            }
             while (p && p.status === 'running') {
                 render(p);
-                if (Date.now() - restoreStarted > 15 * 60 * 1000) { break; }
+                if (Date.now() > deadline) { break; }
                 await new Promise((resolve) => setTimeout(resolve, 1500));
-                p = await call(urls.progress, 'GET');
+                p = await fetchProgress(deadline);
             }
             render(p);
         } catch (e) {
@@ -514,8 +563,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const initial = @json($updateProgress);
     if (initial && initial.status === 'running') {
         modal.show();
-        const stepRunning = (initial.steps || []).some((s) => s.status === 'running');
-        if (stepRunning) {
+        const stepActive = (initial.steps || []).some((s) => s.status === 'running');
+        if (stepActive) {
             // A step is still executing server-side: watch it, then continue.
             busy = true; setMode('running'); render(initial); startPolling();
             const wait = setInterval(async () => {
