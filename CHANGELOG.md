@@ -27,6 +27,7 @@ Before tagging a release, rename **Unreleased** to the version and date, e.g. `#
 - **Saving Settings shows its progress.** A window lists each step (checking, saving, refreshing caches, loading the new rules) with a progress meter, and finishes only when LaraFire answers again with the new settings: profile, number of checks on, and version. Mistakes in the form are listed in the window, and nothing is lost.
 
 ### Fixed
+- **Clearer help when the website cannot write its own files.** When an update stops at "composer.json is not writable", it now lists every file it cannot write, the user the website runs as and the file's owner, and the two ways to fix it: run `php artisan larafire:update` over SSH, or the exact `chown` command that lets the website update itself.
 - **Updates on Windows no longer fail with "rename(…bootstrap\cache\packages.php): Access is denied".** Windows refuses to replace that file while another PHP process (a page request, or the update window checking progress) has it open. The packages are already installed at that point, so the updater, and the automatic restore, now run package discovery again after short waits instead of failing, and remove the temporary files the failed attempts left behind.
 - Requests with invalid UTF-8 or uploaded files no longer cause a server error when LaraFire logs them.
 - The firewall uses less time per request: settings and rules are read once per request instead of once per check.

@@ -688,15 +688,16 @@ final class LarafireUpdateService
     {
         $checks = [];
 
-        foreach (['composer.json', 'composer.lock'] as $file) {
+        $blocked = [];
+        foreach (['composer.json', 'composer.lock', 'vendor'] as $file) {
             $path = base_path($file);
-            if (is_file($path) && ! is_writable($path)) {
-                throw new RuntimeException("{$file} is not writable by the web server user.");
+            if (file_exists($path) && ! is_writable($path)) {
+                $blocked[] = $file === 'vendor' ? 'vendor/' : $file;
             }
         }
 
-        if (! is_writable(base_path('vendor'))) {
-            throw new RuntimeException('The vendor directory is not writable by the web server user.');
+        if ($blocked !== []) {
+            throw new RuntimeException($this->notWritableMessage($blocked));
         }
 
         File::ensureDirectoryExists($this->updatesDir());
@@ -1094,6 +1095,66 @@ final class LarafireUpdateService
 
             throw new RuntimeException($exception->getMessage().' Another program keeps bootstrap/cache busy (often antivirus or the site being open in many tabs). Close other tabs and run php artisan package:discover, or update from the terminal: php artisan larafire:update.');
         }
+    }
+
+    /**
+     * Which files the PHP user cannot write, who that user and the owner are, and the two ways out:
+     * update from the terminal as the owner, or let the PHP user write those files.
+     *
+     * @param  list<string>  $blocked
+     */
+    private function notWritableMessage(array $blocked): string
+    {
+        $who = self::processUser();
+        $owner = self::fileOwner(base_path(rtrim($blocked[0], '/')));
+        $list = implode(', ', $blocked);
+
+        $message = $list.(count($blocked) > 1 ? ' are' : ' is').' not writable by the user the website runs as'
+            .($who !== null ? ' ('.$who.')' : '')
+            .($owner !== null && $owner !== $who ? '; '.(count($blocked) > 1 ? 'they belong' : 'it belongs').' to '.$owner : '').'. ';
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            return $message.'Update from a terminal in the app folder instead: php artisan larafire:update. '
+                .'Or give '.($who ?? 'the user PHP runs as').' write access to '.$list.' (file Properties → Security), and make sure they are not read-only.';
+        }
+
+        $paths = implode(' ', array_map(static fn (string $file): string => rtrim($file, '/'), $blocked));
+
+        return $message.'Update over SSH as '.($owner ?? 'the owner of these files').' instead: php artisan larafire:update. '
+            .'Or let '.($who ?? 'the web server user').' write them: sudo chown -R '.($who ?? 'www-data').' '.$paths
+            .($owner !== null && $who !== null ? ' (or add '.$who.' to the group of '.$owner.' and run chmod -R g+w '.$paths.')' : '').'.';
+    }
+
+    private static function processUser(): ?string
+    {
+        if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+            $info = @posix_getpwuid(posix_geteuid());
+            if (is_array($info) && ($info['name'] ?? '') !== '') {
+                return $info['name'];
+            }
+        }
+
+        $name = get_current_user();
+        $env = getenv('USERNAME') ?: getenv('USER');
+
+        return is_string($env) && $env !== '' ? $env : ($name !== '' ? $name : null);
+    }
+
+    private static function fileOwner(string $path): ?string
+    {
+        $uid = @fileowner($path);
+        if ($uid === false || PHP_OS_FAMILY === 'Windows') {
+            return null;
+        }
+
+        if (function_exists('posix_getpwuid')) {
+            $info = @posix_getpwuid($uid);
+            if (is_array($info) && ($info['name'] ?? '') !== '') {
+                return $info['name'];
+            }
+        }
+
+        return 'uid '.$uid;
     }
 
     private function definesScript(string $event): bool
