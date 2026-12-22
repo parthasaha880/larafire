@@ -644,7 +644,7 @@ final class LarafireUpdateService
                 if (is_file($dir.'/composer.lock')) {
                     File::copy($dir.'/composer.lock', base_path('composer.lock'));
                 }
-                $this->composer(['install', '--no-interaction', '--no-progress']);
+                $this->composerChanging(['install', '--no-interaction', '--no-progress'], 'post-install-cmd');
                 $this->log('Reinstalled LaraFire v'.$state['from'].' from the backed-up composer.lock.');
             } catch (Throwable $e) {
                 $problems[] = 'package: '.$e->getMessage();
@@ -1031,14 +1031,84 @@ final class LarafireUpdateService
         $extra = array_values(array_filter((array) ($this->state()['composer_with'] ?? []), 'is_string'));
 
         if ($extra === []) {
-            $this->composer(array_merge(['require', $constraint], $flags), null, ! $dryRun);
+            $dryRun
+                ? $this->composer(array_merge(['require', $constraint], $flags), null, false)
+                : $this->composerChanging(array_merge(['require', $constraint], $flags), 'post-update-cmd');
 
             return;
         }
 
         // A dry run changes composer.json here; the caller puts it back.
         $this->composer(['require', $constraint, '--no-update', '--no-interaction', '--no-ansi'], null, false);
-        $this->composer(array_merge(['update', LarafireVersion::PACKAGE], $extra, $flags), null, ! $dryRun);
+        $dryRun
+            ? $this->composer(array_merge(['update', LarafireVersion::PACKAGE], $extra, $flags), null, false)
+            : $this->composerChanging(array_merge(['update', LarafireVersion::PACKAGE], $extra, $flags), 'post-update-cmd');
+    }
+
+    /**
+     * A Composer run that installs packages. On Windows, Laravel's package discovery (run by
+     * Composer's scripts after the packages are in place) can fail with "rename(...packages.php):
+     * Access is denied" while another PHP process (a page request, the progress poll) has the
+     * file open for a moment. The packages are installed by then: run the scripts again, after
+     * short waits, instead of failing the update or the restore.
+     *
+     * @param  list<string>  $args
+     */
+    private function composerChanging(array $args, string $afterEvent): void
+    {
+        try {
+            $this->composer($args);
+
+            return;
+        } catch (RuntimeException $exception) {
+            if (! self::lockedCacheFile($this->lastOutput.' '.$exception->getMessage())) {
+                throw $exception;
+            }
+
+            $this->log('Windows kept a file in bootstrap/cache busy. The packages are installed; running package discovery again…');
+
+            for ($attempt = 1; $attempt <= 8; $attempt++) {
+                usleep(min(400_000 * $attempt, 2_000_000));
+
+                try {
+                    foreach (['post-autoload-dump', $afterEvent] as $event) {
+                        // Only the scripts this app defines; run-script fails for the others.
+                        if ($this->definesScript($event)) {
+                            $this->composer(['run-script', $event, '--no-interaction', '--no-ansi']);
+                        }
+                    }
+                    $this->log('Package discovery finished (attempt '.$attempt.').');
+
+                    // The failed renames leave their temporary files (pacXXXX.tmp) behind.
+                    foreach (glob(base_path('bootstrap/cache/*.tmp')) ?: [] as $leftover) {
+                        @unlink($leftover);
+                    }
+
+                    return;
+                } catch (RuntimeException $retry) {
+                    if (! self::lockedCacheFile($this->lastOutput.' '.$retry->getMessage())) {
+                        throw $retry;
+                    }
+                }
+            }
+
+            throw new RuntimeException($exception->getMessage().' Another program keeps bootstrap/cache busy (often antivirus or the site being open in many tabs). Close other tabs and run php artisan package:discover, or update from the terminal: php artisan larafire:update.');
+        }
+    }
+
+    private function definesScript(string $event): bool
+    {
+        $json = json_decode((string) @file_get_contents(base_path('composer.json')), true);
+
+        return is_array($json) && ! empty($json['scripts'][$event]);
+    }
+
+    /**
+     * Windows refusing to replace a file in bootstrap/cache (packages.php, services.php, …).
+     */
+    public static function lockedCacheFile(string $output): bool
+    {
+        return (bool) preg_match('~rename\([^)]*bootstrap[\\\\/]cache[^)]*\):\s*(Access is denied|Permission denied)~i', $output);
     }
 
     /**
