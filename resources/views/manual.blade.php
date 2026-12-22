@@ -165,8 +165,11 @@
         ['FIREWALL_BLOCK_VPN / _PROXY / _HOSTING', 'true / true / false', larafire_t('What the VPN rule blocks.')],
         ['FIREWALL_IPINFO_TOKEN', 'empty', larafire_t('ipinfo.io token for better geo/VPN data.')],
         ['FIREWALL_NOTIFY_MAIL / _TO', 'false / empty', larafire_t('Email an alert for each detected attack.')],
+        ['FIREWALL_MAIL_SOURCE', 'auto', larafire_t('auto | env | larafire — how LaraFire sends emails. A choice saved in Settings wins.')],
         ['FIREWALL_REPORT_SCHEDULE, _FREQUENCY, _TIME, _DAY, _DAYS', 'false, daily, 09:00, 1, 7', larafire_t('Scheduled security report.')],
         ['FIREWALL_ROUTE_PREFIX', 'admin', larafire_t('Admin UI is served at /{prefix}/firewall.')],
+        ['FIREWALL_UI_THEME', 'auto', larafire_t('auto uses your app\'s theme colours; larafire uses LaraFire\'s own look.')],
+        ['FIREWALL_LAUNCHER / _POSITION / _PATHS', 'auto / bottom-right / empty', larafire_t('Corner shortcut button on your app\'s pages, where it sits, and on which pages.')],
         ['FIREWALL_AUTH_MODE', 'hybrid', larafire_t('hybrid | auth | permissions — who may open the admin UI.')],
         ['FIREWALL_UPDATE_CHECK', 'true', larafire_t('Look for new LaraFire releases.')],
         ['FIREWALL_WEB_UPDATE', 'true', larafire_t('Allow "Update now" from the browser.')],
@@ -185,6 +188,7 @@
         ['php artisan larafire:ipblock {ip}', larafire_t('Block an IP (--hours= for a temporary block, --reason=, --force to take it off the whitelist).')],
         ['php artisan larafire:ipunblock {ip}', larafire_t('Remove an IP from the blocklist.')],
         ['php artisan larafire:ipallow {ip}', larafire_t('Whitelist an IP so it skips every rule (--hours= for a temporary whitelist, --reason=).')],
+        ['php artisan larafire:menu', larafire_t('Show how to add Firewall to your app\'s menu; --install / --remove change the starter-kit sidebar and rebuild assets (--build, --no-build).')],
         ['php artisan larafire:feeds', larafire_t('Download the threat feeds now (--status, --force). The scheduler runs it every night.')],
         ['php artisan larafire:topips', larafire_t('Top 20 IPs by blocked requests (--limit=, --days=).')],
         ['php artisan larafire:update', larafire_t('Check for and install updates (--check, --force, --rollback).')],
@@ -243,6 +247,7 @@
                     <li>{!! larafire_t('<strong>Whitelist</strong> — allowlisted IPs skip every rule.') !!}</li>
                     <li>{!! larafire_t('<strong>Blacklist</strong> — blocked IPs are rejected immediately.') !!}</li>
                     <li>{!! larafire_t('<strong>Detection rules</strong> — each enabled rule inspects the request: form and query values, the URL, the User-Agent and (except for RFI) the Referer.') !!}</li>
+                    <li>{!! larafire_t('<strong>Monitor or block</strong> — a check set to <em>Monitor only</em> logs what it finds and lets the request through, so you can try it safely. Risky visitors can get a short browser check instead of a block.') !!}</li>
                     <li>{!! larafire_t('<strong>Block &amp; log</strong> — a match returns <code>403</code> (or your redirect/view/JSON), is written to the attack log, and counts towards <strong>auto-block</strong>. Too many hits in a short window put the IP on the blacklist for a while.') !!}</li>
                 </ol>
                 <div class="alert alert-info fs-sm mb-0">
@@ -323,7 +328,16 @@
         <section id="protection" class="card mb-4 lf-manual-section">
             <div class="card-body">
                 <h2 class="h5 fw-semibold mb-3">{{ larafire_t('Request checks, rate limits, bots, threat feeds and security headers') }}</h2>
-                <p class="mb-0">{!! larafire_t('These checks are set up on :page: command execution, path traversal, XXE, SSRF, file uploads, rate limits, credential stuffing, bots and the browser check, threat feeds, the risk score and security headers. Each one can block, or only log as Monitor so you can try it first. IP lists accept whole ranges such as 203.0.113.0/24.', ['page' => $link($protectionUrl, 'Protection')]) !!}</p>
+                <p>{!! larafire_t('These checks are set up on :page: command execution, path traversal, XXE, SSRF, file uploads, rate limits, credential stuffing, bots and the browser check, threat feeds, the risk score and security headers. Each one can block, or only log as Monitor so you can try it first. IP lists accept whole ranges such as 203.0.113.0/24.', ['page' => $link($protectionUrl, 'Protection')]) !!}</p>
+                <ul class="mt-3">
+                    <li>{!! larafire_t('<strong>Request checks</strong> — command and code execution (including template injection and Log4Shell), path traversal, XXE, header injection (CRLF), unsafe deserialization, SSRF to internal addresses and cloud metadata, malicious uploads, malformed HTTP, Host header spoofing and cross-site form posts. Values are checked after decoding (URL, HTML entities, Unicode, base64), so encoded attacks are caught too.') !!}</li>
+                    <li>{!! larafire_t('<strong>Rate limits</strong> — requests per IP, with stricter limits on sign-in, password reset, codes and sign-up, plus credential stuffing and account enumeration (one IP trying many accounts or emails).') !!}</li>
+                    <li>{!! larafire_t('<strong>Bots</strong> — scripts, headless browsers and fake browsers. Search engines are verified by reverse DNS, so a fake Googlebot is blocked. The browser check (built-in proof of work, Turnstile, hCaptcha or reCAPTCHA) can be shown to risky visitors, or to everyone while you are under attack.') !!}</li>
+                    <li>{!! larafire_t('<strong>Threat intelligence</strong> — public lists of malicious IPs (FireHOL level 1, Spamhaus DROP, Tor exits) updated nightly, allow or block lists of networks (ASN), and a risk score per IP that grows with each attack, fades over time and spots multi-stage attacks. Scanners that cause many “not found” pages, refused requests or errors are blocked.') !!}</li>
+                    <li>{!! larafire_t('<strong>Security headers</strong> — CSP (or report-only), HSTS on HTTPS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, COOP and CORS, and removal of headers that reveal your server. Basic and Custom send only the headers that cannot break a page until you save the Security headers card.') !!}</li>
+                </ul>
+                <p class="fs-sm">{!! larafire_t('The profile decides which of these checks are on and, for attack checks, when an IP is blocked; rate limits, stuffing, bots, behaviour and the risk score keep their own limits in every profile. Start a new check with <em>Monitor only</em>, watch the logs for a few days, then switch it to <em>Block</em>.') !!}</p>
+                <p class="fs-sm mb-0">{!! larafire_t('<strong>Riskiest IPs and attack campaigns</strong> appear on the dashboard and the Protection page. A campaign is the same attack from several IPs; <em>Block all</em> blocks its IPs for the time you choose.') !!}</p>
             </div>
         </section>
 
@@ -353,6 +367,7 @@
                 <ul>
                     <li>{!! larafire_t('<strong>Whitelist</strong> — always allowed, never scanned, never auto-blocked. Use for your office, VPN, CI and monitoring IPs. Also settable with <code>FIREWALL_WHITELIST</code>. Entries can be permanent or temporary (<em>whitelisted until</em>): after that date the IP is no longer trusted and is checked by the rules like any visitor — it is not blocked.') !!}</li>
                     <li>{!! larafire_t('<strong>Blacklist</strong> — always rejected. Entries can be permanent or expire (<em>blocked until</em>).') !!}</li>
+                    <li>{!! larafire_t('<strong>Ranges</strong> — every list, and <code>larafire:ipblock</code> / <code>larafire:ipallow</code>, accepts whole ranges in CIDR form, such as <code>203.0.113.0/24</code> or <code>2001:db8::/32</code>.') !!}</li>
                     <li>{!! larafire_t('<strong>Quick block</strong> — block an IP straight from the dashboard\'s recent-attacks list.') !!}</li>
                 </ul>
                 <p>{!! larafire_t('<strong>Auto-block</strong> adds an IP to the blacklist when it triggers the same rule too often. Example (Standard profile): 3 attack hits within 5 minutes → blocked for 30 minutes. Each profile\'s thresholds are listed in the <a href="#profiles">comparison</a>. Auto-blocked entries are marked as automatic and expire on their own.') !!}</p>
@@ -397,7 +412,9 @@
                 <ul>
                     <li>{!! larafire_t('<strong>Attack logs</strong> record the IP, rule, level, channel, URL, user agent and (trimmed) request data of every block. Blacklist and whitelist-only hits are <em>high</em> level.') !!}</li>
                     <li>{!! larafire_t('<strong>Dashboard</strong> shows trends, top attacking IPs, rules triggered and live attacks.') !!}</li>
+                    <li>{!! larafire_t('<strong>Monitor entries</strong> — checks in <em>Monitor only</em> are logged with the level <em>monitor</em> and were not blocked. Each entry shows what the check found.') !!}</li>
                     <li>{!! larafire_t('<strong>Email alerts</strong> — Settings → Notifications sends a mail for each detected attack.') !!}</li>
+                    <li>{!! larafire_t('<strong>How emails are sent</strong> — Settings → Email notifications → <em>Send emails with</em>: <em>Automatic</em> uses your app\'s mail gateway when it has one, otherwise the <code>MAIL_*</code> settings in <code>.env</code>; or choose the <code>.env</code> settings, or LaraFire\'s own SMTP server. <em>Send test email</em> tries the choice before you save it.') !!}</li>
                     <li>{!! larafire_t('<strong>Security report</strong> — view, print or download as PDF from <em>Report</em>, send it on demand, or schedule it daily/weekly in Settings.') !!}</li>
                 </ul>
                 <p class="fs-sm mb-0">{!! larafire_t('Scheduled reports need Laravel\'s scheduler running (<code>php artisan schedule:run</code> every minute via cron), or call <code>php artisan firewall:send-report --scheduled</code> from your own cron.') !!}</p>
@@ -415,7 +432,7 @@
                     <li>{!! larafire_t('<strong>Install</strong> — Composer installs the new version, new LaraFire migrations run and caches are refreshed, with live progress.') !!}</li>
                     <li>{!! larafire_t('<strong>Verify or restore</strong> — the app is booted with the new code. If any step fails, the previous version and settings are restored automatically.') !!}</li>
                 </ol>
-                <p class="fs-sm mb-0">{!! larafire_t('The web server needs write access to <code>composer.json</code>, <code>composer.lock</code> and <code>vendor/</code>. If it doesn\'t, run <code>php artisan larafire:update</code> over SSH. Major versions must be upgraded manually following the release notes.') !!}</p>
+                <p class="fs-sm mb-0">{!! larafire_t('The web server needs write access to <code>composer.json</code>, <code>composer.lock</code> and <code>vendor/</code>. If it doesn\'t, the check stops before anything changes and names the files, the user the site runs as and the fix; the simplest is <code>php artisan larafire:update</code> over SSH. On Windows, if another program has <code>bootstrap/cache/packages.php</code> open, the updater waits and tries again. Major versions must be upgraded manually following the release notes.') !!}</p>
             </div>
         </section>
 
@@ -429,6 +446,7 @@
                     <li>{!! larafire_t('Open :page and find their requests — the :column column says which detector fired.', ['page' => $link($logsUrl, 'Attack logs'), 'column' => '<em>'.e(larafire_t('rule')).'</em>']) !!}</li>
                     <li>{{ larafire_t('Unblock their IP on the IP lists page (auto-block may have blacklisted it).') }}</li>
                     <li>{!! larafire_t('Switch to the <em>Basic</em> profile, or turn that one rule off in <em>Custom</em>.') !!}</li>
+                    <li>{!! larafire_t('If one of the newer checks causes it, set that check to <em>Monitor only</em> on the Protection page while you look into it.') !!}</li>
                     <li>{!! larafire_t('If a specific form field triggers it, add the field name to that rule\'s <code>except_inputs</code>.') !!}</li>
                 </ol>
 
@@ -448,7 +466,11 @@ php artisan larafire:ipallow YOUR.IP --reason="Admin"</pre>
                 <p class="fs-sm">{!! larafire_t('An older full <code>Modules/Firewall</code> module (with its own routes) is still in the app. LaraFire stays inactive while it is enabled; run <code>php artisan larafire:install</code> to back it up to <code>storage/app/larafire/</code> and replace it. Your rules, IP lists and logs are kept. To go back: <code>php artisan larafire:uninstall --restore-legacy-module</code>.') !!}</p>
 
                 <h3 class="h6 fw-semibold">{{ larafire_t('A change doesn\'t take effect') }}</h3>
-                <p class="fs-sm mb-0">{!! larafire_t('Settings and rules are cached for up to 5 minutes and IP lists for 1 minute; saving in the admin clears them, and so does <code>php artisan larafire:restart</code>. If you edited <code>.env</code> or <code>config/firewall.php</code> with config caching on, run <code>php artisan config:clear</code>.') !!}</p>
+                <p class="fs-sm">{!! larafire_t('Settings and rules are cached for up to 5 minutes and IP lists for 1 minute; saving in the admin clears them, and so does <code>php artisan larafire:restart</code>. If you edited <code>.env</code> or <code>config/firewall.php</code> with config caching on, run <code>php artisan config:clear</code>.') !!}</p>
+                <p class="fs-sm">{!! larafire_t('Saving Settings shows each step and finishes only when LaraFire answers again with the new settings. If it ends with “Saved, check needed”, reload the page.') !!}</p>
+
+                <h3 class="h6 fw-semibold">{{ larafire_t('Firewall is not in the starter-kit sidebar') }}</h3>
+                <p class="fs-sm mb-0">{!! larafire_t('After <code>php artisan larafire:menu --install</code>, the app\'s assets must be rebuilt. The command offers to do it with your package manager, or pass <code>--build</code>. If the Rust tools in the build (Vite+, Rolldown, Tailwind CSS 4) cannot start their thread pool, LaraFire builds again with one thread by itself; there is no need to type <code>RAYON_NUM_THREADS=1</code>.') !!}</p>
             </div>
         </section>
 
