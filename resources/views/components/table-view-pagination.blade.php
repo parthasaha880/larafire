@@ -37,7 +37,7 @@
                     <span class="small text-muted">
                         {{ $data->firstItem() }}–{{ $data->lastItem() }} / {{ number_format($data->total()) }}
                     </span>
-                    <div>{{ $data->withQueryString()->links() }}</div>
+                    <div>{{ $data->withQueryString()->links('firewall::partials.pagination') }}</div>
                 </div>
             @endif
         @else
