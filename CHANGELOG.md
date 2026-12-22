@@ -8,14 +8,26 @@ Before tagging a release, rename **Unreleased** to the version and date, e.g. `#
 ## [Unreleased]
 
 ### Added
-- **Multiple report schedules**: add as many daily or weekly report schedules as you need, each with its own time, period, format and recipients (empty recipients use the main list). Your existing schedule is kept as the first one.
-- **What's new window**: "What's new" in the update banner and in Settings → Updates opens the release notes for every version between yours and the latest, instead of leaving the app.
-- **At a glance** panel on the dashboard: attacks blocked, IPs auto-blocked, countries attacking, high-severity attacks, blocks released and trusted IPs, each with a link to the details.
-- **Traffic today** on the dashboard: requests and sources, assets targeted and suspected sources, prevents and detects (failed logins are counted as detects), plus a per-channel statistics table. Request counting can be switched off in Settings → WAF master & channels.
+- **Firewall shortcut button for any Laravel app.** Apps whose menu has no Firewall entry (plain Laravel, Breeze, Jetstream, Livewire, or the Vue and React starter kits) now show a small "Firewall" button in the corner of their own pages, with the LaraFire pages the signed-in user may open. Only users with Firewall access see it. Turn it off or move it to the bottom left in Settings → Admin shortcut, or with `FIREWALL_LAUNCHER` and `FIREWALL_LAUNCHER_POSITION`. `FIREWALL_LAUNCHER_PATHS` limits it to some pages (e.g. `dashboard,backoffice/*`).
+- **`php artisan larafire:menu`** shows the few lines that add Firewall to your own sidebar, for your stack (Vue, React, Livewire Flux or Blade).
+- Inertia apps get the Firewall pages as the `larafire` page prop (null for users without access), and links to LaraFire from an Inertia `<Link>` now open the page normally instead of showing an "invalid Inertia response" dialog.
+
+### Fixed
+- The Settings page no longer fails with "Argument #2 ($now) must be of type Carbon\Carbon" in apps that use immutable dates (`Date::use(CarbonImmutable::class)`, as the Laravel starter kits do).
+
+## [1.0.28] - 2026-12-13
 
 ### Fixed
 - **Firewall missing from the sidebar for roles on the "Customized Menus" layout.** Apps that build that sidebar from `config('rolepermission.customized-menu')` now get Firewall in the Operation section, in alphabetical order. Choose another section with `FIREWALL_HOST_MENU_SECTION` (`services`, `top_level`, or `none` to leave the menu alone).
 - `php artisan view:cache` no longer fails with "Unable to locate a class or view for component [module-layout]" on apps that don't have that component. LaraFire also uses the Foundation layout only when `<x-module-layout>` really exists, and otherwise falls back to its own layout.
+
+## [1.0.27] - 2026-12-13
+
+### Added
+- **Multiple report schedules**: add as many daily or weekly report schedules as you need, each with its own time, period, format and recipients (empty recipients use the main list). Your existing schedule is kept as the first one.
+- **What's new window**: "What's new" in the update banner and in Settings → Updates opens the release notes for every version between yours and the latest, instead of leaving the app.
+- **At a glance** panel on the dashboard: attacks blocked, IPs auto-blocked, countries attacking, high-severity attacks, blocks released and trusted IPs, each with a link to the details.
+- **Traffic today** on the dashboard: requests and sources, assets targeted and suspected sources, prevents and detects (failed logins are counted as detects), plus a per-channel statistics table. Request counting can be switched off in Settings → WAF master & channels.
 
 ### Changed
 - Print and PDF report links are signed, so changing `?days=` in the address no longer gives a different period.

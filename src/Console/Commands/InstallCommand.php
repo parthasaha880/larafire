@@ -794,6 +794,10 @@ MD;
             $steps[] = config('firewall.ui.layout') === 'host'
                 ? 'Open admin UI: /admin/firewall (inside your app layout and CSS; FIREWALL_UI_LAYOUT=standalone for LaraFire\'s own shell)'
                 : 'Open admin UI: /admin/firewall (standalone layout; FIREWALL_UI_LAYOUT=host to use your <x-app-layout>)';
+            if (! \Larafire\Support\AdminLauncher::hostMenuListsFirewall()) {
+                $steps[] = 'Signed-in admins see a "Firewall" button in the corner of your pages (Settings → Admin shortcut)';
+                $steps[] = 'To list Firewall in your own sidebar instead: php artisan larafire:menu';
+            }
         }
 
         if ($frontend->isSpa()) {

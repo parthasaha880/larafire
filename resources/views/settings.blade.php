@@ -41,6 +41,31 @@
         </div>
     </x-form-section>
 
+    <x-form-section :title="larafire_t('Admin shortcut')" :icon="larafire_icon('ph-compass')">
+        <div class="form-check form-switch mb-1">
+            <input type="hidden" name="launcher" value="0">
+            <input type="checkbox" class="form-check-input" name="launcher" id="firewall_launcher" value="1"
+                {{ $launcherEnabled ? 'checked' : '' }}>
+            <label class="form-check-label fw-semibold" for="firewall_launcher">{{ larafire_t('Show a Firewall button on the app\'s pages') }}</label>
+        </div>
+        <div class="form-text mb-3">
+            {{ larafire_t('A small button in the corner of your own pages opens the LaraFire pages. Only signed-in users with Firewall access see it. Useful when your menu has no Firewall entry.') }}
+            @if ($launcherHostMenu)
+                {{ larafire_t('Your app\'s menu already lists Firewall, so it is off by default.') }}
+            @endif
+        </div>
+        <div class="{{ larafire_grid() }}">
+            <div class="{{ larafire_col(6) }}">
+                <label for="launcher_position" class="form-label fw-semibold fs-sm">{{ larafire_t('Button position') }}</label>
+                <select name="launcher_position" id="launcher_position" class="form-control form-control-sm select">
+                    <option value="bottom-right" @selected(old('launcher_position', $launcherPosition) === 'bottom-right')>{{ larafire_t('Bottom right') }}</option>
+                    <option value="bottom-left" @selected(old('launcher_position', $launcherPosition) === 'bottom-left')>{{ larafire_t('Bottom left') }}</option>
+                </select>
+                <div class="form-text">{{ larafire_t('To list Firewall in your own sidebar instead, run php artisan larafire:menu.') }}</div>
+            </div>
+        </div>
+    </x-form-section>
+
     <x-form-section :title="larafire_t('WAF master & channels')" :icon="larafire_icon('ph-shield-checkered')">
         <div class="form-check form-switch mb-3">
             <input type="hidden" name="enabled" value="0">

@@ -4,6 +4,7 @@ namespace Larafire\Services;
 
 use Larafire\Support\Pdf;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Larafire\Models\FirewallIp;
@@ -291,7 +292,7 @@ final class FirewallReportService
      * Record a send. A scheduled send (with its schedule id) uses up that schedule's current slot;
      * a manual "Send now" only updates "last sent" and never blocks a scheduled one.
      */
-    public function markSent(bool $fromSchedule = false, ?string $scheduleId = null, ?Carbon $now = null): void
+    public function markSent(bool $fromSchedule = false, ?string $scheduleId = null, ?CarbonInterface $now = null): void
     {
         $now ??= now();
         $stored = FirewallSetting::getValue('notifications.report');
@@ -321,7 +322,7 @@ final class FirewallReportService
         FirewallSetting::putValue('notifications.report', $data);
     }
 
-    public function isScheduleDue(?Carbon $now = null): bool
+    public function isScheduleDue(?CarbonInterface $now = null): bool
     {
         return $this->scheduleDueStatus($now)['due'];
     }
@@ -331,7 +332,7 @@ final class FirewallReportService
      *
      * @return list<array<string, mixed>>
      */
-    public function dueSchedules(?Carbon $now = null): array
+    public function dueSchedules(?CarbonInterface $now = null): array
     {
         $now ??= now();
         $settings = $this->reportSettings();
@@ -349,7 +350,7 @@ final class FirewallReportService
     /**
      * Take a schedule's current slot so overlapping scheduler runs send it once.
      */
-    public function claimSlot(array $schedule, ?Carbon $now = null): bool
+    public function claimSlot(array $schedule, ?CarbonInterface $now = null): bool
     {
         $now ??= now();
 
@@ -363,7 +364,7 @@ final class FirewallReportService
     /**
      * Give a slot back after a failed send, so the next scheduler run retries it.
      */
-    public function releaseSlot(array $schedule, ?Carbon $now = null): void
+    public function releaseSlot(array $schedule, ?CarbonInterface $now = null): void
     {
         Cache::forget('firewall.report.slot.'.$schedule['id'].'.'.$this->scheduleSlotKey($schedule, $now ?? now()));
     }
@@ -373,7 +374,7 @@ final class FirewallReportService
      *
      * @return array{due: bool, reason: string, next_at: string|null, timezone: string}
      */
-    public function scheduleDueStatus(?Carbon $now = null): array
+    public function scheduleDueStatus(?CarbonInterface $now = null): array
     {
         $settings = $this->reportSettings();
         $timezone = (string) config('app.timezone', 'UTC');
@@ -401,7 +402,7 @@ final class FirewallReportService
      * @param  array<string, mixed>  $schedule
      * @return array{due: bool, reason: string, next_at: string|null}
      */
-    public function scheduleStatus(array $schedule, ?Carbon $now = null): array
+    public function scheduleStatus(array $schedule, ?CarbonInterface $now = null): array
     {
         $now ??= now();
 
@@ -438,7 +439,7 @@ final class FirewallReportService
         return ['due' => true, 'reason' => 'Due now.', 'next_at' => $scheduledAt->toDateTimeString()];
     }
 
-    public function nextScheduledAt(?Carbon $now = null): ?Carbon
+    public function nextScheduledAt(?CarbonInterface $now = null): ?Carbon
     {
         $status = $this->scheduleDueStatus($now);
 
@@ -578,7 +579,7 @@ final class FirewallReportService
     /**
      * @param  array{frequency: string, day_of_week: int}  $settings
      */
-    private function scheduleSlotKey(array $settings, Carbon $now): string
+    private function scheduleSlotKey(array $settings, CarbonInterface $now): string
     {
         if ($settings['frequency'] === 'weekly') {
             return $now->format('o-\WW').'-'.$settings['day_of_week'];

@@ -23,6 +23,8 @@ class UpdateFirewallSettingsRequest extends FormRequest
         return [
             'enabled' => ['required', 'boolean'],
             'traffic_track' => ['nullable', 'boolean'],
+            'launcher' => ['nullable', 'boolean'],
+            'launcher_position' => ['nullable', Rule::in(\Larafire\Support\AdminLauncher::POSITIONS)],
             'locale' => ['nullable', Rule::in(array_merge(['auto'], array_keys(\Larafire\Support\Languages::ALL)))],
             'profile' => ['required', Rule::in(ProtectionProfiles::keys())],
             'notify_mail' => ['nullable', 'boolean'],
@@ -93,6 +95,7 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'profile' => strtolower((string) $this->input('profile', ProtectionProfiles::DEFAULT)),
             'enabled' => $this->boolean('enabled'),
             'traffic_track' => $this->boolean('traffic_track'),
+            'launcher' => $this->boolean('launcher'),
             'notify_mail' => $this->boolean('notify_mail'),
             'country_block_unknown' => $this->boolean('country_block_unknown'),
             'vpn_block_vpn' => $this->boolean('vpn_block_vpn'),

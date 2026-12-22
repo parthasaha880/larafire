@@ -117,6 +117,15 @@ return [
         // Hosts whose sidebar lists module menus in config('rolepermission.customized-menu')
         // ("Customized Menus" role layout): the section Firewall is added to, or 'none'.
         'host_menu_section' => env('FIREWALL_HOST_MENU_SECTION', 'operation'),
+        // "Firewall" shortcut button on the app's own pages, for apps whose menu does not list
+        // LaraFire: auto (on unless Foundation / Modules/Firewall / a customized menu lists it),
+        // true or false. Settings → Admin shortcut overrides this once saved.
+        'launcher' => env('FIREWALL_LAUNCHER', 'auto'),
+        'launcher_position' => env('FIREWALL_LAUNCHER_POSITION', 'bottom-right'),
+        // Comma-separated paths to show it on, e.g. "dashboard,backoffice/*"; empty = every page.
+        'launcher_paths' => env('FIREWALL_LAUNCHER_PATHS', ''),
+        // Inertia apps: share the pages as the "larafire" prop for the app's own sidebar.
+        'inertia_share' => (bool) env('FIREWALL_INERTIA_SHARE', true),
         'own_components' => (($__fwOwnUi = env('FIREWALL_OWN_COMPONENTS')) === null
             ? 'auto'
             : (filter_var($__fwOwnUi, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $__fwOwnUi)),

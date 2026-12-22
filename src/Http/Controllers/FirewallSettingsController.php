@@ -83,6 +83,9 @@ class FirewallSettingsController extends Controller
             'updateProgress' => $updateProgress,
             'enabled' => $config->enabled(),
             'trafficTrack' => $config->trafficTracking(),
+            'launcherEnabled' => \Larafire\Support\AdminLauncher::enabled(),
+            'launcherPosition' => \Larafire\Support\AdminLauncher::position(),
+            'launcherHostMenu' => \Larafire\Support\AdminLauncher::hostMenuListsFirewall(),
             'localeSetting' => (string) (data_get(FirewallSetting::getValue('locale'), 'value') ?: config('firewall.languages.default', 'en')),
             'profile' => $config->profile(),
             'profiles' => ProtectionProfiles::all(),
@@ -124,6 +127,10 @@ class FirewallSettingsController extends Controller
 
         FirewallSetting::putValue('enabled', ['value' => (bool) $data['enabled']]);
         FirewallSetting::putValue('traffic.track', ['value' => (bool) ($data['traffic_track'] ?? false)]);
+        FirewallSetting::putValue('ui.launcher', [
+            'value' => (bool) ($data['launcher'] ?? false),
+            'position' => (string) ($data['launcher_position'] ?? \Larafire\Support\AdminLauncher::position()),
+        ]);
 
         if (! empty($data['locale'])) {
             FirewallSetting::putValue('locale', ['value' => (string) $data['locale']]);

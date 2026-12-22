@@ -169,6 +169,12 @@ class LarafireServiceProvider extends ServiceProvider
         $this->app->booted(static fn () => \Larafire\Support\FoundationIntegration::boot());
         $this->app->booted(static fn () => \Larafire\Support\HostMenuIntegration::boot());
 
+        // Any other app: a "Firewall" shortcut button on its pages, and the menu as an Inertia prop.
+        Event::listen(\Illuminate\Foundation\Http\Events\RequestHandled::class, static function ($event): void {
+            \Larafire\Support\AdminLauncher::handle($event->request, $event->response);
+        });
+        $this->shareMenuWithInertia();
+
         Event::listen(Failed::class, FailedLoginListener::class);
     }
 
@@ -270,6 +276,7 @@ class LarafireServiceProvider extends ServiceProvider
             \Larafire\Console\Commands\StopCommand::class,
             \Larafire\Console\Commands\RestartCommand::class,
             \Larafire\Console\Commands\StatusCommand::class,
+            \Larafire\Console\Commands\MenuCommand::class,
         ]);
     }
 
@@ -309,6 +316,25 @@ class LarafireServiceProvider extends ServiceProvider
         foreach ($this->middlewareAliases as $alias => $class) {
             $router->aliasMiddleware($alias, $class);
         }
+    }
+
+    /**
+     * Inertia apps (Vue / React starter kits) get the pages the user may open as the "larafire"
+     * prop, null without access, so their own sidebar can list Firewall (see larafire:menu).
+     */
+    protected function shareMenuWithInertia(): void
+    {
+        if (! class_exists(\Inertia\Inertia::class) || ! config('firewall.ui.inertia_share', true)) {
+            return;
+        }
+
+        $this->app->booted(static function (): void {
+            try {
+                \Inertia\Inertia::share('larafire', static fn () => \Larafire\Support\FirewallMenu::forInertia());
+            } catch (\Throwable) {
+                // Inertia not usable here (console); nothing to share.
+            }
+        });
     }
 
     protected function attachMiddlewareGroups(): void

@@ -33,6 +33,7 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('larafire:stop', 'Turn the firewall off (--force skips the production prompt)');
         $this->components->twoColumnDetail('larafire:restart', 'Clear settings/rules/IP caches and turn it on');
         $this->components->twoColumnDetail('larafire:dashboard', 'Dashboard summary + Firewall Health (--json)');
+        $this->components->twoColumnDetail('larafire:menu', 'How to reach the admin: shortcut button, or add Firewall to your own menu');
         $this->components->twoColumnDetail('larafire:ipallow {ip}', 'Whitelist an IP (--hours=, --reason=)');
         $this->components->twoColumnDetail('larafire:ipblock {ip}', 'Block an IP (--hours=, --reason=, --force)');
         $this->components->twoColumnDetail('larafire:ipunblock {ip}', 'Remove an IP from the blocklist');

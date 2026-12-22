@@ -35,6 +35,7 @@ if ($middleware === []) {
     $middleware = ['web', 'auth'];
 }
 
+$middleware[] = \Larafire\Http\Middleware\LeaveInertia::class;
 $middleware[] = \Larafire\Http\Middleware\UseLarafireLocale::class;
 
 Route::middleware($middleware)
