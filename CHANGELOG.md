@@ -5,7 +5,7 @@ installed version, so write each entry for the people who run LaraFire.
 
 Before tagging a release, rename **Unreleased** to the version and date, e.g. `## [1.0.27] - 2026-12-14`.
 
-## [Unreleased]
+## [1.0.30] - 2026-12-22
 
 ### Added
 - **Firewall shortcut button for any Laravel app.** Apps whose menu has no Firewall entry (plain Laravel, Breeze, Jetstream, Livewire, or the Vue and React starter kits) now show a small "Firewall" button in the corner of their own pages, with the LaraFire pages the signed-in user may open. Only users with Firewall access see it. Turn it off or move it to the bottom left in Settings → Admin shortcut, or with `FIREWALL_LAUNCHER` and `FIREWALL_LAUNCHER_POSITION`. `FIREWALL_LAUNCHER_PATHS` limits it to some pages (e.g. `dashboard,backoffice/*`).
