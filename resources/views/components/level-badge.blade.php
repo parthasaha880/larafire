@@ -4,7 +4,7 @@
 
 @php
     $tone = strtolower((string) $level);
-    if (! in_array($tone, ['high', 'medium', 'low', 'critical'], true)) {
+    if (! in_array($tone, ['high', 'medium', 'low', 'critical', 'monitor'], true)) {
         $tone = 'medium';
     }
     $label = larafire_t(ucfirst($tone));

@@ -17,15 +17,20 @@ class FailedLoginListener
 
     public function handle(Failed $event): void
     {
-        if (! $this->config->middlewareEnabled('login')) {
+        if ($this->firewall->isWhitelisted($this->request->ip())) {
             return;
         }
 
-        if ($this->firewall->isWhitelisted($this->request->ip())) {
+        if (! $this->config->middlewareEnabled('login')) {
+            app(\Larafire\Services\StuffingDetector::class)->failedLogin($this->request, (array) $event->credentials);
+
             return;
         }
 
         $this->firewall->log($this->request, 'login', 'medium');
         $this->firewall->autoBlock($this->request, 'login');
+
+        // Many different accounts from one IP: credential stuffing.
+        app(\Larafire\Services\StuffingDetector::class)->failedLogin($this->request, (array) $event->credentials);
     }
 }

@@ -16,6 +16,26 @@ class Bot extends AbstractFirewallMiddleware
         }
 
         $config = $this->ruleConfig();
+
+        // A search engine's name is checked against its reverse DNS: fake crawlers are blocked,
+        // real ones are marked so the automation rule and the browser check let them through.
+        if (($config['verify_crawlers'] ?? true) && \Larafire\Services\CrawlerVerifier::claimed($ua) !== null) {
+            $real = app(\Larafire\Services\CrawlerVerifier::class)->verify($request->ip(), $ua);
+
+            if ($real === true) {
+                $request->attributes->set('larafire.verified_crawler', true);
+
+                return false;
+            }
+
+            if ($real === false && ! app()->environment('local')) {
+                $request->attributes->set('larafire.fake_bot', true);
+                $this->detail($request, 'Fake crawler: '.\Larafire\Services\CrawlerVerifier::claimed($ua).' from an IP that is not the search engine\'s');
+
+                return true;
+            }
+        }
+
         $crawlers = (array) ($config['crawlers'] ?? []);
         $block = (array) ($crawlers['block'] ?? []);
         $allow = (array) ($crawlers['allow'] ?? []);

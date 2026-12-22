@@ -329,6 +329,10 @@ return [
                 'trim',
                 explode(',', (string) env('FIREWALL_NOTIFY_MAIL_TO', ''))
             ))),
+            // What reports and alerts are sent with (also in Settings → Email delivery):
+            // auto = the app's mail gateway if it has one, else the .env MAIL_* settings;
+            // env = always the .env MAIL_* settings; larafire = LaraFire's own SMTP from Settings.
+            'source' => env('FIREWALL_MAIL_SOURCE', 'auto'),
         ],
         // Optional digest report — off by default; enable in Firewall Settings.
         'report' => [

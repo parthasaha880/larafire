@@ -82,9 +82,20 @@ class FirewallRule extends Model
     /**
      * @return array<string, list<array{action: string, match_type: string, pattern: string, name: string, channels: ?list<string>}>>
      */
+    /** @var array<string, list<array<string, mixed>>>|null in-process copy, see FirewallSetting::cached() */
+    private static ?array $enabledMemo = null;
+
+    private static float $enabledMemoAt = 0.0;
+
     public static function cachedEnabledByGroup(): array
     {
-        return Cache::remember('firewall.rules.enabled', 300, function (): array {
+        if (self::$enabledMemo !== null && microtime(true) - self::$enabledMemoAt < 2.0) {
+            return self::$enabledMemo;
+        }
+
+        self::$enabledMemoAt = microtime(true);
+
+        return self::$enabledMemo = Cache::remember('firewall.rules.enabled', 300, function (): array {
             $grouped = [];
 
             static::query()
@@ -133,6 +144,8 @@ class FirewallRule extends Model
 
     public static function forgetCache(): void
     {
+        self::$enabledMemo = null;
+        FirewallSetting::resetMemo(); // resolved rule configs include the database rules
         Cache::forget('firewall.rules.enabled');
         Cache::forget('firewall.pattern_repair_state');
     }

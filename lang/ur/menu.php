@@ -8,6 +8,7 @@ return [
     'firewall_ip_history' => 'IP ہسٹری',
     'firewall_logs' => 'حملوں کے لاگز',
     'firewall_report' => 'رپورٹ',
+    'firewall_protection' => 'تحفظ',
     'firewall_settings' => 'ترتیبات',
     'firewall_manual' => 'رہنما کتابچہ',
 ];

@@ -110,6 +110,19 @@ return [
     ],
     [
         'group' => 'firewall',
+        'label' => 'Protection',
+        'icon' => 'ph ph-shield-star',
+        'route' => 'admin.firewall.protection.index',
+        'routes' => [
+            'admin.firewall.protection.index',
+        ],
+        'permissions' => [
+            'Edit Firewall Settings',
+        ],
+        'order' => 55,
+    ],
+    [
+        'group' => 'firewall',
         'label' => 'Settings',
         'icon' => 'ph ph-gear',
         'route' => 'admin.firewall.settings.index',

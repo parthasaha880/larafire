@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Notification;
 use Larafire\Mail\FirewallReportMail;
+use Larafire\Support\FirewallMailer;
 
 class FirewallReportNotification extends Notification
 {
@@ -32,8 +33,12 @@ class FirewallReportNotification extends Notification
     {
         $recipients = $this->mailRecipients($notifiable);
 
-        return (new FirewallReportMail($this->report, $this->manual, $this->format))
-            ->to($recipients);
+        $mail = new FirewallReportMail($this->report, $this->manual, $this->format);
+
+        // The mailer Settings → Email delivery chose.
+        app(FirewallMailer::class)->prepare($mail);
+
+        return $mail->to($recipients);
     }
 
     /**

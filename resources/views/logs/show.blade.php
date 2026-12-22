@@ -32,9 +32,9 @@
                         'User' => $log->user?->name ?? '—',
                         'URL' => $log->url,
                         'User agent' => $log->user_agent,
-                    ] as $label => $value)
+                    ] + (is_array($log->request) && ! empty($log->request['_detail']) ? ['Finding' => (string) $log->request['_detail']] : []) as $label => $value)
                         <div class="d-flex flex-wrap gap-2">
-                            <div class="text-muted" style="min-width:7rem;">{{ $label }}</div>
+                            <div class="text-muted" style="min-width:7rem;">{{ larafire_t($label) }}</div>
                             <div @class(['text-break flex-grow-1', 'font-monospace' => $label === 'IP'])>{{ $value }}</div>
                         </div>
                     @endforeach

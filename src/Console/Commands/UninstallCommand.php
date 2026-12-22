@@ -55,6 +55,7 @@ class UninstallCommand extends Command
         'FIREWALL_WHITELIST',
         'FIREWALL_NOTIFY_MAIL',
         'FIREWALL_NOTIFY_MAIL_TO',
+        'FIREWALL_MAIL_SOURCE',
         'FIREWALL_IPINFO_TOKEN',
         'FIREWALL_CHANNEL_WEB',
         'FIREWALL_CHANNEL_MOBILE',

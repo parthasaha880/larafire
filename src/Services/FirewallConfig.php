@@ -6,6 +6,7 @@ use Illuminate\Support\Str;
 use Larafire\Models\FirewallRule;
 use Larafire\Models\FirewallSetting;
 use Larafire\Support\ProtectionProfiles;
+use Larafire\Support\RuleDefaults;
 
 final class FirewallConfig
 {
@@ -39,11 +40,31 @@ final class FirewallConfig
      */
     public function middleware(string $name, ?string $channel = null): array
     {
-        $base = (array) config("firewall.middleware.{$name}", []);
+        $version = FirewallSetting::version();
+        if ($this->memoVersion !== $version) {
+            $this->memo = [];
+            $this->memoVersion = $version;
+        }
+
+        return $this->memo[$name.'|'.$channel] ??= $this->resolveMiddleware($name, $channel);
+    }
+
+    /** @var array<string, array<string, mixed>> resolved rules, rebuilt when the settings reload */
+    private array $memo = [];
+
+    private int $memoVersion = -1;
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function resolveMiddleware(string $name, ?string $channel): array
+    {
+        // Defaults for detectors newer than the app's published config, under the file's values.
+        $base = self::mergeRule(RuleDefaults::for($name), (array) config("firewall.middleware.{$name}", []));
         $override = FirewallSetting::getValue("middleware.{$name}");
 
         if (is_array($override)) {
-            $base = array_replace_recursive($base, $override);
+            $base = self::mergeRule($base, $override);
         }
 
         // A preset profile owns rule on/off + auto-block thresholds; "custom" keeps the overrides.
@@ -119,7 +140,59 @@ final class FirewallConfig
      */
     public function allMiddlewareAliases(): array
     {
-        return array_values((array) config('firewall.all_middleware', []));
+        $configured = array_values((array) config('firewall.all_middleware', []));
+        $aliases = [];
+
+        // Canonical order; rules newer than the published list join it, removed ones stay out.
+        foreach (RuleDefaults::ORDER as $rule) {
+            $alias = 'firewall.'.$rule;
+
+            if (in_array($alias, $configured, true) || in_array($rule, RuleDefaults::ADDED, true)) {
+                $aliases[] = $alias;
+            }
+        }
+
+        foreach ($configured as $alias) {
+            if (! in_array($alias, $aliases, true)) {
+                $aliases[] = $alias;
+            }
+        }
+
+        return $aliases;
+    }
+
+    /**
+     * Every rule name: the configured ones and those LaraFire added later.
+     *
+     * @return list<string>
+     */
+    public function ruleNames(): array
+    {
+        return array_values(array_unique(array_merge(
+            array_keys((array) config('firewall.middleware', [])),
+            array_diff(RuleDefaults::ADDED, ['headers', 'behavior']),
+            ['behavior'],
+        )));
+    }
+
+    /**
+     * Merge rule settings: nested settings merge key by key, lists (patterns, paths) are replaced whole.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<string, mixed>  $override
+     * @return array<string, mixed>
+     */
+    public static function mergeRule(array $base, array $override): array
+    {
+        foreach ($override as $key => $value) {
+            if (is_array($value) && isset($base[$key]) && is_array($base[$key]) && ! array_is_list($value) && ! array_is_list($base[$key])) {
+                $base[$key] = self::mergeRule($base[$key], $value);
+            } else {
+                $base[$key] = $value;
+            }
+        }
+
+        return $base;
     }
 
     /**
@@ -262,7 +335,7 @@ final class FirewallConfig
             return larafire_t('Unknown');
         }
 
-        $labels = (array) config('firewall.rule_labels', []);
+        $labels = (array) config('firewall.rule_labels', []) + RuleDefaults::labels();
 
         return larafire_t((string) ($labels[$name] ?? strtoupper($name)));
     }
@@ -274,7 +347,7 @@ final class FirewallConfig
     {
         return array_map(
             static fn ($label): string => larafire_t((string) $label),
-            (array) config('firewall.rule_labels', [])
+            (array) config('firewall.rule_labels', []) + RuleDefaults::labels()
         );
     }
 

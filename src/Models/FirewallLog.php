@@ -33,6 +33,7 @@ class FirewallLog extends Model
         'request',
         'headers',
         'response_code',
+        'fingerprint',
     ];
 
     /**
@@ -51,6 +52,27 @@ class FirewallLog extends Model
      * Whether the country_code column exists yet: new code can run before its migration
      * (between Composer and migrate, or on a host that skipped migrate). Checked every 10 minutes.
      */
+    public static function hasFingerprintColumn(): bool
+    {
+        static $known = null;
+
+        if ($known !== null) {
+            return $known;
+        }
+
+        try {
+            $table = (new static)->getTable();
+
+            return $known = (bool) \Illuminate\Support\Facades\Cache::remember(
+                'larafire.logs.has_fingerprint',
+                now()->addMinutes(10),
+                fn (): bool => \Illuminate\Support\Facades\Schema::hasColumn($table, 'fingerprint'),
+            );
+        } catch (\Throwable) {
+            return $known = false;
+        }
+    }
+
     public static function hasCountryColumn(): bool
     {
         static $known = null;

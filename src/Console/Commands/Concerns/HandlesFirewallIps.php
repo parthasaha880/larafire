@@ -14,8 +14,8 @@ trait HandlesFirewallIps
     {
         $ip = trim((string) $this->argument('ip'));
 
-        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
-            $this->components->error('"'.$ip.'" is not a valid IPv4 or IPv6 address.');
+        if (! \Larafire\Support\Security\IpRangeSet::isIpOrRange($ip)) {
+            $this->components->error('"'.$ip.'" is not a valid IPv4 or IPv6 address or CIDR range (203.0.113.0/24).');
 
             return null;
         }

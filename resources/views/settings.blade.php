@@ -304,6 +304,93 @@
                         </div>
                     </div>
                 </div>
+
+                @php
+                    $mailSource = old('mail_source', $mailDelivery['source']);
+                    $smtp = $mailDelivery['smtp'];
+                    $mailLogsOnly = $mailer->canSend() && $mailer->onlyLogs();
+                @endphp
+                <div class="border rounded p-3 mt-3" id="lf_mail_delivery">
+                    <label for="mail_source" class="form-label fw-semibold fs-sm">{{ larafire_t('Send emails with') }}</label>
+                    <select name="mail_source" id="mail_source" class="form-control form-control-sm select">
+                        <option value="auto" @selected($mailSource === 'auto')>{{ larafire_t('Automatic: the app\'s mail gateway, else its .env settings') }}</option>
+                        <option value="env" @selected($mailSource === 'env')>{{ larafire_t('The app\'s .env mail settings (MAIL_*)') }}</option>
+                        <option value="larafire" @selected($mailSource === 'larafire')>{{ larafire_t('LaraFire SMTP (set below)') }}</option>
+                    </select>
+                    <div class="form-text">
+                        @if ($mailGateway)
+                            {{ larafire_t('Your app has a mail gateway (:name). Automatic uses it.', ['name' => $mailGateway]) }}
+                        @else
+                            {{ larafire_t('Your app has no mail gateway, so Automatic uses the .env mail settings, whatever MAIL_MAILER is (log, smtp, …).') }}
+                        @endif
+                    </div>
+                    <div class="fs-xs mt-2 {{ ! $mailer->canSend() ? 'text-danger' : ($mailLogsOnly ? 'text-warning-emphasis' : 'text-muted') }}">
+                        <i class="{{ larafire_icon($mailer->canSend() && ! $mailLogsOnly ? 'ph-envelope-simple' : 'ph-warning') }} me-1"></i>{{ larafire_t('Saved choice sends with') }}: {{ $mailer->describe() }}
+                        @if ($mailLogsOnly)
+                            · {{ larafire_t('This mailer writes to the log; nobody receives the email.') }}
+                        @endif
+                    </div>
+
+                    <div id="lf_smtp_fields" class="mt-3 {{ $mailSource === 'larafire' ? '' : 'd-none' }}">
+                        <div class="{{ larafire_grid() }}">
+                            <div class="{{ larafire_col(8) }} mb-2">
+                                <label for="smtp_host" class="form-label fs-sm">{{ larafire_t('SMTP host') }}</label>
+                                <input type="text" name="smtp_host" id="smtp_host" class="form-control form-control-sm @error('smtp_host') is-invalid @enderror" value="{{ old('smtp_host', $smtp['host']) }}" placeholder="smtp.example.com" autocomplete="off">
+                                @error('smtp_host')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="{{ larafire_col(4) }} mb-2">
+                                <label for="smtp_port" class="form-label fs-sm">{{ larafire_t('Port') }}</label>
+                                <input type="number" name="smtp_port" id="smtp_port" class="form-control form-control-sm @error('smtp_port') is-invalid @enderror" value="{{ old('smtp_port', $smtp['port']) }}" min="1" max="65535">
+                                @error('smtp_port')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="{{ larafire_col(6) }} mb-2">
+                                <label for="smtp_encryption" class="form-label fs-sm">{{ larafire_t('Encryption') }}</label>
+                                <select name="smtp_encryption" id="smtp_encryption" class="form-control form-control-sm select">
+                                    <option value="tls" @selected(old('smtp_encryption', $smtp['encryption']) === 'tls')>{{ larafire_t('TLS (port 587)') }}</option>
+                                    <option value="ssl" @selected(old('smtp_encryption', $smtp['encryption']) === 'ssl')>{{ larafire_t('SSL (port 465)') }}</option>
+                                    <option value="none" @selected(old('smtp_encryption', $smtp['encryption']) === 'none')>{{ larafire_t('None') }}</option>
+                                </select>
+                            </div>
+                            <div class="{{ larafire_col(6) }} mb-2">
+                                <label for="smtp_username" class="form-label fs-sm">{{ larafire_t('Username') }}</label>
+                                <input type="text" name="smtp_username" id="smtp_username" class="form-control form-control-sm" value="{{ old('smtp_username', $smtp['username']) }}" autocomplete="off">
+                            </div>
+                            <div class="{{ larafire_col(12) }} mb-2">
+                                <label for="smtp_password" class="form-label fs-sm">{{ larafire_t('Password') }}</label>
+                                <input type="password" name="smtp_password" id="smtp_password" class="form-control form-control-sm" value="" autocomplete="new-password"
+                                    placeholder="{{ $smtp['password'] !== '' ? larafire_t('Saved. Leave blank to keep it.') : '' }}">
+                            </div>
+                            <div class="{{ larafire_col(6) }} mb-2">
+                                <label for="smtp_from_address" class="form-label fs-sm">{{ larafire_t('Sender address') }}</label>
+                                <input type="email" name="smtp_from_address" id="smtp_from_address" class="form-control form-control-sm @error('smtp_from_address') is-invalid @enderror" value="{{ old('smtp_from_address', $smtp['from_address']) }}" placeholder="security@example.com">
+                                @error('smtp_from_address')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="{{ larafire_col(6) }} mb-2">
+                                <label for="smtp_from_name" class="form-label fs-sm">{{ larafire_t('Sender name') }}</label>
+                                <input type="text" name="smtp_from_name" id="smtp_from_name" class="form-control form-control-sm" value="{{ old('smtp_from_name', $smtp['from_name']) }}" placeholder="{{ config('app.name') }}">
+                            </div>
+                        </div>
+                        <div class="form-text">{{ larafire_t('The password is stored encrypted with your app key.') }}</div>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                        <button type="submit" class="btn btn-sm btn-light border py-0" formaction="{{ route('admin.firewall.settings.test-mail') }}" formnovalidate>
+                            <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> {{ larafire_t('Send test email') }}
+                        </button>
+                        <span class="fs-xs text-muted">{{ larafire_t('Uses the choice above, saved or not, and sends to the recipients.') }}</span>
+                    </div>
+                </div>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        var source = document.getElementById('mail_source');
+                        var fields = document.getElementById('lf_smtp_fields');
+                        if (! source || ! fields) { return; }
+                        var sync = function () { fields.classList.toggle('d-none', source.value !== 'larafire'); };
+                        source.addEventListener('change', sync);
+                        if (window.jQuery) { window.jQuery(source).on('change', sync); }
+                        sync();
+                    });
+                </script>
             </x-form-section>
         </div>
 
@@ -328,7 +415,7 @@
                                 name="middleware[{{ $name }}][enabled]"
                                 id="mw_{{ $name }}" value="1" data-rule-toggle="{{ $name }}"
                                 {{ ($rule['enabled'] ?? false) ? 'checked' : '' }}
-                                @disabled($isPreset)>
+                                @disabled($isPreset && in_array($name, \Larafire\Support\ProtectionProfiles::MANAGED_RULES, true))>
                             <label class="form-check-label" for="mw_{{ $name }}">
                                 {{ $ruleLabels[$name] ?? strtoupper($name) }}
                             </label>
@@ -337,6 +424,9 @@
                     @endforeach
                 </div>
                 <div class="form-text mt-2">{!! larafire_t('Country and VPN are configured in the cards above and apply in every profile. Patterns remain in <code>config/firewall.php</code>; in Custom, auto-block thresholds do too.') !!}</div>
+                <div class="form-text mt-1">
+                    <a href="{{ route('admin.firewall.protection.index') }}">{{ larafire_t('Rule options, rate limits, threat feeds and security headers') }} →</a>
+                </div>
             </x-form-section>
         </div>
     </div>
@@ -393,7 +483,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         document.querySelectorAll('[data-rule-toggle]').forEach((input) => {
             const rule = input.dataset.ruleToggle;
-            if (preset) {
+            if (preset && ! (rule in preset)) {
+                input.checked = !! customRules[rule];
+                input.disabled = false;
+            } else if (preset) {
                 input.checked = !! preset[rule];
                 input.disabled = true;
             } else {

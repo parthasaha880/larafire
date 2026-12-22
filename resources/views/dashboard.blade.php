@@ -320,6 +320,10 @@
     </div>
 </div>
 
+@if (($riskyIps ?? []) !== [] || ($campaigns ?? []) !== [])
+    @include('firewall::partials.threat-insights', ['canBlock' => $canBlockCampaigns ?? false])
+@endif
+
 {{-- Firewall Health --}}
 <div class="card border-0 shadow-sm mb-4 overflow-hidden firewall-health-card">
     <div class="firewall-health-shell">

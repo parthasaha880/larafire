@@ -30,6 +30,14 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'profile' => ['required', Rule::in(ProtectionProfiles::keys())],
             'notify_mail' => ['nullable', 'boolean'],
             'notify_mail_to' => ['nullable', 'string', 'max:1000'],
+            'mail_source' => ['nullable', Rule::in(\Larafire\Support\FirewallMailer::SOURCES)],
+            'smtp_host' => ['nullable', 'string', 'max:255', 'required_if:mail_source,larafire'],
+            'smtp_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'smtp_encryption' => ['nullable', Rule::in(\Larafire\Support\FirewallMailer::ENCRYPTIONS)],
+            'smtp_username' => ['nullable', 'string', 'max:255'],
+            'smtp_password' => ['nullable', 'string', 'max:255'],
+            'smtp_from_address' => ['nullable', 'email', 'max:255', 'required_if:mail_source,larafire'],
+            'smtp_from_name' => ['nullable', 'string', 'max:100'],
             'middleware' => ['nullable', 'array'],
             'middleware.*.enabled' => ['nullable', 'boolean'],
             'country_mode' => ['nullable', Rule::in(['disabled', 'blocklist', 'allowlist'])],
@@ -87,6 +95,8 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'enabled.required' => larafire_t('Firewall enabled state is required.'),
             'profile.in' => larafire_t('Choose Basic, Standard, Advanced or Custom protection.'),
             'country_mode.in' => larafire_t('Country mode must be disabled, blocklist, or allowlist.'),
+            'smtp_host.required_if' => larafire_t('Enter the SMTP host to send with LaraFire SMTP.'),
+            'smtp_from_address.required_if' => larafire_t('Enter the sender address to send with LaraFire SMTP.'),
         ];
     }
 

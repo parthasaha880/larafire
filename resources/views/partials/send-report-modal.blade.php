@@ -1,6 +1,9 @@
 @php
     $recipients = $recipients ?? [];
     $defaultDays = $defaultDays ?? null;
+    $reportMailer = app(\Larafire\Support\FirewallMailer::class);
+    $mailReady = $reportMailer->canSend();
+    $mailLogsOnly = $mailReady && $reportMailer->onlyLogs();
 @endphp
 
 <div class="modal fade" id="firewall-send-report-modal" tabindex="-1" aria-labelledby="firewall-send-report-title" aria-hidden="true">
@@ -68,11 +71,18 @@
                             <div class="fs-sm">{{ implode(', ', $recipients) }}</div>
                         @endif
                     </div>
+
+                    <div class="mt-2 fs-xs {{ ! $mailReady ? 'text-danger' : ($mailLogsOnly ? 'text-warning-emphasis' : 'text-muted') }}">
+                        <i class="{{ larafire_icon($mailReady && ! $mailLogsOnly ? 'ph-envelope-simple' : 'ph-warning') }} me-1"></i>{{ larafire_t('Sent with') }}: {{ $reportMailer->describe() }}
+                        @if ($mailLogsOnly)
+                            <div class="mt-1">{{ larafire_t('This mailer writes to the log; nobody receives the email.') }}</div>
+                        @endif
+                    </div>
                 </div>
 
                 <div class="modal-footer border-0 px-4 pb-4 pt-0 gap-2">
                     <button type="button" class="btn btn-light border" data-bs-dismiss="modal">{{ larafire_t('Cancel') }}</button>
-                    <button type="submit" class="btn btn-primary px-4" @disabled($recipients === [])>
+                    <button type="submit" class="btn btn-primary px-4" @disabled($recipients === [] || ! $mailReady)>
                         <i class="{{ larafire_icon('ph-paper-plane-tilt') }} me-1"></i> {{ larafire_t('Send report') }}
                     </button>
                 </div>

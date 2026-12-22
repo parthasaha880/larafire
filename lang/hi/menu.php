@@ -8,6 +8,7 @@ return [
     'firewall_ip_history' => 'IP इतिहास',
     'firewall_logs' => 'हमलों के लॉग',
     'firewall_report' => 'रिपोर्ट',
+    'firewall_protection' => 'सुरक्षा',
     'firewall_settings' => 'सेटिंग्स',
     'firewall_manual' => 'मैनुअल',
 ];

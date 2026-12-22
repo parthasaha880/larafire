@@ -8,6 +8,7 @@ return [
     'firewall_ip_history' => 'ประวัติ IP',
     'firewall_logs' => 'บันทึกการโจมตี',
     'firewall_report' => 'รายงาน',
+    'firewall_protection' => 'การป้องกัน',
     'firewall_settings' => 'การตั้งค่า',
     'firewall_manual' => 'คู่มือ',
 ];

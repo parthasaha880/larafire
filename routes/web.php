@@ -22,6 +22,18 @@ Route::get('larafire/assets/echarts.min.js', function () {
     ]);
 })->name('larafire.assets.echarts');
 
+// Browser check answer (proof of work or CAPTCHA). Signed and bound to the visitor, so it needs
+// no session CSRF token; the visitor may not have a session yet.
+Route::post('larafire/challenge', [\Larafire\Http\Controllers\ChallengeController::class, 'verify'])
+    ->withoutMiddleware(array_values(array_filter([
+        \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+        class_exists(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class) ? \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class : null,
+        // Laravel 13 name.
+        class_exists(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class) ? \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class : null,
+    ])))
+    ->middleware('throttle:30,1')
+    ->name('larafire.challenge.verify');
+
 $prefix = trim((string) config('firewall.route_prefix', 'admin'), '/');
 $middleware = config('firewall.route_middleware', ['web', 'auth']);
 
@@ -48,6 +60,12 @@ Route::middleware($middleware)
 
         Route::get('settings', [FirewallSettingsController::class, 'index'])->name('settings.index');
         Route::post('settings', [FirewallSettingsController::class, 'update'])->name('settings.update');
+        Route::post('settings/test-mail', [FirewallSettingsController::class, 'testMail'])->name('settings.test-mail');
+
+        Route::get('protection', [\Larafire\Http\Controllers\FirewallProtectionController::class, 'index'])->name('protection.index');
+        Route::post('protection', [\Larafire\Http\Controllers\FirewallProtectionController::class, 'update'])->name('protection.update');
+        Route::post('protection/feeds', [\Larafire\Http\Controllers\FirewallProtectionController::class, 'updateFeeds'])->name('protection.feeds');
+        Route::post('campaigns/block', [\Larafire\Http\Controllers\FirewallProtectionController::class, 'blockCampaign'])->name('campaigns.block');
 
         Route::prefix('updates')->name('updates.')->controller(FirewallUpdateController::class)->group(function (): void {
             Route::get('status', 'status')->name('status');

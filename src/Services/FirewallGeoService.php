@@ -59,8 +59,56 @@ final class FirewallGeoService
             'is_proxy' => (bool) ($resolved['is_proxy'] ?? false),
             'is_hosting' => (bool) ($resolved['is_hosting'] ?? false),
             'isp' => $resolved['isp'] ?? null,
+            'asn' => $resolved['asn'] ?? null,
             'source' => (string) ($resolved['source'] ?? 'unknown'),
         ];
+    }
+
+    /**
+     * The cached lookup of an IP without any network call, or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function cached(?string $ip): ?array
+    {
+        if ($ip === null || $ip === '') {
+            return null;
+        }
+
+        $value = Cache::get('firewall.geo.'.md5($ip));
+
+        return is_array($value) ? $value : null;
+    }
+
+    /**
+     * The network (AS number, "AS15169") an IP belongs to; looked up again when an older
+     * cached entry has no AS number yet.
+     */
+    public function asn(?string $ip, ?Request $request = null): ?string
+    {
+        $ip ??= '';
+
+        if ($ip === '' || $this->isLocalIp($ip)) {
+            return null;
+        }
+
+        $cacheKey = 'firewall.geo.'.md5($ip);
+        $cached = Cache::get($cacheKey);
+
+        if (! is_array($cached) || ! array_key_exists('asn', $cached)) {
+            $cached = $this->resolveRemote($ip, $this->countryFromHeaders($request));
+            Cache::put($cacheKey, $cached, now()->addHours(12));
+        }
+
+        return is_string($cached['asn'] ?? null) ? $cached['asn'] : null;
+    }
+
+    /**
+     * "AS15169 Google LLC" → "AS15169".
+     */
+    public static function parseAsn(?string $value): ?string
+    {
+        return is_string($value) && preg_match('/\bAS(\d{1,10})\b/i', $value, $m) === 1 ? 'AS'.$m[1] : null;
     }
 
     private function countryFromHeaders(?Request $request): ?string
@@ -109,6 +157,7 @@ final class FirewallGeoService
             'is_proxy' => false,
             'is_hosting' => false,
             'isp' => null,
+            'asn' => null,
             'source' => $headerCountry ? 'header' : 'unknown',
         ];
     }
@@ -121,7 +170,7 @@ final class FirewallGeoService
         try {
             $response = Http::timeout(3)
                 ->get("http://ip-api.com/json/{$ip}", [
-                    'fields' => 'status,message,country,countryCode,isp,org,proxy,hosting,query',
+                    'fields' => 'status,message,country,countryCode,isp,org,as,proxy,hosting,query',
                 ]);
 
             if (! $response->successful()) {
@@ -145,6 +194,7 @@ final class FirewallGeoService
                 'is_proxy' => $isProxy || $looksLikeVpn,
                 'is_hosting' => $isHosting,
                 'isp' => $isp !== '' ? $isp : null,
+                'asn' => self::parseAsn((string) ($data['as'] ?? '')),
                 'source' => 'ip-api',
             ];
         } catch (\Throwable $e) {
@@ -197,6 +247,7 @@ final class FirewallGeoService
                 'is_proxy' => $isProxy,
                 'is_hosting' => $isHosting,
                 'isp' => $isp !== '' ? $isp : null,
+                'asn' => self::parseAsn($isp),
                 'source' => 'ipinfo',
             ];
         } catch (\Throwable $e) {

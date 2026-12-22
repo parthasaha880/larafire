@@ -204,7 +204,7 @@ If the native binary is missing, Larafire falls back to Laravel PHP middleware.
 
 - URL: `/{FIREWALL_ROUTE_PREFIX}/firewall` (default `/admin/firewall`)
 - Route names: `admin.firewall.*`
-- Top-level **Firewall** sidebar: Dashboard, Rules, IPs, Logs, Report, Settings
+- Top-level **Firewall** sidebar: Dashboard, Rules, IPs, Logs, Report, Protection, Settings
 
 ```bash
 php artisan vendor:publish --tag=larafire-views
@@ -241,14 +241,20 @@ Pick one in **Settings → Protection profile** (or `FIREWALL_PROFILE`). Setting
 |---|---|---|---|---|
 | | Essential protection | Balanced protection | Enhanced protection | Full control |
 | IP blacklist, SQLi, XSS, LFI, PHP, URL scanner, failed logins | ✓ | ✓ | ✓ | Your choice |
+| RCE, path traversal, XXE, CRLF, deserialization, file uploads, HTTP protocol, credential stuffing, risk score | ✓ | ✓ | ✓ | Your choice |
 | Bot, User-Agent, Session/cookie | — | ✓ | ✓ | Your choice |
+| SSRF, rate limiting, automation, behaviour | — | ✓ | ✓ | Your choice |
 | RFI, Referrer\*, Swear\* | — | — | ✓ | Your choice |
+| Host header, cross-site posts (CSRF), heuristic scoring | — | — | ✓ | Your choice |
+| Security headers | Safe set\*\* | Full set | Full set | Safe set\*\* |
 | Auto-block (attack detectors) | 5 hits / 5m → 15m | 3 hits / 5m → 30m | 2 hits / 10m → 1d | From config |
 | Auto-block (failed logins) | 10 / 15m → 15m | 5 / 15m → 1h | 3 / 15m → 1d | From config |
 | Risk of blocking real visitors | Very low | Low | Medium | Depends |
 | Best for | Most sites | Business sites, logged-in users | Admin panels, high-risk apps | Security admins |
 
-\* Referrer and Swear only act once you add a list. Country / VPN restrictions are configured separately and apply in every profile.
+\* Referrer and Swear only act once you add a list. Country / VPN restrictions, the browser check, ASN filtering and threat feeds are configured separately and apply in every profile.
+Rate limiting, credential stuffing, automation, behaviour, host, CSRF, heuristic and the risk score keep their own limits in every profile.
+\*\* Only nosniff, Referrer-Policy and removing server headers, until you save the Security headers card on the Protection page.
 Presets live in `Larafire\Support\ProtectionProfiles`.
 
 **Upgrading keeps your settings.** If an install already has saved Firewall settings (or a
@@ -256,6 +262,29 @@ Presets live in `Larafire\Support\ProtectionProfiles`.
 toggle and threshold behaves exactly as before. Fresh installs start on **Basic**. Choosing a preset
 never deletes saved toggles: switch back to **Custom** and they return. Only an explicit
 `FIREWALL_PROFILE` value overrides this.
+
+## Protection page
+
+**Firewall → Protection** holds the options of every check, grouped as request checks, rate limits, bots, threat
+intelligence and security headers. Each card has an on/off switch (set by the profile unless you choose Custom),
+**Block** or **Monitor only** (log and let the request through, to try a rule safely), its options and its auto-block
+limits.
+
+| Area | What it stops |
+|---|---|
+| Request checks | Command and code execution (including template injection and Log4Shell), path traversal, XXE, CRLF / header injection, unsafe deserialization, SSRF to internal addresses and cloud metadata, malicious uploads (double extensions, fake images, SVG with scripts), malformed HTTP (smuggling, huge URLs or headers), Host header spoofing, cross-site form posts, and a heuristic score for payloads no pattern knows. Values are checked after URL, HTML-entity, Unicode and base64 decoding. |
+| Rate limits | Requests per IP, with stricter limits on sign-in, password reset, codes and sign-up; credential stuffing and account enumeration. |
+| Bots | Scripts, headless browsers and fake browsers; search-engine crawlers are verified by reverse DNS. An optional browser check (built-in proof of work, Turnstile, hCaptcha or reCAPTCHA) for risky visitors, or for everyone while under attack. |
+| Threat intelligence | Public IP feeds (FireHOL level 1, Spamhaus DROP, Tor exits) refreshed nightly, ASN allow/block lists, a decaying risk score per IP that spots multi-stage attacks, and behaviour limits (404s, 401/403s, server errors). |
+| Security headers | CSP (or report-only), HSTS on HTTPS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, COOP, CORS, and removal of server headers. |
+
+The dashboard and Protection page list the riskiest IPs and **attack campaigns** (the same attack from several
+IPs); **Block all** blocks a campaign's IPs for a chosen time.
+
+```bash
+php artisan larafire:feeds            # download the threat feeds now; the scheduler runs it nightly once the Threat feed check is on
+php artisan larafire:ipblock 203.0.113.0/24    # IP lists accept CIDR ranges (IPv4 and IPv6)
+```
 
 ## Updates
 
@@ -294,6 +323,7 @@ FIREWALL_WHITELIST=
 # Behind a proxy/CDN, trust it in bootstrap/app.php: $middleware->trustProxies(at: '*');
 FIREWALL_IPINFO_TOKEN=
 FIREWALL_NOTIFY_MAIL=false
+FIREWALL_MAIL_SOURCE=auto  # auto (app mail gateway, else .env MAIL_*) | env | larafire (SMTP set in Settings)
 FIREWALL_CHANNEL_WEB=true
 FIREWALL_CHANNEL_MOBILE=true
 FIREWALL_CHANNEL_API=true

@@ -53,11 +53,21 @@ final class FirewallPatternValidator
             return false;
         }
 
+        static $known = [];
+
+        if (isset($known[$pattern])) {
+            return $known[$pattern];
+        }
+
         set_error_handler(static fn () => true);
         $result = preg_match($pattern, '');
         restore_error_handler();
 
-        return $result !== false;
+        if (count($known) > 2000) {
+            $known = [];
+        }
+
+        return $known[$pattern] = $result !== false;
     }
 
     /**

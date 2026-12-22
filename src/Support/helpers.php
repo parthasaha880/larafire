@@ -262,6 +262,7 @@ if (! function_exists('larafire_level_badge_class')) {
         return match (strtolower((string) $level)) {
             'high', 'critical' => 'badge-danger bg-danger-subtle text-danger',
             'low' => 'badge-secondary bg-secondary-subtle text-secondary',
+            'monitor' => 'badge-info bg-info-subtle text-info',
             default => 'badge-warning bg-warning-subtle text-warning',
         };
     }

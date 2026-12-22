@@ -11,6 +11,7 @@ use Larafire\Events\AttackDetected;
 use Larafire\Models\FirewallIp;
 use Larafire\Models\FirewallLog;
 use Larafire\Notifications\AttackDetectedNotification;
+use Larafire\Support\Security\IpRangeSet;
 
 final class FirewallService
 {
@@ -22,16 +23,48 @@ final class FirewallService
             return false;
         }
 
-        if (in_array($ip, $this->config->configWhitelist(), true)) {
+        $configured = $this->config->configWhitelist();
+
+        if (in_array($ip, $configured, true) || IpRangeSet::fromList(array_filter($configured, [IpRangeSet::class, 'isRange']))->contains($ip)) {
             return true;
         }
 
-        return Cache::remember("firewall.whitelist.{$ip}", 60, function () use ($ip): bool {
+        return $this->listed('whitelist', $ip, fn (): bool => Cache::remember("firewall.whitelist.{$ip}", 60, function () use ($ip): bool {
             return FirewallIp::query()
                 ->activeWhitelist()
                 ->where('ip', $ip)
-                ->exists();
+                ->exists() || $this->ranges(FirewallIp::TYPE_WHITELIST)->contains($ip);
+        }));
+    }
+
+    /**
+     * The CIDR ranges (203.0.113.0/24, 2001:db8::/32) in force on one list, cached for a minute.
+     */
+    public function ranges(string $type): IpRangeSet
+    {
+        static $memo = [];
+
+        if (isset($memo[$type]) && $memo[$type][0] > time()) {
+            return $memo[$type][1];
+        }
+
+        $entries = Cache::remember("firewall.ranges.{$type}", 60, static function () use ($type): array {
+            try {
+                return FirewallIp::query()
+                    ->where('type', $type)
+                    ->notExpired()
+                    ->where('ip', 'like', '%/%')
+                    ->pluck('ip')
+                    ->all();
+            } catch (\Throwable) {
+                return [];
+            }
         });
+
+        $set = IpRangeSet::fromList((array) $entries);
+        $memo[$type] = [time() + 5, $set];
+
+        return $set;
     }
 
     public function isBlacklisted(?string $ip): bool
@@ -40,19 +73,44 @@ final class FirewallService
             return false;
         }
 
-        return Cache::remember("firewall.blacklist.{$ip}", 60, function () use ($ip): bool {
+        return $this->listed('blacklist', $ip, fn (): bool => Cache::remember("firewall.blacklist.{$ip}", 60, function () use ($ip): bool {
             return FirewallIp::query()
                 ->activeBlacklist()
                 ->where('ip', $ip)
-                ->exists();
-        });
+                ->exists() || $this->ranges(FirewallIp::TYPE_BLACKLIST)->contains($ip);
+        }));
+    }
+
+    /** @var array<string, array{0: bool, 1: float}> in-process answers: every detector asks again */
+    private array $listedMemo = [];
+
+    private function listed(string $list, string $ip, \Closure $lookup): bool
+    {
+        $key = $list.'|'.$ip;
+        $hit = $this->listedMemo[$key] ?? null;
+
+        if ($hit !== null && microtime(true) - $hit[1] < 2.0) {
+            return $hit[0];
+        }
+
+        if (count($this->listedMemo) > 1000) {
+            $this->listedMemo = [];
+        }
+
+        $this->listedMemo[$key] = [$answer = $lookup(), microtime(true)];
+
+        return $answer;
     }
 
     public function clearIpCache(?string $ip = null): void
     {
+        $this->listedMemo = [];
+
         if ($ip !== null) {
             Cache::forget("firewall.whitelist.{$ip}");
             Cache::forget("firewall.blacklist.{$ip}");
+            Cache::forget('firewall.ranges.'.FirewallIp::TYPE_WHITELIST);
+            Cache::forget('firewall.ranges.'.FirewallIp::TYPE_BLACKLIST);
 
             return;
         }
@@ -109,23 +167,41 @@ final class FirewallService
             $input['_channel'] = $channel;
         }
 
+        // What the detector found (the matching value, the limit that was crossed, …).
+        $detail = $request->attributes->get('larafire.detail');
+        if (is_string($detail) && $detail !== '' && is_array($input)) {
+            $input['_detail'] = $detail;
+        }
+
+        // Attack payloads are often not valid UTF-8 (overlong encodings, raw bytes): JSON columns need it.
+        $input = self::validUtf8($input);
+        $headers = self::validUtf8($headers);
+
         $log = FirewallLog::query()->create([
             'ip' => $request->ip(),
             'level' => $level,
             'middleware' => $middleware,
             'channel' => $channel,
             'user_id' => $request->user()?->getAuthIdentifier(),
-            'url' => substr((string) $request->fullUrl(), 0, 2048),
+            'url' => self::validUtf8(substr((string) $request->fullUrl(), 0, 2048)),
             'method' => $request->method(),
-            'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+            'user_agent' => self::validUtf8(substr((string) $request->userAgent(), 0, 1000)),
             'request' => config('firewall.log.store_body', true) ? $input : null,
             'headers' => $headers,
             'response_code' => $this->config->blockOptions()['code'],
             ...(FirewallLog::hasCountryColumn() ? ['country_code' => $countryCode] : []),
+            ...(FirewallLog::hasFingerprintColumn() ? ['fingerprint' => CampaignAnalyzer::fingerprint($request, $middleware)] : []),
             ...$payload,
         ]);
 
         event(new AttackDetected($log));
+
+        // Every attack raises its IP's risk score (and may complete a multi-stage attack).
+        try {
+            app(ReputationService::class)->recordAttack($request, $middleware, $level);
+        } catch (\Throwable) {
+            // Scoring must never break blocking.
+        }
 
         $this->maybeNotify($log);
 
@@ -171,6 +247,39 @@ final class FirewallService
 
         $this->clearIpCache($ip);
         RateLimiter::clear($key);
+    }
+
+    /**
+     * Make a value storable as JSON: bytes that are not valid UTF-8 replaced, uploaded files described.
+     */
+    public static function validUtf8(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return mb_check_encoding($value, 'UTF-8') ? $value : mb_scrub($value, 'UTF-8');
+        }
+
+        if ($value instanceof \Symfony\Component\HttpFoundation\File\UploadedFile) {
+            return '[file '.self::validUtf8($value->getClientOriginalName()).', '.(int) $value->getSize().' bytes]';
+        }
+
+        if (is_object($value)) {
+            return match (true) {
+                $value instanceof \JsonSerializable => $value,
+                $value instanceof \Stringable => self::validUtf8((string) $value),
+                default => '['.get_class($value).']',
+            };
+        }
+
+        if (is_array($value)) {
+            $clean = [];
+            foreach ($value as $key => $item) {
+                $clean[is_string($key) ? self::validUtf8($key) : $key] = self::validUtf8($item);
+            }
+
+            return $clean;
+        }
+
+        return $value;
     }
 
     private function maybeNotify(FirewallLog $log): void

@@ -20,6 +20,7 @@
             <div class="{{ larafire_col(6) }}">
                 {!! \Larafire\Support\Form::label('ip', larafire_t('IP address').' <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}
                 {!! \Larafire\Support\Form::text('ip', old('ip'), ['class' => 'form-control form-control-sm', 'placeholder' => '203.0.113.10', 'required']) !!}
+                <div class="form-text">{{ larafire_t('One address, or a whole range such as 203.0.113.0/24.') }}</div>
             </div>
             <div class="{{ larafire_col(6) }}">
                 {!! \Larafire\Support\Form::label('type', larafire_t('Type').' <span class="text-danger">*</span>', ['class' => 'form-label fw-semibold fs-sm'], false) !!}

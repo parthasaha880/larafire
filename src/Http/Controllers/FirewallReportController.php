@@ -13,6 +13,7 @@ use Larafire\Notifications\FirewallReportNotification;
 use Larafire\Services\FirewallConfig;
 use Larafire\Services\FirewallReportService;
 use Larafire\Support\FirewallAccess;
+use Larafire\Support\FirewallMailer;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -71,10 +72,12 @@ class FirewallReportController extends Controller
                 ->with('error', larafire_t('Add at least one recipient before sending a report.'));
         }
 
-        if (config('mail.default') === 'log' && ! app()->environment('local')) {
+        $mailer = app(FirewallMailer::class);
+
+        if (! $mailer->canSend()) {
             return redirect()
                 ->back()
-                ->with('error', larafire_t('Mailer is set to "log". Configure MAIL_MAILER/SMTP in your .env before sending reports.'));
+                ->with('error', $mailer->describe());
         }
 
         $days = isset($validated['days']) ? (int) $validated['days'] : null;
@@ -99,6 +102,12 @@ class FirewallReportController extends Controller
             FirewallReportMail::FORMAT_PDF => 'PDF',
             default => 'HTML + PDF',
         };
+
+        if ($mailer->onlyLogs()) {
+            return redirect()
+                ->back()
+                ->with('success', larafire_t('Firewall report written to the mail log, not emailed: the mailer is :mailer. Choose another under Settings → Email delivery.', ['mailer' => (string) $mailer->resolve()['mailer']]));
+        }
 
         return redirect()
             ->back()

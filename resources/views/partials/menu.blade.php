@@ -106,6 +106,13 @@
 
     @if (larafire_can('Edit Firewall Settings'))
     <li>
+        <a href="{{ route('admin.firewall.protection.index') }}"
+           class="{{ $current_route === 'admin.firewall.protection.index' ? 'active' : '' }}">
+            <i class="{{ larafire_icon('ph-shield-star') }}"></i>
+            <span>{{ larafire_t('Protection') }}</span>
+        </a>
+    </li>
+    <li>
         <a href="{{ route('admin.firewall.settings.index') }}"
            class="{{ $current_route === 'admin.firewall.settings.index' ? 'active' : '' }}">
             <i class="{{ larafire_icon('ph-gear') }}"></i>

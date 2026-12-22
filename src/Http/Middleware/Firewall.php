@@ -35,7 +35,31 @@ class Firewall
         'firewall.xss' => Xss::class,
         'firewall.whitelist' => Whitelist::class,
         'firewall.login' => Login::class,
+        'firewall.rce' => Rce::class,
+        'firewall.traversal' => Traversal::class,
+        'firewall.xxe' => Xxe::class,
+        'firewall.ssrf' => Ssrf::class,
+        'firewall.crlf' => Crlf::class,
+        'firewall.deserialize' => Deserialize::class,
+        'firewall.protocol' => Protocol::class,
+        'firewall.host' => Host::class,
+        'firewall.upload' => Upload::class,
+        'firewall.csrf' => Csrf::class,
+        'firewall.rate' => Rate::class,
+        'firewall.stuffing' => Stuffing::class,
+        'firewall.automation' => Automation::class,
+        'firewall.challenge' => Challenge::class,
+        'firewall.asn' => Asn::class,
+        'firewall.threat' => Threat::class,
+        'firewall.reputation' => Reputation::class,
+        'firewall.heuristic' => Heuristic::class,
     ];
+
+    /** Detector classes by alias (for the service provider). */
+    public static function aliases(): array
+    {
+        return (new \ReflectionClass(self::class))->getDefaultProperties()['map'];
+    }
 
     public function __construct(
         private readonly FirewallConfig $config,
@@ -69,7 +93,14 @@ class Firewall
             ]);
         }
 
-        return $this->runLaravelPipeline($request, $next);
+        $response = $this->runLaravelPipeline($request, $next);
+
+        // Security headers and CORS on the app's responses.
+        try {
+            return app(\Larafire\Services\SecurityHeaders::class)->apply($request, $response);
+        } catch (\Throwable) {
+            return $response;
+        }
     }
 
     /**
@@ -80,6 +111,13 @@ class Firewall
         if ($request->attributes->get('larafire.count_traffic') === true) {
             $request->attributes->set('larafire.count_traffic', false); // once, even if attached to two groups
             app(\Larafire\Services\TrafficStats::class)->record($request);
+
+            // Behaviour over many requests: scanning, probing, fuzzing, slow requests.
+            try {
+                app(\Larafire\Services\BehaviorMonitor::class)->observe($request, $response);
+            } catch (\Throwable) {
+                // Never break the response cycle.
+            }
         }
     }
 

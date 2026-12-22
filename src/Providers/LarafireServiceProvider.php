@@ -113,6 +113,11 @@ class LarafireServiceProvider extends ServiceProvider
         $this->app->singleton(FoundationBridgeInstaller::class);
         $this->app->singleton(UiLayout::class);
         $this->app->singleton(\Larafire\Support\HostThemeDetector::class);
+        $this->app->singleton(\Larafire\Services\ThreatFeeds::class);
+        $this->app->singleton(\Larafire\Services\ReputationService::class);
+        $this->app->singleton(\Larafire\Services\CrawlerVerifier::class);
+        $this->app->singleton(\Larafire\Services\ChallengeService::class);
+        $this->app->singleton(\Larafire\Services\SecurityHeaders::class);
 
         $this->registerFormFallback();
 
@@ -135,6 +140,12 @@ class LarafireServiceProvider extends ServiceProvider
             $this->registerCommands();
 
             return;
+        }
+
+        // The browser-check pass is signed already; the app's cookie encryption must leave it readable
+        // wherever the Firewall middleware sits in the stack.
+        if (method_exists(\Illuminate\Cookie\Middleware\EncryptCookies::class, 'except')) {
+            \Illuminate\Cookie\Middleware\EncryptCookies::except([\Larafire\Services\ChallengeService::COOKIE]);
         }
 
         $this->loadMigrationsFrom($this->packagePath('database/migrations'));
@@ -176,6 +187,12 @@ class LarafireServiceProvider extends ServiceProvider
         $this->shareMenuWithInertia();
 
         Event::listen(Failed::class, FailedLoginListener::class);
+
+        // Threat feeds refresh daily when the app runs the scheduler (the command skips itself
+        // when no rule uses them).
+        $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, static function ($schedule): void {
+            $schedule->command('larafire:feeds --quiet-when-unused')->dailyAt('03:17')->withoutOverlapping()->runInBackground();
+        });
     }
 
     /**
@@ -277,6 +294,7 @@ class LarafireServiceProvider extends ServiceProvider
             \Larafire\Console\Commands\RestartCommand::class,
             \Larafire\Console\Commands\StatusCommand::class,
             \Larafire\Console\Commands\MenuCommand::class,
+            \Larafire\Console\Commands\FeedsCommand::class,
         ]);
     }
 
@@ -313,7 +331,8 @@ class LarafireServiceProvider extends ServiceProvider
         /** @var Router $router */
         $router = $this->app['router'];
 
-        foreach ($this->middlewareAliases as $alias => $class) {
+        // The detectors added later (rce, ssrf, rate, …) register from the firewall.all map.
+        foreach ($this->middlewareAliases + Firewall::aliases() as $alias => $class) {
             $router->aliasMiddleware($alias, $class);
         }
     }

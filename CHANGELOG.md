@@ -5,6 +5,29 @@ installed version, so write each entry for the people who run LaraFire.
 
 Before tagging a release, rename **Unreleased** to the version and date, e.g. `## [1.0.27] - 2026-12-14`.
 
+## Unreleased
+
+### Added
+- **Choose how LaraFire sends email.** Settings → Email notifications has a new **Send emails with** choice for reports, attack alerts and test emails:
+  - **Automatic** (default): your app's mail gateway when it has one (the mailers in Foundation's settings, for example), otherwise the app's `.env` mail settings exactly as they are (`MAIL_MAILER` log, smtp, ses, …).
+  - **The app's .env mail settings**: always `MAIL_*` from `.env`, even when the app has a gateway.
+  - **LaraFire SMTP**: LaraFire's own SMTP server (host, port, encryption, login, sender). The password is stored encrypted with your app key.
+  
+  **Send test email** tries the choice in the form before you save it. The Send report window shows what the report will be sent with, and warns when that mailer only writes to the log. `FIREWALL_MAIL_SOURCE` sets the default.
+- **Many new attack checks.** LaraFire now also stops command and code execution (including template injection and Log4Shell), path traversal, XXE, CRLF / header injection, unsafe deserialization, SSRF to internal addresses and cloud metadata, malicious file uploads, malformed HTTP requests (smuggling, huge URLs or headers), Host header spoofing and cross-site form posts. Values are checked after decoding (URL, HTML entities, Unicode, base64), so encoded attacks no longer slip through. A heuristic score catches payloads no pattern knows yet.
+- **Rate limiting and account protection.** Limits per IP, stricter on sign-in, password reset, codes and sign-up, and detection of credential stuffing and account enumeration (one IP trying many accounts or emails).
+- **Smarter bot handling.** Detects scripts, headless browsers and fake browsers. Search-engine crawlers are verified, so a fake Googlebot is blocked. An optional browser check (built-in proof of work, or Turnstile, hCaptcha, reCAPTCHA) can be shown to risky visitors instead of blocking them, or to everyone while you are under attack.
+- **Threat intelligence.** Public lists of malicious IPs (FireHOL level 1, Spamhaus DROP, Tor exits), updated nightly or with `php artisan larafire:feeds`; allow or block whole networks by ASN; a risk score per IP that grows with each attack, fades over time and spots multi-stage attacks; and limits on "not found" pages, refused requests and errors per IP, so scanners are blocked.
+- **Security headers.** CSP (or report-only), HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, COOP and CORS, and removal of headers that reveal your server. The Basic profile sends only the headers that cannot break a page until you set them up.
+- **New Protection page** (Firewall → Protection): the options of every check, **Block** or **Monitor only** per check (log and let the request through, to try a rule safely), auto-block limits, feed status and keys for the browser check. The profiles switch the new checks on in steps, as the README table shows.
+- **Riskiest IPs and attack campaigns** on the dashboard and the Protection page. A campaign is the same attack from several IPs; **Block all** blocks its IPs for the time you choose.
+- **IP ranges.** The IP lists, `larafire:ipblock` and `larafire:ipallow` accept CIDR ranges such as `203.0.113.0/24` (IPv4 and IPv6).
+- Logs show **Monitor** entries and what each check found.
+
+### Fixed
+- Requests with invalid UTF-8 or uploaded files no longer cause a server error when LaraFire logs them.
+- The firewall uses less time per request: settings and rules are read once per request instead of once per check.
+
 ## [1.0.32] - 2026-12-22
 
 ### Fixed

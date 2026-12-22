@@ -6,6 +6,10 @@ use Larafire\Support\FirewallAccess;
 
 use Larafire\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Mail\Mailable;
+use Illuminate\Validation\Rule;
+use Larafire\Support\FirewallMailer;
 use Illuminate\View\View;
 use Larafire\Http\Requests\UpdateFirewallSettingsRequest;
 use Larafire\Models\FirewallSetting;
@@ -17,6 +21,25 @@ use Larafire\Support\LarafireVersion;
 
 class FirewallSettingsController extends Controller
 {
+    /**
+     * Rules set up on the Protection page, outside the profiles.
+     *
+     * @var list<string>
+     */
+    public const PROTECTION_PAGE_RULES = ['country', 'vpn', 'challenge', 'asn', 'threat'];
+
+    /**
+     * Save some of a rule's settings, keeping the rest of what is saved for it.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function saveRule(string $name, array $values): void
+    {
+        $saved = FirewallSetting::getValue('middleware.'.$name);
+
+        FirewallSetting::putValue('middleware.'.$name, array_replace(is_array($saved) ? $saved : [], $values));
+    }
+
     public function index(FirewallConfig $config, FirewallReportService $reports, LarafireUpdateService $updates): View
     {
         abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
@@ -24,7 +47,10 @@ class FirewallSettingsController extends Controller
         $middleware = (array) config('firewall.middleware', []);
         $overrides = [];
 
-        foreach (array_keys($middleware) as $name) {
+        // Rules with their own card on the Protection page stay off this list.
+        $ruleNames = array_values(array_diff($config->ruleNames(), self::PROTECTION_PAGE_RULES));
+
+        foreach (array_merge(['country', 'vpn'], $ruleNames) as $name) {
             $overrides[$name] = $config->middleware($name);
         }
 
@@ -58,11 +84,11 @@ class FirewallSettingsController extends Controller
 
         // Per-rule state as saved for "custom" (config + DB override, without any preset applied).
         $customRules = [];
-        foreach (array_keys($middleware) as $name) {
+        foreach ($ruleNames as $name) {
             $saved = FirewallSetting::getValue('middleware.'.$name);
             $customRules[$name] = (bool) (is_array($saved) && array_key_exists('enabled', $saved)
                 ? $saved['enabled']
-                : ($middleware[$name]['enabled'] ?? false));
+                : ($middleware[$name]['enabled'] ?? \Larafire\Support\RuleDefaults::for($name)['enabled'] ?? false));
         }
 
         try {
@@ -95,6 +121,9 @@ class FirewallSettingsController extends Controller
             'customRules' => $customRules,
             'notifyMail' => $mail['enabled'],
             'notifyMailTo' => implode(', ', $mail['to']),
+            'mailDelivery' => FirewallMailer::saved(),
+            'mailer' => app(FirewallMailer::class),
+            'mailGateway' => app(FirewallMailer::class)->hostGateway(),
             'middleware' => $overrides,
             'ruleLabels' => $config->ruleLabels(),
             'channels' => $channels,
@@ -175,16 +204,14 @@ class FirewallSettingsController extends Controller
                 continue;
             }
 
-            FirewallSetting::putValue('middleware.'.$name, [
-                'enabled' => (bool) ($settings['enabled'] ?? false),
-            ]);
+            self::saveRule((string) $name, ['enabled' => (bool) ($settings['enabled'] ?? false)]);
         }
 
         $countryMode = (string) ($data['country_mode'] ?? 'disabled');
         $countryEnabled = $countryMode !== 'disabled'
             && (bool) data_get($middlewareInput, 'country.enabled', true);
 
-        FirewallSetting::putValue('middleware.country', [
+        self::saveRule('country', [
             'enabled' => $countryEnabled,
             'mode' => $countryMode,
             'block' => $this->parseCountryCodes((string) ($data['country_block'] ?? '')),
@@ -192,7 +219,7 @@ class FirewallSettingsController extends Controller
             'block_unknown' => (bool) ($data['country_block_unknown'] ?? false),
         ]);
 
-        FirewallSetting::putValue('middleware.vpn', [
+        self::saveRule('vpn', [
             'enabled' => (bool) data_get($middlewareInput, 'vpn.enabled', false),
             'block_vpn' => (bool) ($data['vpn_block_vpn'] ?? false),
             'block_proxy' => (bool) ($data['vpn_block_proxy'] ?? false),
@@ -206,6 +233,10 @@ class FirewallSettingsController extends Controller
                 explode(',', (string) ($data['notify_mail_to'] ?? ''))
             ))),
         ]);
+
+        if (array_key_exists('mail_source', $data) && $data['mail_source'] !== null) {
+            FirewallSetting::putValue('mail.delivery', $this->mailDelivery($data));
+        }
 
         $reports->saveReportSettings(! array_key_exists('schedules', $data) ? [
             // A form from before multiple schedules: its single schedule.
@@ -241,5 +272,84 @@ class FirewallSettingsController extends Controller
     {
         // Codes ("CN, RU KP") and country names ("Bangladesh"), in English or the LaraFire language.
         return \Larafire\Support\Countries::parse($raw);
+    }
+
+    /**
+     * Send a short test email with the delivery settings in the form, saved or not.
+     */
+    public function testMail(Request $request, FirewallReportService $reports): RedirectResponse
+    {
+        abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
+
+        $data = $request->validate([
+            'mail_source' => ['required', Rule::in(FirewallMailer::SOURCES)],
+            'smtp_host' => ['nullable', 'string', 'max:255'],
+            'smtp_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'smtp_encryption' => ['nullable', Rule::in(FirewallMailer::ENCRYPTIONS)],
+            'smtp_username' => ['nullable', 'string', 'max:255'],
+            'smtp_password' => ['nullable', 'string', 'max:255'],
+            'smtp_from_address' => ['nullable', 'email', 'max:255'],
+            'smtp_from_name' => ['nullable', 'string', 'max:100'],
+            'notify_mail_to' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $back = redirect()->route('admin.firewall.settings.index')->withInput($request->except('smtp_password'));
+        $invalid = [];
+        $recipients = FirewallReportService::parseEmails((string) ($data['notify_mail_to'] ?? ''), $invalid);
+        $recipients = $recipients !== [] ? $recipients : $reports->recipients();
+
+        if ($recipients === []) {
+            return $back->with('error', larafire_t('Add at least one recipient before sending a test email.'));
+        }
+
+        $mailer = new FirewallMailer($this->mailDelivery($data));
+
+        if (! $mailer->canSend()) {
+            return $back->with('error', $mailer->describe());
+        }
+
+        $mail = (new class extends Mailable {})
+            ->subject('[Firewall] Test email')
+            ->html('<p>'.e(larafire_t('This test email from LaraFire arrived, so reports and alerts can be sent with: :mailer', ['mailer' => $mailer->describe()])).'</p>')
+            ->to($recipients);
+
+        $mailer->prepare($mail);
+
+        try {
+            $mail->send(app('mail.manager'));
+        } catch (\Throwable $exception) {
+            return $back->with('error', larafire_t('Test email failed: :error', ['error' => $exception->getMessage()]));
+        }
+
+        if ($mailer->onlyLogs()) {
+            return $back->with('success', larafire_t('Test email written to the mail log, not sent: the mailer is :mailer.', ['mailer' => (string) $mailer->resolve()['mailer']]));
+        }
+
+        return $back->with('success', larafire_t('Test email sent to :recipients with :mailer.', ['recipients' => implode(', ', $recipients), 'mailer' => $mailer->describe()]));
+    }
+
+    /**
+     * Delivery settings from the form. A blank password keeps the saved one.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{source: string, smtp: array<string, mixed>}
+     */
+    private function mailDelivery(array $data): array
+    {
+        $saved = FirewallMailer::saved();
+        $password = (string) ($data['smtp_password'] ?? '');
+
+        return [
+            'source' => (string) $data['mail_source'],
+            'smtp' => [
+                'host' => trim((string) ($data['smtp_host'] ?? '')),
+                'port' => (int) ($data['smtp_port'] ?? 0) ?: 587,
+                'encryption' => (string) ($data['smtp_encryption'] ?? 'tls'),
+                'username' => trim((string) ($data['smtp_username'] ?? '')),
+                'password' => $password !== '' ? FirewallMailer::encryptPassword($password) : (string) $saved['smtp']['password'],
+                'from_address' => trim((string) ($data['smtp_from_address'] ?? '')),
+                'from_name' => trim((string) ($data['smtp_from_name'] ?? '')),
+            ],
+        ];
     }
 }

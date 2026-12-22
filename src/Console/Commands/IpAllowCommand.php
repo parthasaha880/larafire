@@ -12,7 +12,7 @@ class IpAllowCommand extends Command
     use HandlesFirewallIps;
 
     protected $signature = 'larafire:ipallow
-                            {ip : IPv4 or IPv6 address to whitelist}
+                            {ip : IPv4 or IPv6 address, or a CIDR range such as 203.0.113.0/24, to whitelist}
                             {--hours= : Whitelist for this many hours only (default: always); afterwards the IP is checked like any visitor}
                             {--reason= : Why it is trusted (shown on the IP lists page)}';
 

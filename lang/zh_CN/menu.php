@@ -8,6 +8,7 @@ return [
     'firewall_ip_history' => 'IP 历史',
     'firewall_logs' => '攻击日志',
     'firewall_report' => '报告',
+    'firewall_protection' => '防护',
     'firewall_settings' => '设置',
     'firewall_manual' => '手册',
 ];

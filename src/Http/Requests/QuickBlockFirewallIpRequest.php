@@ -19,7 +19,11 @@ class QuickBlockFirewallIpRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'ip' => ['required', 'ip', 'max:45'],
+            'ip' => ['required', 'string', 'max:45', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! \Larafire\Support\Security\IpRangeSet::isIpOrRange(trim((string) $value))) {
+                    $fail(larafire_t('Enter a valid IPv4 or IPv6 address, or a range such as 203.0.113.0/24.'));
+                }
+            }],
             'reason' => ['nullable', 'string', 'max:255'],
             'hours' => ['nullable', 'integer', 'min:1', 'max:8760'],
         ];
@@ -32,7 +36,6 @@ class QuickBlockFirewallIpRequest extends FormRequest
     {
         return [
             'ip.required' => larafire_t('An IP address is required.'),
-            'ip.ip' => larafire_t('Enter a valid IPv4 or IPv6 address.'),
         ];
     }
 }

@@ -20,7 +20,7 @@
     </div>
     <div class="{{ larafire_col(2) }}">
         {!! \Larafire\Support\Form::label('level', larafire_t('Level'), ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::select('level', ['' => larafire_t('All'), 'low' => larafire_t('Low'), 'medium' => larafire_t('Medium'), 'high' => larafire_t('High')], request('level'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::select('level', ['' => larafire_t('All'), 'low' => larafire_t('Low'), 'medium' => larafire_t('Medium'), 'high' => larafire_t('High'), 'monitor' => larafire_t('Monitor')], request('level'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
 </x-search-card>
 

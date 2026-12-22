@@ -32,7 +32,48 @@ final class ProtectionProfiles
     public const MANAGED_RULES = [
         'ip', 'sqli', 'xss', 'lfi', 'php', 'url', 'login',
         'bot', 'agent', 'session', 'rfi', 'referrer', 'swear',
+        'rce', 'traversal', 'xxe', 'crlf', 'deserialize', 'upload', 'protocol', 'stuffing', 'reputation',
+        'ssrf', 'rate', 'automation', 'behavior', 'host', 'csrf', 'heuristic',
     ];
+
+    /**
+     * Managed rules that keep their own auto-block thresholds in every preset: they count
+     * events (rate windows, failed logins, 404 floods), not attack payloads, or ban by score.
+     *
+     * @var list<string>
+     */
+    public const OWN_AUTO_BLOCK = [
+        'ip', 'protocol', 'stuffing', 'reputation', 'rate', 'automation', 'behavior', 'host', 'csrf', 'heuristic',
+    ];
+
+    /**
+     * Rule switches of every preset, built from the rules each level adds.
+     *
+     * @return array<string, bool>
+     */
+    private static function presetRules(string $profile): array
+    {
+        $levels = [
+            self::BASIC => ['ip', 'sqli', 'xss', 'lfi', 'php', 'url', 'login',
+                'rce', 'traversal', 'xxe', 'crlf', 'deserialize', 'upload', 'protocol', 'stuffing', 'reputation'],
+            self::STANDARD => ['bot', 'agent', 'session', 'ssrf', 'rate', 'automation', 'behavior'],
+            self::ADVANCED => ['rfi', 'referrer', 'swear', 'host', 'csrf', 'heuristic'],
+        ];
+
+        $on = [];
+        foreach ($levels as $level => $rules) {
+            $on = array_merge($on, $rules);
+
+            if ($level === $profile) {
+                break;
+            }
+        }
+
+        return array_combine(self::MANAGED_RULES, array_map(
+            static fn (string $rule): bool => in_array($rule, $on, true),
+            self::MANAGED_RULES,
+        ));
+    }
 
     /**
      * @return list<string>
@@ -66,12 +107,7 @@ final class ProtectionProfiles
                 'description' => larafire_t('Blocks well-known injection attacks with the lowest risk of blocking real visitors. Best starting point.'),
                 'best_for' => larafire_t('Most sites, first-time setup'),
                 'false_positive_risk' => larafire_t('Very low'),
-                'rules' => [
-                    'ip' => true, 'sqli' => true, 'xss' => true, 'lfi' => true, 'php' => true,
-                    'url' => true, 'login' => true,
-                    'bot' => false, 'agent' => false, 'session' => false,
-                    'rfi' => false, 'referrer' => false, 'swear' => false,
-                ],
+                'rules' => self::presetRules(self::BASIC),
                 'auto_block' => [
                     'default' => [5, 300, 900],
                     'url' => [20, 60, 900],
@@ -85,12 +121,7 @@ final class ProtectionProfiles
                 'description' => larafire_t('Adds bad-bot, scripted-client and cookie-tampering checks with moderate auto-blocking.'),
                 'best_for' => larafire_t('Business sites, logged-in users'),
                 'false_positive_risk' => larafire_t('Low'),
-                'rules' => [
-                    'ip' => true, 'sqli' => true, 'xss' => true, 'lfi' => true, 'php' => true,
-                    'url' => true, 'login' => true,
-                    'bot' => true, 'agent' => true, 'session' => true,
-                    'rfi' => false, 'referrer' => false, 'swear' => false,
-                ],
+                'rules' => self::presetRules(self::STANDARD),
                 'auto_block' => [
                     'default' => [3, 300, 1800],
                     'url' => [10, 60, 1800],
@@ -104,12 +135,7 @@ final class ProtectionProfiles
                 'description' => larafire_t('Every detector on, including remote-URL inputs, with strict 24-hour blocks. May need allowlists for URL fields.'),
                 'best_for' => larafire_t('Admin panels, high-risk or regulated apps'),
                 'false_positive_risk' => larafire_t('Medium'),
-                'rules' => [
-                    'ip' => true, 'sqli' => true, 'xss' => true, 'lfi' => true, 'php' => true,
-                    'url' => true, 'login' => true,
-                    'bot' => true, 'agent' => true, 'session' => true,
-                    'rfi' => true, 'referrer' => true, 'swear' => true,
-                ],
+                'rules' => self::presetRules(self::ADVANCED),
                 'auto_block' => [
                     'default' => [2, 600, 86400],
                     'url' => [5, 60, 3600],
@@ -156,7 +182,7 @@ final class ProtectionProfiles
     {
         $policy = self::get($profile)['auto_block'];
 
-        if (! is_array($policy) || $rule === 'ip' || ! in_array($rule, self::MANAGED_RULES, true)) {
+        if (! is_array($policy) || in_array($rule, self::OWN_AUTO_BLOCK, true) || ! in_array($rule, self::MANAGED_RULES, true)) {
             return null;
         }
 

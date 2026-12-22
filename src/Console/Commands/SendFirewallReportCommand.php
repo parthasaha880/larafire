@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Larafire\Notifications\FirewallReportNotification;
 use Larafire\Services\FirewallReportService;
+use Larafire\Support\FirewallMailer;
 use Throwable;
 
 class SendFirewallReportCommand extends Command
@@ -103,6 +104,15 @@ class SendFirewallReportCommand extends Command
      */
     private function deliver(FirewallReportService $reports, array $recipients, ?int $days, string $format, bool $manual): bool
     {
+        $mailer = app(FirewallMailer::class);
+
+        if (! $mailer->canSend()) {
+            $this->error('Firewall report not sent: '.$mailer->describe());
+            Log::error('Firewall report not sent: '.$mailer->describe());
+
+            return false;
+        }
+
         try {
             Notification::route('mail', $recipients)
                 ->notifyNow(new FirewallReportNotification($reports->build($days), manual: $manual, format: $format));

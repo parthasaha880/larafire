@@ -8,6 +8,7 @@ return [
     'firewall_ip_history' => 'IP 기록',
     'firewall_logs' => '공격 로그',
     'firewall_report' => '보고서',
+    'firewall_protection' => '보호',
     'firewall_settings' => '설정',
     'firewall_manual' => '매뉴얼',
 ];

@@ -21,7 +21,11 @@ class StoreFirewallIpRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'ip' => ['required', 'ip', 'max:45'],
+            'ip' => ['required', 'string', 'max:45', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! \Larafire\Support\Security\IpRangeSet::isIpOrRange(trim((string) $value))) {
+                    $fail(larafire_t('Enter a valid IPv4 or IPv6 address, or a range such as 203.0.113.0/24.'));
+                }
+            }],
             'type' => ['required', Rule::in([FirewallIp::TYPE_BLACKLIST, FirewallIp::TYPE_WHITELIST])],
             'reason' => ['nullable', 'string', 'max:255'],
             'blocked_until' => ['nullable', 'date', 'after:now'],
@@ -35,7 +39,6 @@ class StoreFirewallIpRequest extends FormRequest
     {
         return [
             'ip.required' => larafire_t('An IP address is required.'),
-            'ip.ip' => larafire_t('Enter a valid IPv4 or IPv6 address.'),
             'type.required' => larafire_t('Select blacklist or whitelist.'),
             'type.in' => larafire_t('Type must be blacklist or whitelist.'),
             'blocked_until.after' => larafire_t('The "until" date must be in the future.'),

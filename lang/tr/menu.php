@@ -8,6 +8,7 @@ return [
     'firewall_ip_history' => 'IP geçmişi',
     'firewall_logs' => 'Saldırı kayıtları',
     'firewall_report' => 'Rapor',
+    'firewall_protection' => 'Koruma',
     'firewall_settings' => 'Ayarlar',
     'firewall_manual' => 'Kılavuz',
 ];

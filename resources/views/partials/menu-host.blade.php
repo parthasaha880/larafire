@@ -18,6 +18,8 @@
             'can' => ['View Firewall Logs', 'Delete Firewall Logs']],
         ['route' => 'admin.firewall.report.show', 'match' => 'admin.firewall.report.', 'icon' => 'ph-chart-bar', 'label' => 'firewall_report',
             'can' => ['View Firewall Dashboard', 'View Firewall Logs', 'Edit Firewall Settings']],
+        ['route' => 'admin.firewall.protection.index', 'match' => 'admin.firewall.protection.', 'icon' => 'ph-shield-star', 'label' => 'firewall_protection',
+            'can' => ['Edit Firewall Settings']],
         ['route' => 'admin.firewall.settings.index', 'match' => 'admin.firewall.settings.', 'icon' => 'ph-gear', 'label' => 'firewall_settings',
             'can' => ['Edit Firewall Settings']],
         ['route' => 'admin.firewall.manual', 'match' => 'admin.firewall.manual', 'icon' => 'ph-book-open', 'label' => 'firewall_manual',

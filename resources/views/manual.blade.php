@@ -12,6 +12,7 @@
     $rulesUrl = $canRules ? route('admin.firewall.rules.index') : null;
     $ipsUrl = $canIps ? route('admin.firewall.ips.index') : null;
     $logsUrl = $canLogs ? route('admin.firewall.logs.index') : null;
+    $protectionUrl = $canSettings ? route('admin.firewall.protection.index') : null;
 
     $state = function (?bool $on): string {
         return match ($on) {
@@ -135,6 +136,7 @@
         'quick-start' => larafire_t('Quick start'),
         'profiles' => larafire_t('Protection profiles'),
         'rules' => larafire_t('Detection rules'),
+        'protection' => larafire_t('Request checks, rate limits, bots, threat feeds and security headers'),
         'custom-rules' => larafire_t('Custom rules'),
         'ip-lists' => larafire_t('IP lists & auto-block'),
         'channels' => larafire_t('Channels (web, mobile, API)'),
@@ -183,6 +185,7 @@
         ['php artisan larafire:ipblock {ip}', larafire_t('Block an IP (--hours= for a temporary block, --reason=, --force to take it off the whitelist).')],
         ['php artisan larafire:ipunblock {ip}', larafire_t('Remove an IP from the blocklist.')],
         ['php artisan larafire:ipallow {ip}', larafire_t('Whitelist an IP so it skips every rule (--hours= for a temporary whitelist, --reason=).')],
+        ['php artisan larafire:feeds', larafire_t('Download the threat feeds now (--status, --force). The scheduler runs it every night.')],
         ['php artisan larafire:topips', larafire_t('Top 20 IPs by blocked requests (--limit=, --days=).')],
         ['php artisan larafire:update', larafire_t('Check for and install updates (--check, --force, --rollback).')],
         ['php artisan firewall:send-report', larafire_t('Email the security report now (--days=, --format=html|pdf|both, --scheduled).')],
@@ -313,6 +316,14 @@
                     <p class="fs-sm mb-2">{{ larafire_t('Not a detector: a middleware you add to sensitive route groups so only allowlisted IPs can reach them.') }}</p>
                     <pre class="bg-body-tertiary border rounded p-2 mb-0 fs-xs">Route::middleware(['web', 'auth', 'firewall.whitelist'])-&gt;prefix('backoffice')-&gt;group(…);</pre>
                 </div>
+            </div>
+        </section>
+
+        {{-- 4b. Protection page --}}
+        <section id="protection" class="card mb-4 lf-manual-section">
+            <div class="card-body">
+                <h2 class="h5 fw-semibold mb-3">{{ larafire_t('Request checks, rate limits, bots, threat feeds and security headers') }}</h2>
+                <p class="mb-0">{!! larafire_t('These checks are set up on :page: command execution, path traversal, XXE, SSRF, file uploads, rate limits, credential stuffing, bots and the browser check, threat feeds, the risk score and security headers. Each one can block, or only log as Monitor so you can try it first. IP lists accept whole ranges such as 203.0.113.0/24.', ['page' => $link($protectionUrl, 'Protection')]) !!}</p>
             </div>
         </section>
 

@@ -8,6 +8,7 @@ return [
     'firewall_ip_history' => 'سجل IP',
     'firewall_logs' => 'سجلات الهجمات',
     'firewall_report' => 'التقرير',
+    'firewall_protection' => 'الحماية',
     'firewall_settings' => 'الإعدادات',
     'firewall_manual' => 'الدليل',
 ];

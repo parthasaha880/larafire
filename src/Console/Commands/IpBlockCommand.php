@@ -12,7 +12,7 @@ class IpBlockCommand extends Command
     use HandlesFirewallIps;
 
     protected $signature = 'larafire:ipblock
-                            {ip : IPv4 or IPv6 address to block}
+                            {ip : IPv4 or IPv6 address, or a CIDR range such as 203.0.113.0/24, to block}
                             {--hours= : Block for this many hours (default: permanently)}
                             {--reason= : Why it is blocked (shown on the IP lists page)}
                             {--force : Also remove the IP from the whitelist if it is on it}';

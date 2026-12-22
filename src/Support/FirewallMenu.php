@@ -32,6 +32,7 @@ final class FirewallMenu
             ['ip-history', 'IP history', 'admin.firewall.ip-history.index', 'history', ['View Firewall IPs']],
             ['logs', 'Attack logs', 'admin.firewall.logs.index', 'list', ['View Firewall Logs', 'Delete Firewall Logs']],
             ['report', 'Report', 'admin.firewall.report.show', 'chart', ['View Firewall Dashboard', 'View Firewall Logs', 'Edit Firewall Settings']],
+            ['protection', 'Protection', 'admin.firewall.protection.index', 'shield-plus', ['Edit Firewall Settings']],
             ['settings', 'Settings', 'admin.firewall.settings.index', 'gear', ['Edit Firewall Settings']],
         ];
 

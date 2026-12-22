@@ -8,6 +8,7 @@ return [
     'firewall_ip_history' => 'Histórico de IP',
     'firewall_logs' => 'Logs de ataques',
     'firewall_report' => 'Relatório',
+    'firewall_protection' => 'Proteção',
     'firewall_settings' => 'Configurações',
     'firewall_manual' => 'Manual',
 ];

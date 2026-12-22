@@ -101,6 +101,9 @@ class FirewallDashboardController extends Controller
         }
 
         return view('firewall::dashboard', [
+            'riskyIps' => app(\Larafire\Services\ReputationService::class)->top(8),
+            'campaigns' => app(\Larafire\Services\CampaignAnalyzer::class)->recent(24, 3, 5),
+            'canBlockCampaigns' => FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'),
             'update' => $update,
             'stats' => $stats,
             'health' => $health,

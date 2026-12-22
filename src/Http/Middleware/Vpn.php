@@ -16,6 +16,14 @@ class Vpn extends AbstractFirewallMiddleware
         $blockVpn = (bool) ($config['block_vpn'] ?? true);
         $blockProxy = (bool) ($config['block_proxy'] ?? true);
         $blockHosting = (bool) ($config['block_hosting'] ?? false);
+        $blockTor = (bool) ($config['block_tor'] ?? false);
+
+        // Tor exit nodes from the downloaded list (php artisan larafire:feeds): no lookup needed.
+        if ($blockTor && app(\Larafire\Services\ThreatFeeds::class)->isTor($request->ip())) {
+            $this->detail($request, 'Tor exit node');
+
+            return true;
+        }
 
         if (! $blockVpn && ! $blockProxy && ! $blockHosting) {
             return false;

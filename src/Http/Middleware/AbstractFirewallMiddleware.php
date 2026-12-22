@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Larafire\Services\FirewallConfig;
 use Larafire\Services\FirewallPatternValidator;
 use Larafire\Services\FirewallService;
+use Larafire\Support\Security\PayloadDecoder;
 use Symfony\Component\HttpFoundation\Response;
 
 abstract class AbstractFirewallMiddleware
@@ -52,14 +53,53 @@ abstract class AbstractFirewallMiddleware
             return $this->deny($request);
         }
 
+        $request->attributes->remove('larafire.detail');
+
         if ($this->attackDetected($request)) {
-            $this->firewall->log($request, $this->middleware);
-            $this->firewall->autoBlock($request, $this->middleware);
+            // Monitor mode: log what would have been blocked and let the request through.
+            if ($this->monitoring()) {
+                $this->firewall->log($request, $this->middleware, 'monitor');
+
+                return $next($request);
+            }
+
+            if ($this->shouldRecord($request)) {
+                $this->firewall->log($request, $this->middleware, $this->severity());
+                $this->firewall->autoBlock($request, $this->middleware);
+            }
 
             return $this->deny($request);
         }
 
         return $next($request);
+    }
+
+    /** Headers whose values the injection detectors inspect, besides User-Agent and Referer. */
+    protected const INSPECTED_HEADERS = ['X-Forwarded-Host', 'X-Original-URL', 'X-Rewrite-URL', 'X-Client-IP', 'True-Client-IP', 'X-Api-Version'];
+
+    protected function monitoring(): bool
+    {
+        return ($this->ruleConfig()['mode'] ?? 'block') === 'monitor';
+    }
+
+    /** Whether this detection is logged and counted (a flood can be logged once). */
+    protected function shouldRecord(Request $request): bool
+    {
+        return true;
+    }
+
+    /** Log level of a detection. */
+    protected function severity(): string
+    {
+        return 'medium';
+    }
+
+    /**
+     * Say what matched; it is stored with the attack log.
+     */
+    protected function detail(Request $request, string $detail): void
+    {
+        $request->attributes->set('larafire.detail', mb_substr($detail, 0, 300));
     }
 
     abstract protected function attackDetected(Request $request): bool;
@@ -141,7 +181,13 @@ abstract class AbstractFirewallMiddleware
         $values[] = (string) $request->header('User-Agent', '');
         $values[] = (string) $request->header('Referer', '');
 
-        return $values;
+        foreach (static::INSPECTED_HEADERS as $header) {
+            if ($request->headers->has($header)) {
+                $values[] = (string) $request->header($header, '');
+            }
+        }
+
+        return array_values(array_filter($values, static fn (string $value): bool => $value !== ''));
     }
 
     /**
@@ -155,6 +201,8 @@ abstract class AbstractFirewallMiddleware
 
         foreach ($this->inspectableValues($request) as $value) {
             if ($this->valueMatchesPatterns((string) $value, $patterns)) {
+                $this->detail($request, $this->isSecretValue($request, (string) $value) ? 'Matched in a password field' : 'Matched: '.$value);
+
                 return true;
             }
         }
@@ -169,25 +217,25 @@ abstract class AbstractFirewallMiddleware
     {
         /** @var FirewallPatternValidator $validator */
         $validator = app(FirewallPatternValidator::class);
-        $candidates = array_values(array_unique(array_filter([
-            $value,
-            $this->normalizeInspectableValue($value),
-        ], static fn (string $candidate): bool => $candidate !== '')));
+        $valid = [];
+        foreach ($patterns as $pattern) {
+            $pattern = (string) $pattern;
 
-        foreach ($candidates as $candidate) {
-            foreach ($patterns as $pattern) {
-                $pattern = (string) $pattern;
+            if ($pattern === '') {
+                continue;
+            }
 
-                if ($pattern === '') {
-                    continue;
-                }
+            if (! $validator->isValidRegex($pattern)) {
+                Log::warning("Firewall skipped invalid {$this->middleware} pattern: {$pattern}");
 
-                if (! $validator->isValidRegex($pattern)) {
-                    Log::warning("Firewall skipped invalid {$this->middleware} pattern: {$pattern}");
+                continue;
+            }
 
-                    continue;
-                }
+            $valid[] = $pattern;
+        }
 
+        foreach ($this->candidates($value) as $candidate) {
+            foreach ($valid as $pattern) {
                 if (preg_match($pattern, $candidate) === 1) {
                     return true;
                 }
@@ -198,6 +246,22 @@ abstract class AbstractFirewallMiddleware
     }
 
     /**
+     * The value as sent and decoded (URL, entities, escapes, base64), each also normalized.
+     *
+     * @return list<string>
+     */
+    protected function candidates(string $value): array
+    {
+        $candidates = [];
+        foreach (PayloadDecoder::variants($value) as $variant) {
+            $candidates[] = $variant;
+            $candidates[] = $this->normalizeInspectableValue($variant);
+        }
+
+        return array_values(array_unique(array_filter($candidates, static fn (string $candidate): bool => $candidate !== '')));
+    }
+
+    /**
      * Optional value normalization before pattern matching (e.g. strip SQL comments).
      */
     protected function normalizeInspectableValue(string $value): string
@@ -205,10 +269,31 @@ abstract class AbstractFirewallMiddleware
         return $value;
     }
 
+    /**
+     * Whether a value came from a password or secret field (never written to the log).
+     */
+    protected function isSecretValue(Request $request, string $value): bool
+    {
+        foreach ($request->all() as $key => $input) {
+            if (is_string($input) && $input === $value && preg_match('/pass|secret|token|pin|otp|cvv|card/i', (string) $key)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** HTTP status of the block response; null = the configured block code. */
+    protected function denyStatus(): ?int
+    {
+        return null;
+    }
+
     protected function deny(Request $request): Response
     {
+        $request->attributes->set('larafire.blocked', true);
         $block = $this->config->blockOptions();
-        $code = (int) ($block['code'] ?? 403);
+        $code = $this->denyStatus() ?? (int) ($block['code'] ?? 403);
         $message = 'Access denied by firewall.';
 
         if ($this->shouldRespondJson($request)) {

@@ -65,6 +65,15 @@ final class MiddlewareGroupAttacher
             }
         }
 
+        // Behaviour monitoring also needs the responses of URLs that match no route (scanners).
+        try {
+            if ($kernel !== null && method_exists($kernel, 'pushMiddleware')
+                && ! (method_exists($kernel, 'hasMiddleware') && $kernel->hasMiddleware(\Larafire\Http\Middleware\ObserveResponses::class))) {
+                $kernel->pushMiddleware(\Larafire\Http\Middleware\ObserveResponses::class);
+            }
+        } catch (Throwable) {
+        }
+
         // Run the WAF before other middleware in the same group.
         try {
             if ($kernel !== null && method_exists($kernel, 'prependToMiddlewarePriority')) {

@@ -57,8 +57,42 @@ if (preg_match("/'rule_labels' => \[(.*?)\n    \],/s", $config, $block)) {
     }
 }
 
+// Rule labels of the detectors added later (src/Support/RuleDefaults.php, labels()).
+$defaults = (string) file_get_contents($root.'/src/Support/RuleDefaults.php');
+if (preg_match('/function labels\(\).*?return \[(.*?)\];/s', $defaults, $block)) {
+    preg_match_all("/=> '((?:[^'\\\\]|\\\\.)*)'/", $block[1], $labels);
+    foreach ($labels[1] as $label) {
+        $keys[stripslashes($label)] = true;
+    }
+}
+
+// Rule descriptions, option and route names (src/Support/RuleDescriptions.php).
+$descriptions = (string) file_get_contents($root.'/src/Support/RuleDescriptions.php');
+preg_match_all("/=> '((?:[^'\\\\]|\\\\.)*)'/", $descriptions, $labels);
+foreach ($labels[1] as $label) {
+    if ($label !== '' && ! in_array($label, ['hCaptcha'], true)) {
+        $keys[stripslashes($label)] = true;
+    }
+}
+
+// Protection page fields: [type, label, help] and section titles (FirewallProtectionController::schema()).
+$protection = (string) file_get_contents($root.'/src/Http/Controllers/FirewallProtectionController.php');
+preg_match_all("/\['(?:bool|int|float|list|text|secret|routes|feeds|select:[^']*)',\s*'((?:[^'\\\\]|\\\\.)*)'(?:,\s*'((?:[^'\\\\]|\\\\.)*)')?\]/", $protection, $fields, PREG_SET_ORDER);
+foreach ($fields as $field) {
+    $keys[stripslashes($field[1])] = true;
+    if (($field[2] ?? '') !== '') {
+        $keys[stripslashes($field[2])] = true;
+    }
+}
+preg_match_all("/'title' => '((?:[^'\\\\]|\\\\.)*)'/", $protection, $titles);
+foreach ($titles[1] as $title) {
+    $keys[stripslashes($title)] = true;
+}
+
 // Texts passed to larafire_t() as variables (levels, list types, modes).
-foreach (['Critical', 'Blocklist', 'Allowlist', 'Disabled', 'n/a', 'Home', 'Create'] as $extra) {
+foreach (['Critical', 'Blocklist', 'Allowlist', 'Disabled', 'n/a', 'Home', 'Create',
+    // Field names on the log detail page.
+    'Time', 'IP', 'Rule', 'Level', 'Method', 'Response', 'User', 'URL', 'User agent', 'Finding'] as $extra) {
     $keys[$extra] = true;
 }
 
