@@ -730,10 +730,22 @@ final class LarafireUpdateService
         $this->log('Asking Composer whether v'.$to.' can be installed (dry run)…');
         $composerJson = is_file(base_path('composer.json')) ? (string) file_get_contents(base_path('composer.json')) : null;
         try {
-            $this->composer([
-                'require', LarafireVersion::PACKAGE.':'.$this->constraintFor($to),
-                '--with-all-dependencies', '--dry-run', '--no-interaction', '--no-progress', '--no-ansi',
-            ], null, false);
+            try {
+                $this->composerInstall($to, true);
+            } catch (Throwable $e) {
+                // Packages outside LaraFire's dependency tree can hold the tree back, e.g. a locked
+                // symfony/serializer that the newer symfony/http-kernel conflicts with (Composer no
+                // longer installs the locked, vulnerable http-kernel). Let Composer update those too.
+                $extra = $this->blockingPackages($this->lastOutput);
+
+                if ($extra === []) {
+                    throw $e;
+                }
+
+                $this->log('Composer also has to update '.implode(', ', $extra).' (they conflict with newer versions of packages LaraFire uses). Trying again with them…');
+                $this->patchState(['composer_with' => $extra]);
+                $this->composerInstall($to, true);
+            }
         } catch (Throwable $e) {
             throw new RuntimeException('Composer cannot install v'.$to.' in this project — '.$e->getMessage());
         } finally {
@@ -804,10 +816,7 @@ final class LarafireUpdateService
         class_exists(LarafireVersion::class);
 
         $this->patchState(['downloaded' => true]);
-        $this->composer([
-            'require', LarafireVersion::PACKAGE.':'.$this->constraintFor($to),
-            '--with-all-dependencies', '--no-interaction', '--no-progress', '--no-ansi',
-        ]);
+        $this->composerInstall($to, false);
 
         $installed = LarafireVersion::installedOnDisk();
 
@@ -1011,6 +1020,44 @@ final class LarafireUpdateService
     /**
      * @param  list<string>  $args
      */
+    /**
+     * composer require LaraFire with its dependencies; when the check found packages outside that
+     * tree that must move too ("composer_with"), set the constraint first and update them together.
+     */
+    private function composerInstall(string $to, bool $dryRun): void
+    {
+        $constraint = LarafireVersion::PACKAGE.':'.$this->constraintFor($to);
+        $flags = array_merge(['--with-all-dependencies', '--no-interaction', '--no-progress', '--no-ansi'], $dryRun ? ['--dry-run'] : []);
+        $extra = array_values(array_filter((array) ($this->state()['composer_with'] ?? []), 'is_string'));
+
+        if ($extra === []) {
+            $this->composer(array_merge(['require', $constraint], $flags), null, ! $dryRun);
+
+            return;
+        }
+
+        // A dry run changes composer.json here; the caller puts it back.
+        $this->composer(['require', $constraint, '--no-update', '--no-interaction', '--no-ansi'], null, false);
+        $this->composer(array_merge(['update', LarafireVersion::PACKAGE], $extra, $flags), null, ! $dryRun);
+    }
+
+    /**
+     * Installed packages that newer dependencies "conflict with" in Composer's problem report.
+     *
+     * @return list<string>
+     */
+    private function blockingPackages(string $output): array
+    {
+        if (preg_match_all('~\bconflicts?\s+with\s+([a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*)~i', $output, $matches) < 1) {
+            return [];
+        }
+
+        $names = array_unique(array_map('strtolower', $matches[1]));
+
+        return array_values(array_filter($names, static fn (string $name): bool => $name !== LarafireVersion::PACKAGE
+            && ! str_starts_with($name, 'ext-') && ! str_starts_with($name, 'lib-')));
+    }
+
     private function composer(array $args, ?int $timeout = null, bool $stream = true): string
     {
         return $this->run(array_merge($this->composerCommand(), $args), $timeout, $stream);

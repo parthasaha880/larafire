@@ -5,6 +5,11 @@ installed version, so write each entry for the people who run LaraFire.
 
 Before tagging a release, rename **Unreleased** to the version and date, e.g. `## [1.0.27] - 2026-12-14`.
 
+## [1.0.32] - 2026-12-22
+
+### Fixed
+- **Updates no longer stop at "Composer cannot install".** When a package outside LaraFire's dependencies holds the update back, the updater now lets Composer update it too and tries again. For example, a locked `symfony/serializer` (pulled in by Fortify passkeys) conflicts with the newer `symfony/http-kernel` that Composer installs instead of a version with security advisories.
+
 ## [1.0.31] - 2026-12-22
 
 ### Added
