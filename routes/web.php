@@ -60,6 +60,7 @@ Route::middleware($middleware)
 
         Route::get('settings', [FirewallSettingsController::class, 'index'])->name('settings.index');
         Route::post('settings', [FirewallSettingsController::class, 'update'])->name('settings.update');
+        Route::get('settings/health', [FirewallSettingsController::class, 'health'])->name('settings.health');
         Route::post('settings/test-mail', [FirewallSettingsController::class, 'testMail'])->name('settings.test-mail');
 
         Route::get('protection', [\Larafire\Http\Controllers\FirewallProtectionController::class, 'index'])->name('protection.index');

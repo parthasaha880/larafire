@@ -5,6 +5,7 @@ namespace Larafire\Http\Controllers;
 use Larafire\Support\FirewallAccess;
 
 use Larafire\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Mailable;
@@ -150,7 +151,7 @@ class FirewallSettingsController extends Controller
         ]);
     }
 
-    public function update(UpdateFirewallSettingsRequest $request, FirewallReportService $reports): RedirectResponse
+    public function update(UpdateFirewallSettingsRequest $request, FirewallReportService $reports): RedirectResponse|JsonResponse
     {
         abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
 
@@ -260,9 +261,62 @@ class FirewallSettingsController extends Controller
             ], array_values((array) ($data['schedules'] ?? []))),
         ]);
 
+        // Every worker must see the new settings at once, not when its cache expires.
+        FirewallSetting::forgetCache();
+        \Larafire\Models\FirewallRule::forgetCache();
+
+        if ($request->expectsJson()) {
+            // The save window reloads the page afterwards; the message shows there.
+            session()->flash('success', larafire_t('Firewall settings updated.'));
+
+            return response()->json(['saved' => true, 'health' => route('admin.firewall.settings.health')]);
+        }
+
         return redirect()
             ->route('admin.firewall.settings.index')
             ->with('success', larafire_t('Firewall settings updated.'));
+    }
+
+    /**
+     * Fresh read of the saved settings, for the save window's last step: answers only once
+     * LaraFire runs again with the new values (a new request, so nothing stale in memory).
+     */
+    public function health(Request $request, FirewallConfig $config): JsonResponse
+    {
+        abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
+
+        // Keep the "settings updated" message for the page the save window reloads.
+        if ($request->hasSession()) {
+            $request->session()->reflash();
+        }
+
+        $checks = [];
+        foreach ($config->ruleNames() as $name) {
+            try {
+                $checks[$name] = $config->middlewareEnabled($name);
+            } catch (\Throwable) {
+                $checks[$name] = false;
+            }
+        }
+
+        $cacheOk = true;
+        try {
+            $key = 'larafire:health:'.bin2hex(random_bytes(4));
+            \Illuminate\Support\Facades\Cache::put($key, 1, 10);
+            $cacheOk = \Illuminate\Support\Facades\Cache::pull($key) === 1;
+        } catch (\Throwable) {
+            $cacheOk = false;
+        }
+
+        $profile = $config->profile();
+
+        return response()->json([
+            'online' => $cacheOk,
+            'enabled' => $config->enabled(),
+            'profile' => ProtectionProfiles::all()[$profile]['label'] ?? ucfirst($profile),
+            'checks' => count(array_filter($checks)),
+            'version' => LarafireVersion::current(),
+        ]);
     }
 
     /**

@@ -23,7 +23,7 @@
     </div>
 @endif
 
-<form action="{{ route('admin.firewall.settings.update') }}" method="POST">
+<form action="{{ route('admin.firewall.settings.update') }}" method="POST" id="lf-settings-form" data-after="{{ route('admin.firewall.settings.index') }}">
     @csrf
 
     <x-form-section :title="larafire_t('Language')" :icon="larafire_icon('ph-translate')">
@@ -443,6 +443,8 @@
 </div>
 
 @include('firewall::settings._country-picker')
+
+@include('firewall::settings._save-modal')
 
 @include('firewall::partials.send-report-modal', [
     'recipients' => $reportRecipients ?? [],
