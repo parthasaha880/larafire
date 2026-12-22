@@ -13,9 +13,13 @@ use Larafire\Support\StarterKitMenu;
  */
 final class MenuCommand extends Command
 {
+    use Concerns\BuildsAssets;
+
     protected $signature = 'larafire:menu
                             {--install : Add Firewall to the starter-kit sidebar (Vue, React or Livewire Flux)}
-                            {--remove : Take that Firewall entry out again}';
+                            {--remove : Take that Firewall entry out again}
+                            {--build : Rebuild the app assets afterwards without asking}
+                            {--no-build : Do not rebuild the app assets}';
 
     protected $description = 'Show how to add LaraFire to this app\'s own menu';
 
@@ -89,7 +93,7 @@ final class MenuCommand extends Command
         };
 
         if (in_array($result, ['added', 'removed'], true) && StarterKitMenu::needsBuild($kit['kind'])) {
-            $this->line('  Rebuild your assets to see it: <options=bold>npm run build</> (or keep <options=bold>npm run dev</> running).');
+            $this->rebuildAssets($this->option('no-build') ? false : ($this->option('build') ? true : null));
         }
 
         if ($result === 'added') {

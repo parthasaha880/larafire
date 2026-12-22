@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\Route;
 
 class InstallCommand extends Command
 {
+    use Concerns\BuildsAssets;
+
     protected $signature = 'larafire:install
                             {--custom : Ask for runtime, frontend and languages instead of using Auto defaults}
                             {--mode= : auto (default, no questions) | custom (same as --custom)}
@@ -839,10 +841,14 @@ MD;
 
         $result = \Larafire\Support\StarterKitMenu::install();
         $this->components->twoColumnDetail('Sidebar Firewall entry', match ($result) {
-            'added' => 'added to '.$file.(\Larafire\Support\StarterKitMenu::needsBuild($kit['kind']) ? ' (run npm run build)' : ''),
+            'added' => 'added to '.$file,
             'manual' => '<fg=yellow>could not patch '.$file.'</> (see php artisan larafire:menu)',
             default => $result,
         });
+
+        if ($result === 'added' && \Larafire\Support\StarterKitMenu::needsBuild($kit['kind'])) {
+            $this->rebuildAssets();
+        }
     }
 
     /**

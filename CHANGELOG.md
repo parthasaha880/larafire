@@ -23,6 +23,7 @@ Before tagging a release, rename **Unreleased** to the version and date, e.g. `#
 - **Riskiest IPs and attack campaigns** on the dashboard and the Protection page. A campaign is the same attack from several IPs; **Block all** blocks its IPs for the time you choose.
 - **IP ranges.** The IP lists, `larafire:ipblock` and `larafire:ipallow` accept CIDR ranges such as `203.0.113.0/24` (IPv4 and IPv6).
 - Logs show **Monitor** entries and what each check found.
+- **Firewall in the sidebar with one command.** `larafire:menu --install` (and `larafire:install`) now offer to rebuild your assets themselves, with your package manager (npm, pnpm, yarn or bun). They show whether your build uses Rust tools (Vite+, Rolldown, Tailwind CSS 4, Lightning CSS). If those cannot start their thread pool on your machine, the build runs again with one thread automatically, so you never need to type `RAYON_NUM_THREADS=1`, which does not work in PowerShell or cmd anyway. `--build` builds without asking and `--no-build` skips it.
 - **Saving Settings shows its progress.** A window lists each step (checking, saving, refreshing caches, loading the new rules) with a progress meter, and finishes only when LaraFire answers again with the new settings: profile, number of checks on, and version. Mistakes in the form are listed in the window, and nothing is lost.
 
 ### Fixed

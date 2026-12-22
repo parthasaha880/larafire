@@ -146,7 +146,7 @@ class UninstallCommand extends Command
         if ($kit !== null && \Larafire\Support\StarterKitMenu::remove() === 'removed') {
             $this->components->twoColumnDetail('Sidebar Firewall entry', 'removed from '.\Larafire\Support\StarterKitMenu::relative($kit['file']));
             if (\Larafire\Support\StarterKitMenu::needsBuild($kit['kind'])) {
-                $steps[] = 'npm run build (the sidebar changed)';
+                $steps[] = (new \Larafire\Support\AssetBuilder)->command().' (the sidebar changed)';
             }
         }
 
