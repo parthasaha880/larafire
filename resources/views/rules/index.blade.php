@@ -8,6 +8,7 @@
 @php
     $activePct = $stats['total'] > 0 ? (int) round(($stats['enabled'] / $stats['total']) * 100) : 0;
     $groupIcons = [
+        'custom' => 'ph-sliders-horizontal',
         'ip' => 'ph-globe-hemisphere-west',
         'agent' => 'ph-device-mobile',
         'bot' => 'ph-robot',
@@ -47,6 +48,21 @@
                 </button>
             </form>
         @endcan
+        @can('View Firewall Rules')
+            <a href="{{ route('admin.firewall.rules.export', array_filter(['group' => request('group')])) }}" class="btn btn-sm btn-light">
+                <i class="{{ larafire_icon('ph-download-simple') }}"></i>{{ larafire_t('Export') }}
+            </a>
+        @endcan
+        @can('Create Firewall Rule')
+            <button type="button" class="btn btn-sm btn-light" onclick="document.getElementById('lf-rule-import').classList.toggle('d-none')">
+                <i class="{{ larafire_icon('ph-upload-simple') }}"></i>{{ larafire_t('Import') }}
+            </button>
+        @endcan
+        @if ($crs)
+            <button type="button" class="btn btn-sm btn-light" onclick="document.getElementById('lf-rule-sources').classList.toggle('d-none')">
+                <i class="{{ larafire_icon('ph-shield-star') }}"></i>{{ larafire_t('Core Rule Set') }}
+            </button>
+        @endif
         @can('Create Firewall Rule')
             <a href="{{ route('admin.firewall.rules.create') }}" class="btn btn-sm btn-primary">
                 <i class="{{ larafire_icon('ph-plus') }}"></i>{{ larafire_t('Add rule') }}
@@ -54,6 +70,35 @@
         @endcan
     </x-slot>
 </x-firewall::brand-header>
+
+@if ($errors->has('file'))
+    <div class="alert alert-danger">{{ $errors->first('file') }}</div>
+@endif
+
+@can('Create Firewall Rule')
+<div class="card mb-4 d-none" id="lf-rule-import">
+    <div class="card-body">
+        <form method="POST" action="{{ route('admin.firewall.rules.import') }}" enctype="multipart/form-data" class="d-flex flex-wrap align-items-end gap-3">
+            @csrf
+            <div>
+                <label class="form-label fw-semibold fs-sm" for="lf_import_file">{{ larafire_t('Rules file (JSON from Export)') }}</label>
+                <input type="file" name="file" id="lf_import_file" accept=".json,application/json" class="form-control form-control-sm" required>
+            </div>
+            <div class="form-check mb-1">
+                <input type="hidden" name="enable" value="0">
+                <input class="form-check-input" type="checkbox" name="enable" value="1" id="lf_import_enable" checked>
+                <label class="form-check-label fs-sm" for="lf_import_enable">{{ larafire_t('Turn imported rules on') }}</label>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="{{ larafire_icon('ph-upload-simple') }} me-1"></i>{{ larafire_t('Import rules') }}</button>
+            <div class="form-text w-100 mb-0">{{ larafire_t('Rules that already exist are skipped; invalid ones are left out. Every import is in the audit log.') }}</div>
+        </form>
+    </div>
+</div>
+@endcan
+
+@if ($crs)
+    @include('firewall::rules._sources')
+@endif
 
 <div class="card mb-4">
     <div class="card-header">
@@ -165,6 +210,16 @@
                         <i class="{{ larafire_icon('ph-x') }}"></i> {{ larafire_t('Clear') }}
                     </a>
                 @endif
+                @can('Edit Firewall Rule')
+                    @foreach ([1 => ['ph-toggle-right', request()->filled('group') ? 'Turn group on' : 'Turn all on'], 0 => ['ph-toggle-left', request()->filled('group') ? 'Turn group off' : 'Turn all off']] as $lfOn => [$lfIcon, $lfText])
+                        <form method="POST" action="{{ route('admin.firewall.rules.bulk') }}" class="d-inline m-0" onsubmit="return confirm(@js(larafire_t('Change every rule in this view?')))">
+                            @csrf
+                            <input type="hidden" name="group" value="{{ request('group') }}">
+                            <input type="hidden" name="enabled" value="{{ $lfOn }}">
+                            <button type="submit" class="btn btn-sm btn-light border"><i class="{{ larafire_icon($lfIcon) }}"></i> {{ larafire_t($lfText) }}</button>
+                        </form>
+                    @endforeach
+                @endcan
             </div>
             <div class="card-body">
                 <div class="{{ larafire_grid() }}">
@@ -256,17 +311,21 @@
         {!! \Larafire\Support\Form::label('search', larafire_t('Search'), ['class' => 'form-label fs-sm']) !!}
         {!! \Larafire\Support\Form::text('search', request('search'), ['class' => 'form-control form-control-sm', 'placeholder' => larafire_t('Name or pattern…')]) !!}
     </div>
-    <div class="{{ larafire_col(3) }}">
+    <div class="{{ larafire_col(2) }}">
         {!! \Larafire\Support\Form::label('group', larafire_t('Group'), ['class' => 'form-label fs-sm']) !!}
         {!! \Larafire\Support\Form::select('group', ['' => larafire_t('All')] + $ruleLabels, request('group'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
         {!! \Larafire\Support\Form::label('action', larafire_t('Action'), ['class' => 'form-label fs-sm']) !!}
-        {!! \Larafire\Support\Form::select('action', ['' => larafire_t('All'), 'block' => larafire_t('Block'), 'allow' => larafire_t('Allow')], request('action'), ['class' => 'form-control form-control-sm select']) !!}
+        {!! \Larafire\Support\Form::select('action', ['' => larafire_t('All')] + $actionLabels, request('action'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
     <div class="{{ larafire_col(2) }}">
         {!! \Larafire\Support\Form::label('enabled', larafire_t('Status'), ['class' => 'form-label fs-sm']) !!}
         {!! \Larafire\Support\Form::select('enabled', ['' => larafire_t('All'), '1' => larafire_t('Enabled'), '0' => larafire_t('Disabled')], request('enabled'), ['class' => 'form-control form-control-sm select']) !!}
+    </div>
+    <div class="{{ larafire_col(2) }}">
+        {!! \Larafire\Support\Form::label('source', larafire_t('Source'), ['class' => 'form-label fs-sm']) !!}
+        {!! \Larafire\Support\Form::select('source', ['' => larafire_t('All'), 'own' => larafire_t('Your rules'), 'crs' => 'OWASP CRS', 'feed' => larafire_t('Rule feed')], request('source'), ['class' => 'form-control form-control-sm select']) !!}
     </div>
 </x-search-card>
 
@@ -303,6 +362,7 @@
             <th>{{ larafire_t('Match') }}</th>
             <th>{{ larafire_t('Pattern') }}</th>
             <th>{{ larafire_t('Channels') }}</th>
+            <th><a href="{{ request()->fullUrlWithQuery(['sort' => request('sort') === 'hits' ? null : 'hits', 'page' => null]) }}" class="text-reset text-decoration-none">{{ larafire_t('Hits') }}@if (request('sort') === 'hits') ↓@endif</a></th>
             <th>{{ larafire_t('Status') }}</th>
             <th class="text-end">{{ larafire_t('Actions') }}</th>
         </tr>
@@ -326,14 +386,18 @@
                     @endif
                 </td>
                 <td>
-                    @if ($rule->action === 'allow')
-                        <span class="badge bg-success-subtle text-success border border-success-subtle">{{ larafire_t('Allow') }}</span>
-                    @else
-                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ larafire_t('Block') }}</span>
+                    @php
+                        $lfTone = match ($rule->action) {
+                            'allow' => 'success', 'log' => 'secondary', 'challenge', 'captcha' => 'info', 'rate_limit' => 'warning', default => 'danger',
+                        };
+                    @endphp
+                    <span class="badge bg-{{ $lfTone }}-subtle text-{{ $lfTone }} border border-{{ $lfTone }}-subtle">{{ $actionLabels[$rule->action] ?? ucfirst((string) $rule->action) }}</span>
+                    @if ($rule->severity)
+                        <div class="small text-muted mt-1">{{ larafire_t(ucfirst((string) $rule->severity)) }}</div>
                     @endif
                 </td>
                 <td>
-                    <span class="badge bg-secondary-subtle text-secondary border">{{ $rule->match_type }}</span>
+                    <span class="badge bg-secondary-subtle text-secondary border">{{ $rule->match_type === 'conditions' ? larafire_t('Conditions') : $rule->match_type }}</span>
                 </td>
                 <td>
                     <code class="small">{{ \Illuminate\Support\Str::limit($rule->pattern, 56) }}</code>
@@ -347,8 +411,23 @@
                         <span class="badge bg-secondary-subtle text-secondary border">{{ larafire_t('All') }}</span>
                     @endif
                 </td>
+                <td class="small text-nowrap">
+                    {{ locale_number((int) ($rule->hits ?? 0)) }}
+                    @if ($rule->last_hit_at)
+                        <div class="text-muted" title="{{ $rule->last_hit_at->format('Y-m-d H:i:s') }}">{{ $rule->last_hit_at->diffForHumans() }}</div>
+                    @endif
+                </td>
                 <td class="firewall-rule-status">
                     <x-status-badge :active="(bool) $rule->is_enabled" />
+                    @if ($rule->starts_at || $rule->expires_at)
+                        @php $lfState = $rule->scheduleState(); @endphp
+                        <div class="mt-1">
+                            <span @class(['badge border', 'bg-warning-subtle text-warning border-warning-subtle' => $lfState === 'scheduled', 'bg-secondary-subtle text-secondary' => $lfState === 'expired', 'bg-info-subtle text-info border-info-subtle' => $lfState === 'active'])
+                                title="{{ trim(($rule->starts_at ? larafire_t('From').' '.$rule->starts_at->format('Y-m-d H:i') : '').' '.($rule->expires_at ? larafire_t('Until').' '.$rule->expires_at->format('Y-m-d H:i') : '')) }}">
+                                {{ match ($lfState) { 'scheduled' => larafire_t('Scheduled'), 'expired' => larafire_t('Expired'), default => $rule->expires_at ? larafire_t('Until :date', ['date' => $rule->expires_at->format('M j, H:i')]) : larafire_t('Active') } }}
+                            </span>
+                        </div>
+                    @endif
                 </td>
                 <td class="text-end">
                     <x-dropdown-menu>

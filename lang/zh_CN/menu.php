@@ -10,5 +10,6 @@ return [
     'firewall_report' => '报告',
     'firewall_protection' => '防护',
     'firewall_settings' => '设置',
+    'firewall_audit' => '审计日志',
     'firewall_manual' => '手册',
 ];

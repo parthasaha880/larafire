@@ -29,10 +29,8 @@ class RouteServiceProvider extends ServiceProvider
             return;
         }
 
-        Route::middleware('api')
-            ->prefix('api')
-            ->name('api.')
-            ->group($api);
+        // The routes set their own prefix (firewall.api.prefix) and token check.
+        Route::middleware('api')->group($api);
     }
 
     protected function packagePath(string $path = ''): string

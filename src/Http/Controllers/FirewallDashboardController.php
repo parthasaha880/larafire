@@ -100,7 +100,17 @@ class FirewallDashboardController extends Controller
             $update = ['available' => false, 'current' => LarafireVersion::current()];
         }
 
+        $engine = \Larafire\Support\FirewallSchema::ready();
+
         return view('firewall::dashboard', [
+            'lockdown' => $config->lockdown(),
+            'canLockdown' => FirewallAccess::checkAny(auth()->user(), ['Use Firewall Lockdown', 'Edit Firewall Settings']),
+            'performance' => app(\Larafire\Services\PerformanceStats::class)->forDay(),
+            'failMode' => $config->failMode(),
+            'attacksToday' => FirewallLog::query()->where('created_at', '>=', now()->startOfDay())->where('level', '!=', 'monitor')->count(),
+            'openIncidents' => $engine ? FirewallLog::query()->where('level', '!=', 'monitor')->where(fn ($q) => $q->whereNull('status')->orWhere('status', 'open'))->where('created_at', '>=', now()->subDays(7))->count() : null,
+            'investigating' => $engine ? FirewallLog::query()->where('status', 'investigating')->count() : null,
+            'topRules' => $engine ? \Larafire\Models\FirewallRule::query()->where('hits', '>', 0)->orderByDesc('hits')->limit(6)->get(['id', 'group', 'name', 'action', 'hits', 'last_hit_at']) : collect(),
             'riskyIps' => app(\Larafire\Services\ReputationService::class)->top(8),
             'campaigns' => app(\Larafire\Services\CampaignAnalyzer::class)->recent(24, 3, 5),
             'canBlockCampaigns' => FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'),

@@ -10,6 +10,10 @@
     :subtitle="larafire_t('Master switch, geo/VPN restrictions, notifications, and per-rule toggles')"
     icon="ph ph-gear" />
 
+@if (\Larafire\Support\Tenancy::current() !== null)
+    <div class="alert alert-info small">{{ larafire_t('These settings are shared by every tenant. You can view them here; the central admin changes them.') }}</div>
+@endif
+
 @if (session('success'))
     <div class="alert alert-success alert-dismissible fade show" role="alert">
         {{ session('success') }}
@@ -431,12 +435,23 @@
         </div>
     </div>
 
+    <div class="{{ larafire_grid() }}">
+        <div class="{{ larafire_col(6) }}">
+            @include('firewall::settings._alerts')
+        </div>
+        <div class="{{ larafire_col(6) }}">
+            @include('firewall::settings._reliability')
+        </div>
+    </div>
+
     <div class="d-flex justify-content-end mt-2">
         <x-primary-button class="px-5">
             <i class="{{ larafire_icon('ph-floppy-disk') }} me-1"></i> {{ larafire_t('Save settings') }}
         </x-primary-button>
     </div>
 </form>
+
+@include('firewall::settings._backup')
 
 <div class="mt-4">
     @include('firewall::settings._updates')

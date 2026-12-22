@@ -10,5 +10,6 @@ return [
     'firewall_report' => '보고서',
     'firewall_protection' => '보호',
     'firewall_settings' => '설정',
+    'firewall_audit' => '감사 로그',
     'firewall_manual' => '매뉴얼',
 ];

@@ -40,6 +40,33 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'smtp_from_name' => ['nullable', 'string', 'max:100'],
             'middleware' => ['nullable', 'array'],
             'middleware.*.enabled' => ['nullable', 'boolean'],
+            'fail_mode' => ['nullable', Rule::in(['open', 'closed'])],
+            'log_retention_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'proxies' => ['nullable', 'array'],
+            'proxies.mode' => ['nullable', Rule::in(\Larafire\Services\TrustedProxies::MODES)],
+            'proxies.header' => ['nullable', Rule::in(\Larafire\Services\TrustedProxies::HEADERS)],
+            'proxies.list' => ['nullable', 'string', 'max:5000', function (string $attribute, mixed $value, \Closure $fail): void {
+                foreach (preg_split('/[\s,]+/', (string) $value) ?: [] as $item) {
+                    if (trim($item) !== '' && ! \Larafire\Support\Security\IpRangeSet::isIpOrRange(trim($item))) {
+                        $fail(larafire_t(':value is not an IP address or range.', ['value' => trim($item)]));
+
+                        return;
+                    }
+                }
+            }],
+            'alerts' => ['nullable', 'array'],
+            'alerts.min_level' => ['nullable', Rule::in(['low', 'medium', 'high'])],
+            'alerts.throttle_minutes' => ['nullable', 'integer', 'min:0', 'max:1440'],
+            'alerts.max_per_hour' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'alerts.delivery' => ['nullable', Rule::in(\Larafire\Services\AlertDispatcher::DELIVERY)],
+            'alerts.events' => ['nullable', 'array'],
+            'alerts.events.*' => ['nullable', 'boolean'],
+            'alerts.channels' => ['nullable', 'array'],
+            'alerts.channels.*.enabled' => ['nullable', 'boolean'],
+            'alerts.channels.*.url' => ['nullable', 'string', 'max:1000', 'regex:~^https?://~i'],
+            'alerts.channels.*.token' => ['nullable', 'string', 'max:200'],
+            'alerts.channels.*.chat_id' => ['nullable', 'string', 'max:100'],
+            'alerts.channels.*.secret' => ['nullable', 'string', 'max:200'],
             'country_mode' => ['nullable', Rule::in(['disabled', 'blocklist', 'allowlist'])],
             'country_block' => ['nullable', 'string', 'max:1000'],
             'country_allow' => ['nullable', 'string', 'max:1000'],

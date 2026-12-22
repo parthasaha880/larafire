@@ -43,6 +43,11 @@ abstract class AbstractFirewallMiddleware
             return $next($request);
         }
 
+        // Route::...->withoutFirewall([...]) or an Allow rule that skips this check.
+        if (\Larafire\Support\FirewallSkips::skips($request, $this->middleware)) {
+            return $next($request);
+        }
+
         if ($this->firewall->isWhitelisted($request->ip())) {
             return $next($request);
         }
@@ -54,6 +59,7 @@ abstract class AbstractFirewallMiddleware
         }
 
         $request->attributes->remove('larafire.detail');
+        $request->attributes->remove('larafire.rule_id');
 
         if ($this->attackDetected($request)) {
             // Monitor mode: log what would have been blocked and let the request through.
@@ -79,6 +85,11 @@ abstract class AbstractFirewallMiddleware
 
     protected function monitoring(): bool
     {
+        // During an emergency lockdown every check blocks, also those set to Monitor only.
+        if ($this->config->lockdownActive()) {
+            return false;
+        }
+
         return ($this->ruleConfig()['mode'] ?? 'block') === 'monitor';
     }
 
@@ -166,7 +177,10 @@ abstract class AbstractFirewallMiddleware
      */
     protected function inspectableValues(Request $request): array
     {
-        $except = (array) ($this->ruleConfig()['except_inputs'] ?? []);
+        $except = array_merge(
+            (array) ($this->ruleConfig()['except_inputs'] ?? []),
+            \Larafire\Support\FirewallSkips::exceptInputs($request, $this->middleware),
+        );
         $values = [];
 
         foreach ($request->all() as $key => $value) {
@@ -203,6 +217,12 @@ abstract class AbstractFirewallMiddleware
             if ($this->valueMatchesPatterns((string) $value, $patterns)) {
                 $this->detail($request, $this->isSecretValue($request, (string) $value) ? 'Matched in a password field' : 'Matched: '.$value);
 
+                // The database rule behind the pattern, if it came from one.
+                $ruleId = $this->ruleConfig()['pattern_rules'][$this->matchedPattern] ?? null;
+                if (is_int($ruleId)) {
+                    $request->attributes->set('larafire.rule_id', $ruleId);
+                }
+
                 return true;
             }
         }
@@ -237,6 +257,8 @@ abstract class AbstractFirewallMiddleware
         foreach ($this->candidates($value) as $candidate) {
             foreach ($valid as $pattern) {
                 if (preg_match($pattern, $candidate) === 1) {
+                    $this->matchedPattern = $pattern;
+
                     return true;
                 }
             }
@@ -244,6 +266,9 @@ abstract class AbstractFirewallMiddleware
 
         return false;
     }
+
+    /** The last pattern that matched (see valueMatchesPatterns). */
+    protected ?string $matchedPattern = null;
 
     /**
      * The value as sent and decoded (URL, entities, escapes, base64), each also normalized.

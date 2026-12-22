@@ -23,4 +23,7 @@ return [
     ['module_name' => 'Firewall', 'name' => 'Delete Firewall Rule'],
     ['module_name' => 'Firewall', 'name' => 'Generate Firewall Rules'],
     ['module_name' => 'Firewall', 'name' => 'Edit Firewall Settings'],
+    ['module_name' => 'Firewall', 'name' => 'Manage Firewall Incidents'],
+    ['module_name' => 'Firewall', 'name' => 'View Firewall Audit Log'],
+    ['module_name' => 'Firewall', 'name' => 'Use Firewall Lockdown'],
 ];

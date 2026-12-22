@@ -16,7 +16,7 @@ final class RuleDefaults
      * @var list<string>
      */
     public const ORDER = [
-        'ip', 'threat', 'asn', 'country', 'vpn', 'reputation', 'protocol', 'host', 'rate',
+        'ip', 'custom', 'threat', 'asn', 'country', 'vpn', 'reputation', 'protocol', 'host', 'rate',
         'agent', 'bot', 'automation', 'challenge', 'csrf', 'upload', 'lfi', 'traversal', 'php',
         'rce', 'referrer', 'rfi', 'ssrf', 'session', 'sqli', 'swear', 'url', 'xss', 'xxe',
         'crlf', 'deserialize', 'stuffing', 'heuristic',
@@ -30,7 +30,7 @@ final class RuleDefaults
     public const ADDED = [
         'threat', 'asn', 'reputation', 'protocol', 'host', 'rate', 'automation', 'challenge',
         'csrf', 'upload', 'traversal', 'rce', 'ssrf', 'xxe', 'crlf', 'deserialize', 'stuffing',
-        'heuristic', 'behavior', 'headers',
+        'heuristic', 'behavior', 'headers', 'custom',
     ];
 
     /**
@@ -39,6 +39,7 @@ final class RuleDefaults
     public static function labels(): array
     {
         return [
+            'custom' => 'Custom rules (Your Own Conditions)',
             'rce' => 'RCE (Command / Code Execution)',
             'traversal' => 'Traversal (Directory / Path Traversal)',
             'xxe' => 'XXE (XML External Entity)',
@@ -89,6 +90,14 @@ final class RuleDefaults
         $ban = static fn (int $attempts, int $window, int $period): array => ['attempts' => $attempts, 'frequency' => $window, 'period' => $period];
 
         return [
+            // The admin's own rules (Rules page, group Custom). Off-by-default auto-block: a Block
+            // rule already refuses; use the Temporary ban action to ban.
+            'custom' => [
+                'enabled' => true,
+                'mode' => 'block',
+                'methods' => ['*'],
+                'auto_block' => $ban(0, 300, 1800),
+            ],
             'rce' => [
                 'enabled' => true,
                 'mode' => 'block',

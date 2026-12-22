@@ -10,5 +10,6 @@ return [
     'firewall_report' => 'Rapor',
     'firewall_protection' => 'Koruma',
     'firewall_settings' => 'Ayarlar',
+    'firewall_audit' => 'Denetim kaydı',
     'firewall_manual' => 'Kılavuz',
 ];

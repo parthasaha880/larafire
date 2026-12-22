@@ -118,6 +118,12 @@ class LarafireServiceProvider extends ServiceProvider
         $this->app->singleton(\Larafire\Services\CrawlerVerifier::class);
         $this->app->singleton(\Larafire\Services\ChallengeService::class);
         $this->app->singleton(\Larafire\Services\SecurityHeaders::class);
+        $this->app->singleton(\Larafire\Services\AlertDispatcher::class);
+        $this->app->singleton(\Larafire\Services\PerformanceStats::class);
+        $this->app->singleton(\Larafire\Services\TrustedProxies::class);
+
+        // Route::...->withoutFirewall() / ->withoutFirewallInputs() for the app's route files.
+        \Larafire\Support\FirewallSkips::registerMacros();
 
         $this->registerFormFallback();
 
@@ -170,6 +176,7 @@ class LarafireServiceProvider extends ServiceProvider
 
         $this->registerMiddleware();
         $this->attachMiddlewareGroups();
+        $this->trustProxiesGlobally();
         $this->validateFirewallPatterns();
 
         $this->registerCommands();
@@ -192,6 +199,18 @@ class LarafireServiceProvider extends ServiceProvider
         // when no rule uses them).
         $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, static function ($schedule): void {
             $schedule->command('larafire:feeds --quiet-when-unused')->dailyAt('03:17')->withoutOverlapping()->runInBackground();
+            // Log retention (does nothing while it is off) and the lockdown's end time.
+            $schedule->command('larafire:prune')->dailyAt('03:41')->withoutOverlapping()->runInBackground();
+            // Automatic rule updates (CRS releases, rule feed); silent when none is set up.
+            $schedule->command('larafire:rules update --quiet-when-unused')->dailyAt('04:07')->withoutOverlapping()->runInBackground();
+        });
+
+        // New tables and columns are used as soon as migrate has run, not 10 minutes later.
+        Event::listen(\Illuminate\Database\Events\MigrationsEnded::class, static function (): void {
+            \Larafire\Support\FirewallSchema::forget();
+            \Illuminate\Support\Facades\Cache::forget('larafire.logs.has_fingerprint');
+            \Illuminate\Support\Facades\Cache::forget('larafire.logs.has_country_code');
+            \Larafire\Models\FirewallRule::forgetCache();
         });
     }
 
@@ -295,6 +314,12 @@ class LarafireServiceProvider extends ServiceProvider
             \Larafire\Console\Commands\StatusCommand::class,
             \Larafire\Console\Commands\MenuCommand::class,
             \Larafire\Console\Commands\FeedsCommand::class,
+            \Larafire\Console\Commands\LockdownCommand::class,
+            \Larafire\Console\Commands\PruneCommand::class,
+            \Larafire\Console\Commands\AuditCommand::class,
+            \Larafire\Console\Commands\RulesCommand::class,
+            \Larafire\Console\Commands\CrsCommand::class,
+            \Larafire\Console\Commands\BackupCommand::class,
         ]);
     }
 
@@ -324,6 +349,26 @@ class LarafireServiceProvider extends ServiceProvider
             $this->packagePath('resources/assets/js/echarts.min.js') => public_path('vendor/larafire/echarts.min.js'),
             $this->packagePath('resources/assets/image/LaraFireLogo.avif') => public_path('vendor/larafire/LaraFireLogo.avif'),
         ], 'larafire-assets');
+    }
+
+    /**
+     * Settings → Trusted proxies applies to the whole app, before routing (after Laravel's own
+     * TrustProxies, so a choice made in LaraFire wins). With "app" it changes nothing.
+     */
+    protected function trustProxiesGlobally(): void
+    {
+        $push = static function ($kernel): void {
+            if (is_object($kernel) && method_exists($kernel, 'pushMiddleware') && method_exists($kernel, 'hasMiddleware')
+                && ! $kernel->hasMiddleware(\Larafire\Http\Middleware\TrustProxies::class)) {
+                $kernel->pushMiddleware(\Larafire\Http\Middleware\TrustProxies::class);
+            }
+        };
+
+        if ($this->app->resolved(\Illuminate\Contracts\Http\Kernel::class)) {
+            $push($this->app->make(\Illuminate\Contracts\Http\Kernel::class));
+        } else {
+            $this->app->afterResolving(\Illuminate\Contracts\Http\Kernel::class, $push);
+        }
     }
 
     protected function registerMiddleware(): void

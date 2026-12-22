@@ -10,5 +10,6 @@ return [
     'firewall_report' => 'レポート',
     'firewall_protection' => '保護',
     'firewall_settings' => '設定',
+    'firewall_audit' => '監査ログ',
     'firewall_manual' => 'マニュアル',
 ];

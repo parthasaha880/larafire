@@ -10,5 +10,6 @@ return [
     'firewall_report' => 'رپورٹ',
     'firewall_protection' => 'تحفظ',
     'firewall_settings' => 'ترتیبات',
+    'firewall_audit' => 'آڈٹ لاگ',
     'firewall_manual' => 'رہنما کتابچہ',
 ];

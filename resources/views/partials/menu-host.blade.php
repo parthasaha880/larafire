@@ -22,6 +22,8 @@
             'can' => ['Edit Firewall Settings']],
         ['route' => 'admin.firewall.settings.index', 'match' => 'admin.firewall.settings.', 'icon' => 'ph-gear', 'label' => 'firewall_settings',
             'can' => ['Edit Firewall Settings']],
+        ['route' => 'admin.firewall.audit.index', 'match' => 'admin.firewall.audit.', 'icon' => 'ph-scroll', 'label' => 'firewall_audit',
+            'can' => ['View Firewall Audit Log', 'Edit Firewall Settings']],
         ['route' => 'admin.firewall.manual', 'match' => 'admin.firewall.manual', 'icon' => 'ph-book-open', 'label' => 'firewall_manual',
             'can' => \Larafire\Http\Controllers\FirewallManualController::PERMISSIONS],
     ], fn (array $item) => \Illuminate\Support\Facades\Route::has($item['route']) && larafire_can_any($item['can'])));

@@ -25,7 +25,7 @@ class FirewallManualController extends Controller
         'View Firewall Dashboard', 'View Firewall IPs', 'Create Firewall IP', 'Edit Firewall IP',
         'Delete Firewall IP', 'View Firewall Logs', 'Delete Firewall Logs', 'View Firewall Rules',
         'Create Firewall Rule', 'Edit Firewall Rule', 'Delete Firewall Rule', 'Generate Firewall Rules',
-        'Edit Firewall Settings',
+        'Edit Firewall Settings', 'Manage Firewall Incidents', 'View Firewall Audit Log', 'Use Firewall Lockdown',
     ];
 
     public function __invoke(FirewallConfig $config): View

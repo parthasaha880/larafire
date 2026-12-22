@@ -121,6 +121,16 @@
     </li>
     @endif
 
+    @if (larafire_can_any(['View Firewall Audit Log', 'Edit Firewall Settings']) && \Illuminate\Support\Facades\Route::has('admin.firewall.audit.index'))
+    <li>
+        <a href="{{ route('admin.firewall.audit.index') }}"
+           class="{{ str_starts_with($current_route, 'admin.firewall.audit.') ? 'active' : '' }}">
+            <i class="{{ larafire_icon('ph-scroll') }}"></i>
+            <span>{{ larafire_t('Audit log') }}</span>
+        </a>
+    </li>
+    @endif
+
     <li>
         <a href="{{ route('admin.firewall.manual') }}"
            class="{{ $current_route === 'admin.firewall.manual' ? 'active' : '' }}">

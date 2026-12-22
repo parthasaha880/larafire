@@ -104,7 +104,18 @@ class FirewallSettingsController extends Controller
             $updateProgress = ['status' => 'idle'];
         }
 
+        $api = FirewallSetting::getValue('api');
+
         return view('firewall::settings', [
+            'alerts' => app(\Larafire\Services\AlertDispatcher::class)->settings(),
+            'alertDelivery' => app(\Larafire\Services\AlertDispatcher::class)->delivery(),
+            'proxies' => app(\Larafire\Services\TrustedProxies::class)->settings(),
+            'proxyCheck' => app(\Larafire\Services\TrustedProxies::class)->diagnose(request()),
+            'failMode' => $config->failMode(),
+            'retentionDays' => $config->logRetentionDays(),
+            'apiInfo' => is_array($api) && ! empty($api['token_hash']) ? $api : (config('firewall.api.token') ? ['hint' => 'FIREWALL_API_TOKEN (.env)', 'env' => true] : null),
+            'apiEnabled' => (bool) config('firewall.api.enabled', true),
+            'apiToken' => session('larafire_api_token'),
             'update' => $update,
             'updatePlan' => $updatePlan,
             'updateProgress' => $updateProgress,
@@ -153,10 +164,15 @@ class FirewallSettingsController extends Controller
 
     public function update(UpdateFirewallSettingsRequest $request, FirewallReportService $reports): RedirectResponse|JsonResponse
     {
+        \Larafire\Support\Tenancy::abortUnlessCentral(); // settings are shared by every tenant
         abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
 
         $data = $request->validated();
         $middlewareInput = (array) ($data['middleware'] ?? []);
+
+        // For the audit log: the settings as they were.
+        FirewallSetting::forgetCache();
+        $before = FirewallSetting::cached();
 
         FirewallSetting::putValue('enabled', ['value' => (bool) $data['enabled']]);
         FirewallSetting::putValue('traffic.track', ['value' => (bool) ($data['traffic_track'] ?? false)]);
@@ -261,9 +277,36 @@ class FirewallSettingsController extends Controller
             ], array_values((array) ($data['schedules'] ?? []))),
         ]);
 
+        if (array_key_exists('fail_mode', $data) && $data['fail_mode'] !== null) {
+            FirewallSetting::putValue('fail_mode', ['value' => (string) $data['fail_mode']]);
+        }
+
+        if (array_key_exists('log_retention_days', $data) && $data['log_retention_days'] !== null) {
+            FirewallSetting::putValue('log.retention', ['days' => (int) $data['log_retention_days']]);
+        }
+
+        if ($request->has('proxies.mode')) {
+            $mode = (string) ($data['proxies']['mode'] ?? 'app');
+            $list = \Larafire\Services\TrustedProxies::parse((string) ($data['proxies']['list'] ?? ''));
+            FirewallSetting::putValue('proxies', [
+                'mode' => $mode === 'list' && $list === [] ? 'app' : $mode,
+                'proxies' => $list,
+                'header' => (string) ($data['proxies']['header'] ?? 'x-forwarded-for'),
+            ]);
+        }
+
+        if ($request->has('alerts')) {
+            FirewallSetting::putValue('alerts', $this->alertSettings((array) ($data['alerts'] ?? [])));
+        }
+
         // Every worker must see the new settings at once, not when its cache expires.
         FirewallSetting::forgetCache();
         \Larafire\Models\FirewallRule::forgetCache();
+
+        [$was, $now] = \Larafire\Models\FirewallAuditLog::diff($before, FirewallSetting::cached());
+        if ($now !== [] || $was !== []) {
+            \Larafire\Models\FirewallAuditLog::record('settings.updated', 'Settings changed: '.implode(', ', array_slice(array_keys($now + $was), 0, 12)), 'settings', null, $was, $now);
+        }
 
         if ($request->expectsJson()) {
             // The save window reloads the page afterwards; the message shows there.
@@ -380,6 +423,125 @@ class FirewallSettingsController extends Controller
         }
 
         return $back->with('success', larafire_t('Test email sent to :recipients with :mailer.', ['recipients' => implode(', ', $recipients), 'mailer' => $mailer->describe()]));
+    }
+
+    /**
+     * Alert channel settings from the form. Blank secrets keep the saved ones; secrets are
+     * stored encrypted ("enc:…").
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private function alertSettings(array $input): array
+    {
+        $saved = FirewallSetting::getValue('alerts');
+        $saved = is_array($saved) ? $saved : [];
+        $channels = [];
+
+        foreach (\Larafire\Services\AlertDispatcher::CHANNELS as $name) {
+            $in = (array) ($input['channels'][$name] ?? []);
+            $old = (array) ($saved['channels'][$name] ?? []);
+            $row = ['enabled' => (bool) ($in['enabled'] ?? false)];
+
+            foreach (['url', 'token', 'secret'] as $secret) {
+                $value = trim((string) ($in[$secret] ?? ''));
+                $row[$secret] = $value !== '' ? 'enc:'.\Illuminate\Support\Facades\Crypt::encryptString($value) : (string) ($old[$secret] ?? '');
+            }
+
+            $row['chat_id'] = trim((string) ($in['chat_id'] ?? ($old['chat_id'] ?? '')));
+            $channels[$name] = $row;
+        }
+
+        $events = [];
+        foreach (['attack', 'ban', 'failure', 'lockdown'] as $event) {
+            $events[$event] = (bool) ($input['events'][$event] ?? false);
+        }
+
+        return [
+            'min_level' => (string) ($input['min_level'] ?? 'low'),
+            'throttle_minutes' => (int) ($input['throttle_minutes'] ?? 15),
+            'max_per_hour' => (int) ($input['max_per_hour'] ?? 30),
+            'delivery' => in_array($input['delivery'] ?? null, \Larafire\Services\AlertDispatcher::DELIVERY, true) ? (string) $input['delivery'] : 'auto',
+            'events' => $events,
+            'channels' => $channels,
+        ];
+    }
+
+    /**
+     * Send a test message to every alert channel that is on (saved settings).
+     */
+    public function testAlert(\Larafire\Services\AlertDispatcher $alerts): RedirectResponse
+    {
+        abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
+
+        $results = $alerts->test();
+
+        if ($results === []) {
+            return redirect()->route('admin.firewall.settings.index')->with('error', larafire_t('No alert channel is on. Turn one on and save first.'));
+        }
+
+        $failed = array_filter($results, static fn (string $r): bool => $r !== 'ok');
+        $lines = implode(' · ', array_map(static fn ($c, $r): string => ucfirst((string) $c).': '.($r === 'ok' ? larafire_t('sent') : $r), array_keys($results), $results));
+
+        return redirect()->route('admin.firewall.settings.index')->with($failed === [] ? 'success' : 'error', larafire_t('Test alert: :result', ['result' => $lines]));
+    }
+
+    /**
+     * Download settings, rules and IP lists as one JSON file.
+     */
+    public function backup(\Larafire\Services\FirewallBackup $backup): \Symfony\Component\HttpFoundation\Response
+    {
+        \Larafire\Support\Tenancy::abortUnlessCentral(); // settings are shared by every tenant
+        abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
+
+        \Larafire\Models\FirewallAuditLog::record('backup.downloaded', 'Configuration backup downloaded', 'backup');
+
+        return response((string) json_encode($backup->export(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 200, [
+            'Content-Type' => 'application/json; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="larafire-backup-'.now()->format('Ymd-His').'.json"',
+        ]);
+    }
+
+    public function restore(Request $request, \Larafire\Services\FirewallBackup $backup): RedirectResponse
+    {
+        \Larafire\Support\Tenancy::abortUnlessCentral(); // settings are shared by every tenant
+        abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
+
+        $request->validate(['backup' => ['required', 'file', 'max:10240']]);
+        $data = json_decode((string) file_get_contents($request->file('backup')->getRealPath()), true);
+
+        try {
+            $result = $backup->restore(is_array($data) ? $data : []);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->route('admin.firewall.settings.index')->withErrors(['backup' => larafire_t('This is not a LaraFire backup file.')]);
+        }
+
+        return redirect()->route('admin.firewall.settings.index')->with('success', larafire_t('Backup restored: :settings settings, :rules rules and :ips IPs added.', [
+            'settings' => $result['settings'], 'rules' => $result['rules']['created'], 'ips' => $result['ips'],
+        ]));
+    }
+
+    /**
+     * Create (or replace) the management API token, or turn the API off. The token is shown once;
+     * only its hash is stored.
+     */
+    public function apiToken(Request $request): RedirectResponse
+    {
+        \Larafire\Support\Tenancy::abortUnlessCentral(); // settings are shared by every tenant
+        abort_unless(FirewallAccess::check(auth()->user(), 'Edit Firewall Settings'), 403);
+
+        if ($request->input('action') === 'revoke') {
+            FirewallSetting::putValue('api', ['token_hash' => null]);
+            \Larafire\Models\FirewallAuditLog::record('api.revoked', 'API token revoked', 'api');
+
+            return redirect()->route('admin.firewall.settings.index')->with('success', larafire_t('API token revoked. The API is off.'));
+        }
+
+        $token = 'lf_'.\Illuminate\Support\Str::random(40);
+        FirewallSetting::putValue('api', ['token_hash' => hash('sha256', $token), 'created_at' => now()->toIso8601String(), 'hint' => substr($token, 0, 7).'…'.substr($token, -4)]);
+        \Larafire\Models\FirewallAuditLog::record('api.token_created', 'API token created', 'api');
+
+        return redirect()->route('admin.firewall.settings.index')->with('success', larafire_t('API token created. Copy it now; it is not shown again.'))->with('larafire_api_token', $token);
     }
 
     /**

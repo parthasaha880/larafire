@@ -204,7 +204,7 @@ If the native binary is missing, Larafire falls back to Laravel PHP middleware.
 
 - URL: `/{FIREWALL_ROUTE_PREFIX}/firewall` (default `/admin/firewall`)
 - Route names: `admin.firewall.*`
-- Top-level **Firewall** sidebar: Dashboard, Rules, IPs, Logs, Report, Protection, Settings
+- Top-level **Firewall** sidebar: Dashboard, Rules, IPs, Logs, Report, Protection, Settings, Audit log
 
 ```bash
 php artisan vendor:publish --tag=larafire-views
@@ -230,7 +230,7 @@ LaraFire works on a fresh `laravel new` project: the WAF protects your routes ri
 
 - **No login page yet?** The admin needs a signed-in user. Until your app has a route named `login` (a starter kit or `laravel/fortify`), `/admin/firewall` shows a short "sign in required" page instead of an error.
 - **No roles package?** Every signed-in user could manage the firewall. Set `FIREWALL_ADMINS` to limit it to you.
-- **Using `spatie/laravel-permission` without Foundation?** Run `php artisan larafire:install --permissions` to create the 13 Firewall permissions, then give them to your admin role. From then on only users with them can open the admin.
+- **Using `spatie/laravel-permission` without Foundation?** Run `php artisan larafire:install --permissions` to create the 16 Firewall permissions, then give them to your admin role. From then on only users with them can open the admin.
 - **Go / Rust runtimes** are not implemented yet: whichever you choose, requests are inspected by the PHP engine.
 
 ## Protection profiles
@@ -286,6 +286,141 @@ php artisan larafire:feeds            # download the threat feeds now; the sched
 php artisan larafire:ipblock 203.0.113.0/24    # IP lists accept CIDR ranges (IPv4 and IPv6)
 ```
 
+## Rules, incidents and operations
+
+### Custom rules
+
+**Firewall → Rules → Add rule → Custom rules** builds a rule from conditions instead of a pattern:
+
+- **Fields**: IP (with CIDR ranges), country, path, full URL, query string, method, host, user agent, referrer, a header, a parameter, a cookie, route name, channel, signed in;
+  and for whole-request checks: any parameter, parameter names, any header, header names, any cookie, cookie names, the request body, uploaded file names, the raw URI and path.
+- **Operators**: equals, contains, starts / ends with, wildcard, regex, is one of (lists), is present, and their negations. Match **all** or **any** condition (up to 20).
+- **Actions**: Allow (skip all checks, some checks, single rules, or only some inputs), Block, Log only, Browser check (proof of work), CAPTCHA, Rate limit (requests per IP per period, then 429), Temporary ban,
+  **Add to anomaly score** (the request is blocked once the points of all matching rules reach the threshold, 5 by default).
+- **Priority** (lower runs first), **severity**, **active from / expires at**, notes and **Monitor only**.
+
+Custom rules run right after the IP lists. Pattern rules for the built-in checks stay as before.
+The Rules page shows hits per rule, turns a whole group (or every rule) on or off, and **exports / imports** rules as JSON.
+Each rule keeps a **version history**: any earlier version can be restored.
+
+### OWASP Core Rule Set
+
+**Rules → Core Rule Set** imports the [OWASP CRS](https://coreruleset.org) (the rule set of ModSecurity and Coraza):
+**Download from GitHub**, or upload the `rules` folder (`REQUEST-*.conf` with the `.data` files) or a release `.zip` / `.tar.gz`.
+
+- Request rules become custom rules (about 210 of CRS 4's request rules). Rules that need ModSecurity internals (TX variables, macros, libinjection, numeric checks) are left out and counted.
+  Transformations (URL / HTML decoding, comment removal, command-line and path normalisation …) are kept.
+- **Paranoia level** 1–4: rules above it are off. **When a rule matches**: anomaly score (default; CRS scores critical 5, error 4, warning 3, notice 2), log only (to try it first), or block on any match.
+- They run after your own rules, so an Allow rule makes an exception; **Mark as false positive** on a CRS block adds one that skips just the rules that fired.
+- Importing again (or a new release) updates the rules and keeps the ones you turned off. Rules dropped upstream are turned off.
+
+```bash
+php artisan larafire:crs update            # download and install the newest release
+php artisan larafire:crs import ./rules    # a folder, .zip, .tar.gz or .conf
+php artisan larafire:crs paranoia 2|mode log|status|remove
+```
+
+### Automatic rule updates
+
+Tick **Install new CRS releases automatically**, and/or set a **rule feed**: a URL serving a LaraFire rules export (Export on the Rules page, from the site where you keep your rules).
+`larafire:rules update` runs daily with the scheduler (or weekly): new rules are added, changed ones updated, dropped ones turned off; your on / off choices stay.
+With a signing secret the feed must send `X-Larafire-Signature: sha256=<HMAC of the body>`, or nothing changes.
+
+### Multi-tenant apps
+
+```env
+FIREWALL_TENANCY=true
+FIREWALL_TENANT_RESOLVER=auto   # auto (stancl/tenancy, spatie/laravel-multitenancy) | host | header | App\Firewall\TenantResolver
+```
+
+Run `php artisan migrate` (adds `tenant_id`). With a tenant, rules and IP list entries are the shared ones plus the tenant's own,
+logs and audit entries only the tenant's, and new ones belong to the tenant; its admins change only its own rules and IPs.
+The central admin (no tenant) sees everything and changes the shared settings, Core Rule Set and lockdown.
+Automatic bans are shared unless `FIREWALL_TENANT_ISOLATE_BANS=true`. A resolver class has `resolve(Request $request): ?string`;
+or call `Larafire\Support\Tenancy::resolveUsing(fn ($request) => …)`. Use `header` only behind a proxy that sets the header.
+
+### Trusted proxies
+
+Behind Cloudflare, a load balancer or nginx every request comes from the proxy. Settings → **Reliability → Trusted proxies**
+(or `FIREWALL_TRUSTED_PROXIES`) tells LaraFire and the app which proxy to believe: Cloudflare (its ranges and `CF-Connecting-IP`),
+a list of IPs / ranges (with the header: `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP`), everyone, or the app's own `trustProxies()`.
+A forwarded header is only believed when the request comes from a trusted proxy. The page shows what the current request looks like
+and warns when an untrusted proxy makes every visitor look the same.
+
+### Incidents and false positives
+
+Attack log entries have a status: **Open**, **Investigating**, **Resolved** or **False positive**, with a note, who set it and when (one by one or for a selection).
+The log page filters by status, country, date range, check and rule, and exports the filtered list as CSV.
+**Mark as false positive** can add the exception for you: a custom Allow rule for that path, that parameter or that IP, skipping only the check that refused it.
+
+`log.retention_days` (or Settings → Reliability & retention) deletes older log entries each night; entries marked Investigating are kept.
+
+### Alerts
+
+Settings → **Alert channels**: Slack, Microsoft Teams, Telegram and any webhook (JSON, signed with
+`X-Larafire-Signature: sha256=<HMAC of the body>` when you set a secret), next to the existing email alerts.
+Choose which events send an alert (attacks from a level, IP bans, check failures, lockdown), how often the same alert may repeat, and a cap per hour.
+URLs, tokens and secrets are stored encrypted with your app key. **Send test alert** tries every channel that is on.
+**Send alerts**: through the queue (retried, never slows a request; needs `php artisan queue:work`), right after the response, or automatic (the queue when the app has one).
+
+### Emergency lockdown and reliability
+
+- **Emergency lockdown** (dashboard, `larafire:lockdown`, or the API): every check blocks, Monitor only is ignored and the Advanced profile applies, for a set time or until you end it; optionally the browser check for every visitor.
+- **If a check itself fails** (database or cache down, a broken setting): **fail open** lets requests through and logs the error (default), **fail closed** refuses them with 503.
+- The dashboard shows requests allowed and blocked today, open incidents, the average WAF check time and rule effectiveness.
+
+### Audit log
+
+**Firewall → Audit log** records every change to rules, settings, IP lists, incidents, lockdown, backups and API tokens: who, when, from which IP, and what changed.
+Each entry is signed (HMAC with your `APP_KEY`) together with the one before it, so **Verify integrity**
+(or `php artisan larafire:audit --verify`) shows whether anyone edited the table directly.
+
+### Backup and REST API
+
+Settings → **Backup & restore** downloads one JSON file with your settings, rules and IP lists, and restores it.
+
+Settings → **Management API** creates a token for scripts and other systems (shown once, stored as a hash):
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://example.com/api/firewall/status
+```
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/firewall/status` | Enabled, profile, lockdown, today's counts |
+| GET | `/api/firewall/logs` | `since_id`, `level`, `ip`, `rule` (check name), `limit` |
+| GET | `/api/firewall/ips` | Blocked IPs (`type=whitelist` for allowed ones) |
+| POST | `/api/firewall/ips/block` | `ip`, `minutes`, `reason` |
+| POST | `/api/firewall/ips/unblock` | `ip` |
+| POST | `/api/firewall/lockdown` | `state` on/off, `minutes`, `reason`, `challenge` |
+| GET | `/api/firewall/rules` | `group` |
+| POST | `/api/firewall/rules/{id}/toggle` | |
+
+### In your code
+
+```php
+// Leave the firewall out of a route, or only some checks / some inputs
+Route::post('/webhooks/stripe', StripeController::class)->withoutFirewall();
+Route::post('/posts', [PostController::class, 'store'])->withoutFirewall(['xss']);
+Route::post('/pages', [PageController::class, 'store'])->withoutFirewallInputs(['body'], ['xss', 'sqli']);
+```
+
+`withoutFirewall()` without arguments skips every check except the IP block list. Events:
+`Larafire\Events\AttackDetected` and `Larafire\Events\IpBanned` (ip, reason, until, source).
+
+### Commands
+
+```bash
+php artisan larafire:lockdown on --minutes=60 --reason="credential stuffing" [--challenge]
+php artisan larafire:lockdown off|status
+php artisan larafire:rules list|export|import|enable|disable [file] [--group=sqli] [--id=*]
+php artisan larafire:rules update [--force]          # CRS releases and the rule feed; scheduled daily
+php artisan larafire:crs status|update|import|paranoia|mode|remove [value]
+php artisan larafire:backup create|restore [file] [--force]
+php artisan larafire:audit [--verify] [--limit=20]
+php artisan larafire:prune [--days=90] [--dry-run]   # scheduled daily when retention is set
+```
+
 ## Updates
 
 LaraFire checks Packagist for new releases (cached, every 12h) and shows a notice on the
@@ -320,18 +455,47 @@ If it doesn't have it (common in production), use `php artisan larafire:update` 
 FIREWALL_PROFILE=         # optional: basic | standard | advanced | custom
 FIREWALL_ENABLED=true
 FIREWALL_WHITELIST=
-# Behind a proxy/CDN, trust it in bootstrap/app.php: $middleware->trustProxies(at: '*');
+FIREWALL_TRUSTED_PROXIES=         # empty: the app's trustProxies() | * | cloudflare | 10.0.0.0/8,192.168.1.10
+FIREWALL_PROXY_HEADER=x-forwarded-for  # x-forwarded-for | x-real-ip | true-client-ip | cf-connecting-ip
 FIREWALL_IPINFO_TOKEN=
 FIREWALL_NOTIFY_MAIL=false
 FIREWALL_MAIL_SOURCE=auto  # auto (app mail gateway, else .env MAIL_*) | env | larafire (SMTP set in Settings)
 FIREWALL_CHANNEL_WEB=true
 FIREWALL_CHANNEL_MOBILE=true
 FIREWALL_CHANNEL_API=true
+FIREWALL_FAIL_MODE=open           # open | closed: when a check itself fails
+FIREWALL_LOG_RETENTION_DAYS=0     # 0 keeps every log
+FIREWALL_ALERT_LEVEL=low          # low | medium | high
+FIREWALL_ALERT_THROTTLE=15        # minutes between the same alert
+FIREWALL_ALERT_MAX_PER_HOUR=30
+FIREWALL_ALERT_DELIVERY=auto      # auto | queue | after_response
+FIREWALL_ALERT_QUEUE_CONNECTION=  # default: the app's queue connection
+FIREWALL_ALERT_QUEUE=             # queue name
+FIREWALL_SLACK_WEBHOOK=
+FIREWALL_TEAMS_WEBHOOK=
+FIREWALL_TELEGRAM_TOKEN=
+FIREWALL_TELEGRAM_CHAT_ID=
+FIREWALL_WEBHOOK_URL=
+FIREWALL_WEBHOOK_SECRET=
+FIREWALL_API=true                 # REST API on/off
+FIREWALL_API_TOKEN=               # optional fixed token (else create one in Settings)
+FIREWALL_API_PREFIX=api/firewall
+FIREWALL_API_RATE_LIMIT=60        # requests per minute per token
+FIREWALL_ANOMALY_THRESHOLD=5      # anomaly score that blocks (OWASP CRS)
+FIREWALL_CRS_PARANOIA=1           # 1–4
+FIREWALL_CRS_MODE=score           # score | log | block
+FIREWALL_CRS_AUTO_UPDATE=false
+FIREWALL_RULE_FEED_URL=
+FIREWALL_RULE_FEED_SECRET=
+FIREWALL_TENANCY=false
+FIREWALL_TENANT_RESOLVER=auto     # auto | host | header | a class
+FIREWALL_TENANT_HEADER=X-Tenant
+FIREWALL_TENANT_ISOLATE_BANS=false
 ```
 
 ## Middleware aliases
 
-`firewall.all`, `firewall.ip`, `firewall.country`, `firewall.vpn`, `firewall.agent`, `firewall.bot`, `firewall.lfi`, `firewall.php`, `firewall.referrer`, `firewall.rfi`, `firewall.session`, `firewall.sqli`, `firewall.swear`, `firewall.url`, `firewall.xss`, `firewall.whitelist`, `firewall.login`
+`firewall.all`, `firewall.ip`, `firewall.custom`, `firewall.country`, `firewall.vpn`, `firewall.agent`, `firewall.bot`, `firewall.lfi`, `firewall.php`, `firewall.referrer`, `firewall.rfi`, `firewall.session`, `firewall.sqli`, `firewall.swear`, `firewall.url`, `firewall.xss`, `firewall.whitelist`, `firewall.login`
 
 ## Local path develop
 

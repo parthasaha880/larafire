@@ -23,6 +23,12 @@ class FirewallLogPolicy
         return FirewallAccess::check($user, 'Delete Firewall Logs');
     }
 
+    /** Change an incident's status, mark false positives (until the new permission is seeded, log deleters may). */
+    public function manage(Authenticatable $user, ?FirewallLog $firewallLog = null): bool
+    {
+        return FirewallAccess::checkAny($user, ['Manage Firewall Incidents', 'Delete Firewall Logs']);
+    }
+
     public function deleteAny(Authenticatable $user): bool
     {
         return FirewallAccess::check($user, 'Delete Firewall Logs');

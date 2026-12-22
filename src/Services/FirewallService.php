@@ -5,13 +5,12 @@ namespace Larafire\Services;
 use Illuminate\Http\Request;
 use Larafire\Services\RequestChannelResolver;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Larafire\Events\AttackDetected;
 use Larafire\Models\FirewallIp;
 use Larafire\Models\FirewallLog;
-use Larafire\Notifications\AttackDetectedNotification;
 use Larafire\Support\Security\IpRangeSet;
+use Larafire\Support\Tenancy;
 
 final class FirewallService
 {
@@ -29,8 +28,9 @@ final class FirewallService
             return true;
         }
 
-        return $this->listed('whitelist', $ip, fn (): bool => Cache::remember("firewall.whitelist.{$ip}", 60, function () use ($ip): bool {
+        return $this->listed('whitelist', $ip, fn (): bool => Cache::remember("firewall.whitelist.{$ip}".Tenancy::cacheSuffix(), 60, function () use ($ip): bool {
             return FirewallIp::query()
+                ->forTraffic()
                 ->activeWhitelist()
                 ->where('ip', $ip)
                 ->exists() || $this->ranges(FirewallIp::TYPE_WHITELIST)->contains($ip);
@@ -43,14 +43,17 @@ final class FirewallService
     public function ranges(string $type): IpRangeSet
     {
         static $memo = [];
+        $suffix = Tenancy::cacheSuffix();
+        $memoKey = $type.$suffix;
 
-        if (isset($memo[$type]) && $memo[$type][0] > time()) {
-            return $memo[$type][1];
+        if (isset($memo[$memoKey]) && $memo[$memoKey][0] > time()) {
+            return $memo[$memoKey][1];
         }
 
-        $entries = Cache::remember("firewall.ranges.{$type}", 60, static function () use ($type): array {
+        $entries = Cache::remember("firewall.ranges.{$type}".$suffix, 60, static function () use ($type): array {
             try {
                 return FirewallIp::query()
+                    ->forTraffic()
                     ->where('type', $type)
                     ->notExpired()
                     ->where('ip', 'like', '%/%')
@@ -62,7 +65,10 @@ final class FirewallService
         });
 
         $set = IpRangeSet::fromList((array) $entries);
-        $memo[$type] = [time() + 5, $set];
+        if (count($memo) > 200) {
+            $memo = [];
+        }
+        $memo[$memoKey] = [time() + 5, $set];
 
         return $set;
     }
@@ -73,8 +79,9 @@ final class FirewallService
             return false;
         }
 
-        return $this->listed('blacklist', $ip, fn (): bool => Cache::remember("firewall.blacklist.{$ip}", 60, function () use ($ip): bool {
+        return $this->listed('blacklist', $ip, fn (): bool => Cache::remember("firewall.blacklist.{$ip}".Tenancy::cacheSuffix(), 60, function () use ($ip): bool {
             return FirewallIp::query()
+                ->forTraffic()
                 ->activeBlacklist()
                 ->where('ip', $ip)
                 ->exists() || $this->ranges(FirewallIp::TYPE_BLACKLIST)->contains($ip);
@@ -86,7 +93,7 @@ final class FirewallService
 
     private function listed(string $list, string $ip, \Closure $lookup): bool
     {
-        $key = $list.'|'.$ip;
+        $key = $list.'|'.$ip.Tenancy::cacheSuffix();
         $hit = $this->listedMemo[$key] ?? null;
 
         if ($hit !== null && microtime(true) - $hit[1] < 2.0) {
@@ -111,6 +118,7 @@ final class FirewallService
             Cache::forget("firewall.blacklist.{$ip}");
             Cache::forget('firewall.ranges.'.FirewallIp::TYPE_WHITELIST);
             Cache::forget('firewall.ranges.'.FirewallIp::TYPE_BLACKLIST);
+            Tenancy::bump(); // the per-tenant copies
 
             return;
         }
@@ -140,6 +148,9 @@ final class FirewallService
         }
 
         $channel = $this->resolveChannel($request);
+        $ruleId = \Larafire\Support\FirewallSchema::ready() && is_int($request->attributes->get('larafire.rule_id'))
+            ? (int) $request->attributes->get('larafire.rule_id')
+            : null;
 
         // Country for every log (the dashboard charts it); the lookup is cached per IP for 12 hours.
         $geo = null;
@@ -191,8 +202,13 @@ final class FirewallService
             'response_code' => $this->config->blockOptions()['code'],
             ...(FirewallLog::hasCountryColumn() ? ['country_code' => $countryCode] : []),
             ...(FirewallLog::hasFingerprintColumn() ? ['fingerprint' => CampaignAnalyzer::fingerprint($request, $middleware)] : []),
+            ...($ruleId !== null ? ['rule_id' => $ruleId] : []),
             ...$payload,
         ]);
+
+        if ($ruleId !== null && $middleware !== 'custom') {
+            \Larafire\Models\FirewallRule::recordHit($ruleId); // custom rules count when they match
+        }
 
         event(new AttackDetected($log));
 
@@ -203,7 +219,11 @@ final class FirewallService
             // Scoring must never break blocking.
         }
 
-        $this->maybeNotify($log);
+        try {
+            app(AlertDispatcher::class)->attack($log);
+        } catch (\Throwable) {
+            // Never break the request for notification failures.
+        }
 
         return $log;
     }
@@ -233,20 +253,47 @@ final class FirewallService
             return;
         }
 
+        $this->ban($ip, $period, "Auto-blocked by {$middleware} after {$count} attempt(s)", $middleware);
+
+        RateLimiter::clear($key);
+    }
+
+    /**
+     * Put an IP on the block list for $seconds (an automatic block: auto-block, a Temporary ban
+     * rule). Whitelisted IPs are never banned. Fires IpBanned and the ban alert.
+     */
+    public function ban(string $ip, int $seconds, string $reason, string $source = 'auto'): bool
+    {
+        if ($ip === '' || $this->isWhitelisted($ip)) {
+            return false;
+        }
+
+        $until = now()->addSeconds(max(1, $seconds));
+
         \Larafire\Models\FirewallIpHistory::withSource(
             \Larafire\Models\FirewallIpHistory::SOURCE_AUTO,
             fn () => FirewallIp::query()->updateOrCreate(
-                ['ip' => $ip, 'type' => FirewallIp::TYPE_BLACKLIST],
+                // Multi-tenant: a ban is shared by all tenants unless bans are kept per tenant.
+                ['ip' => $ip, 'type' => FirewallIp::TYPE_BLACKLIST]
+                    + (Tenancy::appliesTo(new FirewallIp) ? ['tenant_id' => Tenancy::isolateBans() ? Tenancy::current() : null] : []),
                 [
-                    'reason' => "Auto-blocked by {$middleware} after {$count} attempt(s)",
-                    'blocked_until' => now()->addSeconds($period),
+                    'reason' => mb_substr($reason, 0, 255),
+                    'blocked_until' => $until,
                     'is_manual' => false,
                 ],
             ),
         );
 
         $this->clearIpCache($ip);
-        RateLimiter::clear($key);
+
+        try {
+            event(new \Larafire\Events\IpBanned($ip, $reason, $until, $source));
+            app(AlertDispatcher::class)->ipBanned($ip, $reason, $until);
+        } catch (\Throwable) {
+            // Alerts and listeners never undo a ban.
+        }
+
+        return true;
     }
 
     /**
@@ -280,27 +327,6 @@ final class FirewallService
         }
 
         return $value;
-    }
-
-    private function maybeNotify(FirewallLog $log): void
-    {
-        $mail = $this->config->mailNotifications();
-
-        if (! $mail['enabled']) {
-            return;
-        }
-
-        $recipients = $mail['to'];
-        if ($recipients === []) {
-            return;
-        }
-
-        try {
-            Notification::route('mail', $recipients)
-                ->notify(new AttackDetectedNotification($log));
-        } catch (\Throwable) {
-            // Never break the request for notification failures.
-        }
     }
 
     private function resolveChannel(Request $request): string

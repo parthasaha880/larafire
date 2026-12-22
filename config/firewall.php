@@ -10,6 +10,71 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Fail mode
+    |--------------------------------------------------------------------------
+    |
+    | What happens when a check itself fails (LaraFire's database or cache is unreachable, a
+    | broken setting) — not an attack:
+    | open   — log the error and let the request through without that check (default)
+    | closed — refuse the request with 503 until it is fixed
+    | Settings → Fail mode overrides this once saved.
+    |
+    */
+    'fail_mode' => env('FIREWALL_FAIL_MODE', 'open'),
+
+    /*
+    | Trusted proxies: which visitor IP LaraFire and the app see behind a proxy or CDN.
+    | Empty = leave it to the app's own trustProxies(); "*" = trust whoever connects directly;
+    | "cloudflare" = Cloudflare's ranges and CF-Connecting-IP; or a list of IPs / CIDR ranges.
+    | The header (for a list or "*"): x-forwarded-for | x-real-ip | true-client-ip | cf-connecting-ip.
+    | A choice saved in Settings wins.
+    */
+    'proxies' => [
+        'trusted' => env('FIREWALL_TRUSTED_PROXIES', ''),
+        'header' => env('FIREWALL_PROXY_HEADER', 'x-forwarded-for'),
+    ],
+
+    /*
+    | Multi-tenant apps: rules, IP lists, logs and audit entries per tenant (run php artisan migrate).
+    | resolver: auto (stancl/tenancy, spatie/laravel-multitenancy) | host | header | a class with
+    | resolve(Request): ?string. A tenant gets the shared rules and IP entries plus its own and sees
+    | only its own logs; the central admin (no tenant) sees everything and changes the settings.
+    | isolate_bans: automatic bans only for the tenant where the attack happened (default: shared).
+    | Use "header" only behind a proxy that sets it: visitors can send any header.
+    */
+    'tenancy' => [
+        'enabled' => (bool) env('FIREWALL_TENANCY', false),
+        'resolver' => env('FIREWALL_TENANT_RESOLVER', 'auto'),
+        'header' => env('FIREWALL_TENANT_HEADER', 'X-Tenant'),
+        'isolate_bans' => (bool) env('FIREWALL_TENANT_ISOLATE_BANS', false),
+    ],
+
+    /*
+    | OWASP Core Rule Set (Rules → Core Rule Set, or php artisan larafire:crs update).
+    | "Add to anomaly score" rules block a request once its score reaches the threshold
+    | (5 = one critical match, as in CRS). Paranoia 1–4; mode score | log | block.
+    | Choices saved on the Rules page win.
+    */
+    'anomaly_threshold' => (int) env('FIREWALL_ANOMALY_THRESHOLD', 5),
+
+    'crs' => [
+        'paranoia' => (int) env('FIREWALL_CRS_PARANOIA', 1),
+        'mode' => env('FIREWALL_CRS_MODE', 'score'),
+    ],
+
+    /*
+    | Automatic rule updates (daily, with the scheduler): new CRS releases, and a rule feed —
+    | a URL serving a LaraFire rules export, optionally signed (X-Larafire-Signature:
+    | sha256=HMAC of the body with the secret).
+    */
+    'rule_updates' => [
+        'crs' => (bool) env('FIREWALL_CRS_AUTO_UPDATE', false),
+        'feed_url' => env('FIREWALL_RULE_FEED_URL', ''),
+        'feed_secret' => env('FIREWALL_RULE_FEED_SECRET', ''),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Protection profile
     |--------------------------------------------------------------------------
     |
@@ -207,6 +272,11 @@ return [
         'track' => (bool) env('FIREWALL_TRAFFIC_STATS', true),
     ],
 
+    // Check timing on the dashboard: measured on 1 request in "sample_every" (1 = every request).
+    'performance' => [
+        'sample_every' => (int) env('FIREWALL_PERF_SAMPLE', 10),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Request channels protected by the firewall
@@ -315,6 +385,51 @@ return [
         'max_request_size' => 2048,
         'store_headers' => true,
         'store_body' => true,
+        // Delete attack logs older than this many days (daily, with the scheduler); 0 = keep all.
+        // Incidents marked Investigating are kept. Settings → Log retention overrides it.
+        'retention_days' => (int) env('FIREWALL_LOG_RETENTION_DAYS', 0),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Alert channels (Slack, Microsoft Teams, Telegram, webhook)
+    |--------------------------------------------------------------------------
+    |
+    | Usually set in Settings → Alert channels (secrets stored encrypted). Values here are the
+    | defaults until then. Email alerts use notifications.mail below.
+    |
+    */
+    'alerts' => [
+        'min_level' => env('FIREWALL_ALERT_LEVEL', 'low'), // low | medium | high
+        'throttle_minutes' => (int) env('FIREWALL_ALERT_THROTTLE', 15),
+        'max_per_hour' => (int) env('FIREWALL_ALERT_MAX_PER_HOUR', 30),
+        // auto (queue when the app has a queue worker connection, else after the response) | queue | after_response
+        'delivery' => env('FIREWALL_ALERT_DELIVERY', 'auto'),
+        'queue_connection' => env('FIREWALL_ALERT_QUEUE_CONNECTION'), // empty = the app's default connection
+        'queue' => env('FIREWALL_ALERT_QUEUE'), // empty = that connection's default queue
+        'channels' => [
+            'slack' => ['enabled' => (bool) env('FIREWALL_SLACK_WEBHOOK'), 'url' => env('FIREWALL_SLACK_WEBHOOK', '')],
+            'teams' => ['enabled' => (bool) env('FIREWALL_TEAMS_WEBHOOK'), 'url' => env('FIREWALL_TEAMS_WEBHOOK', '')],
+            'telegram' => ['enabled' => (bool) env('FIREWALL_TELEGRAM_TOKEN'), 'token' => env('FIREWALL_TELEGRAM_TOKEN', ''), 'chat_id' => env('FIREWALL_TELEGRAM_CHAT_ID', '')],
+            'webhook' => ['enabled' => (bool) env('FIREWALL_WEBHOOK_URL'), 'url' => env('FIREWALL_WEBHOOK_URL', ''), 'secret' => env('FIREWALL_WEBHOOK_SECRET', '')],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Management API
+    |--------------------------------------------------------------------------
+    |
+    | REST endpoints under /api/firewall for scripts and other systems: status, logs, IP block /
+    | unblock, lockdown. Off until a token is created in Settings → API access (or set here; send
+    | it as "Authorization: Bearer <token>").
+    |
+    */
+    'api' => [
+        'enabled' => (bool) env('FIREWALL_API', true),
+        'token' => env('FIREWALL_API_TOKEN'),
+        'prefix' => env('FIREWALL_API_PREFIX', 'api/firewall'),
+        'rate_limit' => (int) env('FIREWALL_API_RATE_LIMIT', 60), // requests per minute per token
     ],
 
     /*

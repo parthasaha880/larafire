@@ -10,5 +10,6 @@ return [
     'firewall_report' => 'Báo cáo',
     'firewall_protection' => 'Bảo vệ',
     'firewall_settings' => 'Cài đặt',
+    'firewall_audit' => 'Nhật ký kiểm toán',
     'firewall_manual' => 'Hướng dẫn',
 ];

@@ -34,6 +34,7 @@ final class FirewallMenu
             ['report', 'Report', 'admin.firewall.report.show', 'chart', ['View Firewall Dashboard', 'View Firewall Logs', 'Edit Firewall Settings']],
             ['protection', 'Protection', 'admin.firewall.protection.index', 'shield-plus', ['Edit Firewall Settings']],
             ['settings', 'Settings', 'admin.firewall.settings.index', 'gear', ['Edit Firewall Settings']],
+            ['audit', 'Audit log', 'admin.firewall.audit.index', 'history', ['View Firewall Audit Log', 'Edit Firewall Settings']],
         ];
 
         $items = [];

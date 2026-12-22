@@ -247,7 +247,12 @@ class FirewallProtectionController extends Controller
             return back()->withErrors($errors)->withInput()->with('lf_rule', $rule);
         }
 
+        $saved = \Larafire\Models\FirewallSetting::getValue('middleware.'.$rule);
         FirewallSettingsController::saveRule($rule, $values);
+        [$was, $now] = \Larafire\Models\FirewallAuditLog::diff(is_array($saved) ? $saved : [], (array) \Larafire\Models\FirewallSetting::getValue('middleware.'.$rule));
+        if ($was !== [] || $now !== []) {
+            \Larafire\Models\FirewallAuditLog::record('protection.updated', 'Protection changed: '.$config->ruleLabel($rule), 'settings', 'middleware.'.$rule, $was, $now);
+        }
 
         if ($rule === 'threat' && ($values['enabled'] ?? false) && app(ThreatFeeds::class)->lastUpdated() === null) {
             return redirect()->to(route('admin.firewall.protection.index').'#rule-'.$rule)
@@ -307,6 +312,8 @@ class FirewallProtectionController extends Controller
             $firewall->clearIpCache($ip);
             $blocked++;
         }
+
+        \Larafire\Models\FirewallAuditLog::record('campaign.blocked', sprintf('Attack campaign %s: %d IPs blocked for %d hours', substr($data['fingerprint'], 0, 8), $blocked, $hours), 'campaign', substr($data['fingerprint'], 0, 40));
 
         return back()->with('success', larafire_t(':count IPs blocked for :hours hours.', ['count' => $blocked, 'hours' => $hours]));
     }

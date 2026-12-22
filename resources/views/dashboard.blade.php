@@ -48,6 +48,8 @@
 
 @include('firewall::partials.update-banner', ['update' => $update ?? []])
 
+@include('firewall::partials.operations')
+
 {{-- Hero strip --}}
 <div class="card border-0 shadow-sm mb-4 overflow-hidden">
     <div class="p-4" style="background: linear-gradient(135deg, rgba(3,105,161,.10) 0%, rgba(14,165,233,.06) 45%, rgba(34,197,94,.08) 100%);">

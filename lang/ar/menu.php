@@ -10,5 +10,6 @@ return [
     'firewall_report' => 'التقرير',
     'firewall_protection' => 'الحماية',
     'firewall_settings' => 'الإعدادات',
+    'firewall_audit' => 'سجل التدقيق',
     'firewall_manual' => 'الدليل',
 ];

@@ -13,7 +13,11 @@ use Larafire\Database\Factories\FirewallIpFactory;
 class FirewallIp extends Model
 {
     /** @use HasFactory<FirewallIpFactory> */
+    use Concerns\BelongsToTenant;
     use HasFactory;
+
+    /** A tenant sees the shared IP list entries and its own. */
+    protected static bool $tenantSeesShared = true;
     use SoftDeletes;
 
     public const TYPE_BLACKLIST = 'blacklist';
@@ -50,6 +54,7 @@ class FirewallIp extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'tenant_id',
         'ip',
         'type',
         'reason',

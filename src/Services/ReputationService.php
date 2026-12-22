@@ -269,28 +269,14 @@ final class ReputationService
      */
     private function ban(string $ip, FirewallIpScore $row, array $settings): void
     {
-        $firewall = app(FirewallService::class);
+        $seconds = max(60, (int) ($settings['ban_seconds'] ?? 3600));
+        $reason = sprintf('Risk score %d reached (%d attacks)', (int) $row->score, (int) $row->attacks);
 
-        if ($firewall->isWhitelisted($ip)) {
+        if (! app(FirewallService::class)->ban($ip, $seconds, $reason, 'reputation')) {
             return;
         }
 
-        $seconds = max(60, (int) ($settings['ban_seconds'] ?? 3600));
-
-        FirewallIpHistory::withSource(
-            FirewallIpHistory::SOURCE_AUTO,
-            fn () => FirewallIp::query()->updateOrCreate(
-                ['ip' => $ip, 'type' => FirewallIp::TYPE_BLACKLIST],
-                [
-                    'reason' => sprintf('Risk score %d reached (%d attacks)', (int) $row->score, (int) $row->attacks),
-                    'blocked_until' => now()->addSeconds($seconds),
-                    'is_manual' => false,
-                ],
-            ),
-        );
-
         $row->banned_at = now();
         $row->save();
-        $firewall->clearIpCache($ip);
     }
 }

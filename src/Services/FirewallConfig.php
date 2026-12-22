@@ -23,6 +23,76 @@ final class FirewallConfig
         return (bool) config('firewall.enabled', true);
     }
 
+    /**
+     * Emergency lockdown: the strictest protection for everyone, every check blocking (Monitor
+     * only is ignored), and optionally a browser check for every visitor. Ends by itself at "until".
+     *
+     * @return array{active: bool, since: ?int, until: ?int, by: ?string, reason: ?string, challenge: bool}
+     */
+    public function lockdown(): array
+    {
+        $stored = FirewallSetting::getValue('lockdown');
+        $stored = is_array($stored) ? $stored : [];
+        $until = isset($stored['until']) && is_numeric($stored['until']) ? (int) $stored['until'] : null;
+        $active = ! empty($stored['active']) && ($until === null || $until > time());
+
+        return [
+            'active' => $active,
+            'since' => isset($stored['since']) && is_numeric($stored['since']) ? (int) $stored['since'] : null,
+            'until' => $until,
+            'by' => isset($stored['by']) ? (string) $stored['by'] : null,
+            'reason' => isset($stored['reason']) ? (string) $stored['reason'] : null,
+            'challenge' => ! empty($stored['challenge']),
+        ];
+    }
+
+    public function lockdownActive(): bool
+    {
+        return $this->enabled() && $this->lockdown()['active'];
+    }
+
+    /**
+     * What happens when a check itself fails (an error in LaraFire, not an attack):
+     * open = log it and let the request through (default), closed = refuse the request (503).
+     */
+    public function failMode(): string
+    {
+        $stored = FirewallSetting::getValue('fail_mode');
+        $mode = strtolower((string) (is_array($stored) ? ($stored['value'] ?? '') : ''));
+
+        if (! in_array($mode, ['open', 'closed'], true)) {
+            $mode = strtolower((string) config('firewall.fail_mode', 'open'));
+        }
+
+        return $mode === 'closed' ? 'closed' : 'open';
+    }
+
+    /** Days attack logs are kept (0 = forever): Settings, else firewall.log.retention_days. */
+    /**
+     * Anomaly score at which "Add to anomaly score" rules block a request (OWASP CRS default: 5).
+     */
+    public function anomalyThreshold(): int
+    {
+        $stored = FirewallSetting::getValue('anomaly');
+
+        if (is_array($stored) && isset($stored['threshold'])) {
+            return max(1, min(1000, (int) $stored['threshold']));
+        }
+
+        return max(1, min(1000, (int) config('firewall.anomaly_threshold', 5)));
+    }
+
+    public function logRetentionDays(): int
+    {
+        $stored = FirewallSetting::getValue('log.retention');
+
+        if (is_array($stored) && array_key_exists('days', $stored)) {
+            return max(0, (int) $stored['days']);
+        }
+
+        return max(0, (int) config('firewall.log.retention_days', 0));
+    }
+
     /** Count requests and visitors for the dashboard's traffic panel (Settings, else FIREWALL_TRAFFIC_STATS). */
     public function trafficTracking(): bool
     {
@@ -46,7 +116,8 @@ final class FirewallConfig
             $this->memoVersion = $version;
         }
 
-        return $this->memo[$name.'|'.$channel] ??= $this->resolveMiddleware($name, $channel);
+        // Per tenant too: custom rules include the tenant's own.
+        return $this->memo[$name.'|'.$channel.\Larafire\Support\Tenancy::cacheSuffix()] ??= $this->resolveMiddleware($name, $channel);
     }
 
     /** @var array<string, array<string, mixed>> resolved rules, rebuilt when the settings reload */
@@ -68,7 +139,14 @@ final class FirewallConfig
         }
 
         // A preset profile owns rule on/off + auto-block thresholds; "custom" keeps the overrides.
-        $base = ProtectionProfiles::apply($this->profile(), $name, $base);
+        // An emergency lockdown runs the strictest preset until it ends.
+        $lockdown = $this->lockdown();
+        $base = ProtectionProfiles::apply($lockdown['active'] ? ProtectionProfiles::ADVANCED : $this->profile(), $name, $base);
+
+        if ($lockdown['active'] && $name === 'challenge' && $lockdown['challenge']) {
+            $base['enabled'] = true;
+            $base['everyone'] = true;
+        }
 
         return $this->applyDatabaseRules($name, $base, $channel);
     }
@@ -361,7 +439,11 @@ final class FirewallConfig
      */
     public function databaseRulesFor(string $group, ?string $channel = null): array
     {
-        $rules = FirewallRule::cachedEnabledByGroup()[$group] ?? [];
+        $now = time();
+        $rules = array_values(array_filter(
+            FirewallRule::cachedEnabledByGroup()[$group] ?? [],
+            static fn (array $rule): bool => FirewallRule::isLive($rule, $now),
+        ));
 
         if ($channel === null) {
             return $rules;
@@ -390,6 +472,12 @@ final class FirewallConfig
         // the built-in patterns protect it (a group's rules never leave a channel unprotected).
         $rules = $this->databaseRulesFor($name, $channel);
 
+        if ($name === FirewallRule::GROUP_CUSTOM) {
+            $config['rules'] = $rules;
+
+            return $config;
+        }
+
         if ($rules === []) {
             return $config;
         }
@@ -399,6 +487,14 @@ final class FirewallConfig
 
         if (in_array($name, ['xss', 'sqli', 'lfi', 'php', 'session', 'rfi'], true)) {
             $config['patterns'] = $this->rulesToRegexList($block);
+
+            // Which rule each pattern came from: a match is logged against it and counted.
+            $config['pattern_rules'] = [];
+            foreach ($block as $rule) {
+                if (($compiled = $this->compileRuleToRegex($rule)) !== null && ! empty($rule['id'])) {
+                    $config['pattern_rules'][$compiled] ??= (int) $rule['id'];
+                }
+            }
         }
 
         if ($name === 'swear') {

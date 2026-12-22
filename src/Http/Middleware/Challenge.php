@@ -26,7 +26,8 @@ class Challenge
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $this->config->middlewareEnabled('challenge') || ! $this->checkable($request) || $this->challenge->passed($request)) {
+        if (! $this->config->middlewareEnabled('challenge') || ! self::checkable($request) || $this->challenge->passed($request)
+            || \Larafire\Support\FirewallSkips::skips($request, 'challenge')) {
             return $next($request);
         }
 
@@ -41,24 +42,11 @@ class Challenge
         }
 
         $request->attributes->set('larafire.blocked', true);
-        $settings = $this->challenge->settings();
-        $captcha = $this->challenge->captcha();
 
-        return response()
-            ->view('firewall::challenge', [
-                'token' => $this->challenge->issue($request, $request->getRequestUri()),
-                'provider' => $this->challenge->provider(),
-                'captcha' => $captcha,
-                'siteKey' => (string) ($settings['site_key'] ?? ''),
-                'difficulty' => $this->challenge->difficulty(),
-                'action' => route('larafire.challenge.verify'),
-                'failed' => $request->query('larafire_check') === 'failed',
-            ], 403)
-            ->header('Cache-Control', 'no-store, private')
-            ->header('X-Robots-Tag', 'noindex');
+        return $this->challenge->page($request);
     }
 
-    private function checkable(Request $request): bool
+    public static function checkable(Request $request): bool
     {
         if (! in_array($request->method(), ['GET', 'HEAD'], true) || $request->ajax() || $request->header('X-Inertia') || $request->expectsJson()) {
             return false;

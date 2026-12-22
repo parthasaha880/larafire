@@ -138,10 +138,12 @@
         'rules' => larafire_t('Detection rules'),
         'protection' => larafire_t('Request checks, rate limits, bots, threat feeds and security headers'),
         'custom-rules' => larafire_t('Custom rules'),
+        'crs' => larafire_t('OWASP Core Rule Set & rule updates'),
         'ip-lists' => larafire_t('IP lists & auto-block'),
         'channels' => larafire_t('Channels (web, mobile, API)'),
         'geo' => larafire_t('Country & VPN restrictions'),
         'logs' => larafire_t('Attack logs, reports & alerts'),
+        'operations' => larafire_t('Lockdown, audit log, backup & API'),
         'updates' => larafire_t('Updates'),
         'troubleshooting' => larafire_t('Troubleshooting'),
         'reference' => larafire_t('Reference'),
@@ -166,6 +168,17 @@
         ['FIREWALL_IPINFO_TOKEN', 'empty', larafire_t('ipinfo.io token for better geo/VPN data.')],
         ['FIREWALL_NOTIFY_MAIL / _TO', 'false / empty', larafire_t('Email an alert for each detected attack.')],
         ['FIREWALL_MAIL_SOURCE', 'auto', larafire_t('auto | env | larafire — how LaraFire sends emails. A choice saved in Settings wins.')],
+        ['FIREWALL_ALERT_LEVEL / _THROTTLE / _MAX_PER_HOUR', 'low / 15 / 30', larafire_t('Alert level, minutes between the same alert, and alerts per hour.')],
+        ['FIREWALL_ALERT_DELIVERY / _QUEUE_CONNECTION / _QUEUE', 'auto / empty / empty', larafire_t('auto | queue | after_response — how alerts are sent, and the queue connection and queue name.')],
+        ['FIREWALL_SLACK_WEBHOOK, _TEAMS_WEBHOOK, _TELEGRAM_TOKEN / _CHAT_ID, _WEBHOOK_URL / _SECRET', 'empty', larafire_t('Alert channels. Channels saved in Settings win.')],
+        ['FIREWALL_FAIL_MODE', 'open', larafire_t('open | closed — what happens when a check itself fails.')],
+        ['FIREWALL_LOG_RETENTION_DAYS', '0', larafire_t('Delete attack logs older than this many days (0 keeps all). A value saved in Settings wins.')],
+        ['FIREWALL_TRUSTED_PROXIES / FIREWALL_PROXY_HEADER', 'empty / x-forwarded-for', larafire_t('Trusted proxies: empty (the app decides), *, cloudflare or IPs and ranges, and the header with the visitor IP. A choice saved in Settings wins.')],
+        ['FIREWALL_ANOMALY_THRESHOLD', '5', larafire_t('Anomaly score that blocks a request (OWASP CRS rules).')],
+        ['FIREWALL_CRS_PARANOIA / _MODE / _AUTO_UPDATE', '1 / score / false', larafire_t('Core Rule Set paranoia level (1–4), what a match does (score | log | block), and automatic updates. Choices saved on the Rules page win.')],
+        ['FIREWALL_RULE_FEED_URL / _SECRET', 'empty', larafire_t('Rule feed URL and its signing secret.')],
+        ['FIREWALL_TENANCY / _TENANT_RESOLVER / _TENANT_HEADER / _TENANT_ISOLATE_BANS', 'false / auto / X-Tenant / false', larafire_t('Multi-tenant support, how the tenant is found (auto | host | header | a class), the header name, and bans per tenant.')],
+        ['FIREWALL_API / _TOKEN / _PREFIX / _RATE_LIMIT', 'true / empty / api/firewall / 60', larafire_t('Management API: on or off, a fixed token, the URL prefix, and requests per minute per token.')],
         ['FIREWALL_REPORT_SCHEDULE, _FREQUENCY, _TIME, _DAY, _DAYS', 'false, daily, 09:00, 1, 7', larafire_t('Scheduled security report.')],
         ['FIREWALL_ROUTE_PREFIX', 'admin', larafire_t('Admin UI is served at /{prefix}/firewall.')],
         ['FIREWALL_UI_THEME', 'auto', larafire_t('auto uses your app\'s theme colours; larafire uses LaraFire\'s own look.')],
@@ -190,6 +203,13 @@
         ['php artisan larafire:ipallow {ip}', larafire_t('Whitelist an IP so it skips every rule (--hours= for a temporary whitelist, --reason=).')],
         ['php artisan larafire:menu', larafire_t('Show how to add Firewall to your app\'s menu; --install / --remove change the starter-kit sidebar and rebuild assets (--build, --no-build).')],
         ['php artisan larafire:feeds', larafire_t('Download the threat feeds now (--status, --force). The scheduler runs it every night.')],
+        ['php artisan larafire:lockdown', larafire_t('Emergency lockdown: on, off or status (--minutes=, --reason=, --challenge).')],
+        ['php artisan larafire:rules', larafire_t('List, export, import, enable or disable rules (--group=, --id=).')],
+        ['php artisan larafire:rules update', larafire_t('Install new CRS releases and pull the rule feed (--force). The scheduler runs it every day.')],
+        ['php artisan larafire:crs', larafire_t('OWASP Core Rule Set: status, update (download the newest release), import a folder or archive, paranoia, mode, remove.')],
+        ['php artisan larafire:backup', larafire_t('Create or restore a backup of settings, rules and IP lists (--force).')],
+        ['php artisan larafire:audit', larafire_t('Show the audit log; --verify checks that no entry was changed.')],
+        ['php artisan larafire:prune', larafire_t('Delete old attack logs (--days=, --dry-run). Runs every night when retention is set.')],
         ['php artisan larafire:topips', larafire_t('Top 20 IPs by blocked requests (--limit=, --days=).')],
         ['php artisan larafire:update', larafire_t('Check for and install updates (--check, --force, --rollback).')],
         ['php artisan firewall:send-report', larafire_t('Email the security report now (--days=, --format=html|pdf|both, --scheduled).')],
@@ -265,7 +285,8 @@
                     <li class="mb-2"><strong>{{ larafire_t('Behind Cloudflare, a load balancer or nginx?') }}</strong> {!! larafire_t('Trust the proxy, otherwise every visitor looks like the proxy\'s IP and one auto-block locks everyone out. In :file:', ['file' => '<code>bootstrap/app.php</code>']) !!}
                         <pre class="bg-body-tertiary border rounded p-2 mt-2 mb-0 fs-xs">-&gt;withMiddleware(function (Middleware $middleware) {
     $middleware-&gt;trustProxies(at: '*'); // or your proxy IPs
-})</pre></li>
+})</pre>
+                        <div class="fs-sm mt-2">{!! larafire_t('Or set it in :settings → Reliability & retention → Trusted proxies (Cloudflare, or your proxy IPs and header). The page shows the IP LaraFire sees for your own request.', ['settings' => $link($settingsUrl, 'Settings')]) !!}</div></li>
                     <li class="mb-2"><strong>{{ larafire_t('Whitelist your own IPs') }}</strong> {!! larafire_t('(office, VPN, monitoring) on :page or with :env, so you can never lock yourself out.', ['page' => $link($ipsUrl, 'IP lists'), 'env' => '<code>FIREWALL_WHITELIST</code>']) !!}</li>
                     <li class="mb-2">{!! larafire_t('<strong>Turn on alerts</strong> — email notifications and the scheduled report in Settings.') !!}</li>
                     <li><strong>{{ larafire_t('Review the logs') }}</strong> — {!! larafire_t(':page show what was blocked and why. Unblock and tune anything that is a false positive.', ['page' => $link($logsUrl, 'Attack logs')]) !!}</li>
@@ -356,7 +377,29 @@
                 </div>
                 <h3 class="h6 fw-semibold">{{ larafire_t('Rules per channel') }}</h3>
                 <p class="fs-sm">{!! larafire_t('Every rule is <strong>common</strong> by default: it checks requests on all channels (web, mobile, api and any custom channel). Generated defaults are always common. To use separate rules for some channels, edit a rule and choose <em>Only selected channels</em>, then tick one or more channels. For each request LaraFire uses the group\'s common rules plus the rules limited to that request\'s channel. If a channel ends up with no rules of a group at all, that channel falls back to the built-in patterns, so limiting rules never leaves a channel unprotected. The Rules list shows each rule\'s channels.') !!}</p>
-                <p class="fs-sm mb-0">{{ larafire_t('Invalid regular expressions are skipped (and logged) instead of breaking requests. Changes apply immediately.') }}</p>
+                <p class="fs-sm">{{ larafire_t('Invalid regular expressions are skipped (and logged) instead of breaking requests. Changes apply immediately.') }}</p>
+                <h3 class="h6 fw-semibold">{{ larafire_t('Rules with your own conditions') }}</h3>
+                <ul class="fs-sm mb-0">
+                    <li>{!! larafire_t('<strong>Custom rules (Your Own Conditions)</strong> is a group of its own: instead of a pattern, a rule has up to 20 conditions on the IP or range, country, path, URL, query string, method, host, user agent, referrer, a header, parameter or cookie, route name, channel or signed-in state. It matches when all, or any, of them are true. Custom rules run right after the IP lists.') !!}</li>
+                    <li>{!! larafire_t('<strong>Actions</strong> — <em>Allow</em> skips every check, some checks, or only some inputs; <em>Block</em>; <em>Log only</em>; <em>Browser check</em> or <em>CAPTCHA</em>; <em>Rate limit</em> (requests per IP per period, then 429); <em>Temporary ban</em> of the IP.') !!}</li>
+                    <li>{!! larafire_t('<strong>Priority, schedule and severity</strong> — lower numbers run first; a rule can start and expire at set times; severity and notes help your team.') !!}</li>
+                    <li>{!! larafire_t('<strong>Hits, history, import and export</strong> — the Rules page shows how often each rule matched and turns a whole group on or off. Every change is kept as a version you can restore, and rules move between sites with Export / Import (or <code>php artisan larafire:rules</code>).') !!}</li>
+                    <li>{!! larafire_t('<strong>Whole-request checks and anomaly scores</strong> — conditions can also check every parameter, header or cookie at once, their names, the request body, uploaded file names and the raw URI, after decoding steps. <em>Add to anomaly score</em> adds points instead of blocking; the request is blocked once all matching rules together reach the threshold.') !!}</li>
+                </ul>
+            </div>
+        </section>
+
+        <section id="crs" class="card mb-4 lf-manual-section">
+            <div class="card-body">
+                <h2 class="h5 fw-semibold mb-3">{{ larafire_t('OWASP Core Rule Set & rule updates') }}</h2>
+                <p>{!! larafire_t('The OWASP Core Rule Set (CRS) is the community rule set of ModSecurity and Coraza. On :page → <em>Core Rule Set</em>, <em>Download from GitHub</em> installs the newest release, or upload its rule files or a release .zip / .tar.gz.', ['page' => $link($rulesUrl, 'Rules')]) !!}</p>
+                <ul class="fs-sm mb-0">
+                    <li>{!! larafire_t('<strong>What comes over</strong> — about 210 request rules (SQL injection, XSS, command execution, PHP and Java attacks, file access, scanners, protocol abuse) become custom rules, with their decoding steps. Rules that need ModSecurity internals are left out and counted.') !!}</li>
+                    <li>{!! larafire_t('<strong>Paranoia level</strong> — 1 (few false positives) to 4 (strict). Rules above the level are off; changing it switches only the levels in between, so rules you turned off stay off.') !!}</li>
+                    <li>{!! larafire_t('<strong>When a rule matches</strong> — <em>Anomaly score</em> adds the rule\'s points (critical 5, error 4, warning 3, notice 2) and blocks at the threshold (5: one critical match, as in CRS); <em>Log only</em> to try the rules first; or <em>Block on any match</em>.') !!}</li>
+                    <li>{!! larafire_t('<strong>Exceptions</strong> — CRS rules run after your own, so an Allow rule still wins. <em>Mark as false positive</em> on a CRS block adds an Allow rule that skips just the rules that fired.') !!}</li>
+                    <li>{!! larafire_t('<strong>Automatic updates</strong> — tick <em>Install new CRS releases automatically</em>, or set a rule feed: a URL serving a LaraFire rules export (from the site where you keep your rules), optionally signed. <code>php artisan larafire:rules update</code> runs daily with the scheduler; new rules are added, changed ones updated, dropped ones turned off.') !!}</li>
+                </ul>
             </div>
         </section>
 
@@ -413,11 +456,33 @@
                     <li>{!! larafire_t('<strong>Attack logs</strong> record the IP, rule, level, channel, URL, user agent and (trimmed) request data of every block. Blacklist and whitelist-only hits are <em>high</em> level.') !!}</li>
                     <li>{!! larafire_t('<strong>Dashboard</strong> shows trends, top attacking IPs, rules triggered and live attacks.') !!}</li>
                     <li>{!! larafire_t('<strong>Monitor entries</strong> — checks in <em>Monitor only</em> are logged with the level <em>monitor</em> and were not blocked. Each entry shows what the check found.') !!}</li>
-                    <li>{!! larafire_t('<strong>Email alerts</strong> — Settings → Notifications sends a mail for each detected attack.') !!}</li>
+                    <li>{!! larafire_t('<strong>Incidents</strong> — mark entries <em>Investigating</em>, <em>Resolved</em> or <em>False positive</em>, with a note, one by one or for a selection. Filter by status, country, dates and rule, and export the list as CSV.') !!}</li>
+                    <li>{!! larafire_t('<strong>False positives</strong> — when a real visitor was refused, <em>Mark as false positive</em> can add a custom Allow rule for that path, parameter or IP that skips only the check that fired.') !!}</li>
+                    <li>{!! larafire_t('<strong>Retention</strong> — Settings → Reliability & retention deletes attack logs older than the days you choose, every night; entries marked <em>Investigating</em> are kept.') !!}</li>
+                    <li>{!! larafire_t('<strong>Email alerts</strong> — Settings → Notifications emails detected attacks, within the limits set under Alert channels.') !!}</li>
+                    <li>{!! larafire_t('<strong>Alert channels</strong> — Settings → Alert channels sends alerts to Slack, Microsoft Teams, Telegram or any webhook (signed with a secret), for attacks from a chosen level, IP bans, check failures and lockdown. The same alert repeats at most every few minutes, with a cap per hour.') !!}</li>
+                    <li>{!! larafire_t('<strong>Sending alerts</strong> — with a queue worker, alerts go through the queue and are retried if a channel is down, so they never slow a request; without one they are sent right after the response. Settings → Alert channels → <em>Send alerts</em> changes it.') !!}</li>
                     <li>{!! larafire_t('<strong>How emails are sent</strong> — Settings → Email notifications → <em>Send emails with</em>: <em>Automatic</em> uses your app\'s mail gateway when it has one, otherwise the <code>MAIL_*</code> settings in <code>.env</code>; or choose the <code>.env</code> settings, or LaraFire\'s own SMTP server. <em>Send test email</em> tries the choice before you save it.') !!}</li>
                     <li>{!! larafire_t('<strong>Security report</strong> — view, print or download as PDF from <em>Report</em>, send it on demand, or schedule it daily/weekly in Settings.') !!}</li>
                 </ul>
                 <p class="fs-sm mb-0">{!! larafire_t('Scheduled reports need Laravel\'s scheduler running (<code>php artisan schedule:run</code> every minute via cron), or call <code>php artisan firewall:send-report --scheduled</code> from your own cron.') !!}</p>
+            </div>
+        </section>
+
+        <section id="operations" class="card mb-4 lf-manual-section">
+            <div class="card-body">
+                <h2 class="h5 fw-semibold mb-3">{{ larafire_t('Lockdown, audit log, backup & API') }}</h2>
+                <ul>
+                    <li>{!! larafire_t('<strong>Emergency lockdown</strong> — the dashboard button, <code>php artisan larafire:lockdown on</code> or the API makes every check block, ignores <em>Monitor only</em> and applies the Advanced profile, for a set time or until you end it. Optionally every visitor gets the browser check.') !!}</li>
+                    <li>{!! larafire_t('<strong>If a check fails</strong> — Settings → Reliability & retention: <em>Fail open</em> lets requests through and logs the error (recommended); <em>Fail closed</em> refuses them with 503. The dashboard shows check failures and the time the WAF adds to a request.') !!}</li>
+                    <li>{!! larafire_t('<strong>Audit log</strong> — every change to rules, settings, IP lists, incidents, lockdown, backups and API tokens: who, when, from which IP, before and after. Entries are signed in a chain, so <em>Verify integrity</em> or <code>php artisan larafire:audit --verify</code> shows any edit made directly in the database.') !!}</li>
+                    <li>{!! larafire_t('<strong>Backup & restore</strong> — Settings downloads one JSON file with your settings, rules and IP lists; restoring replaces the settings and adds what is missing. Also <code>php artisan larafire:backup</code>.') !!}</li>
+                    <li>{!! larafire_t('<strong>Trusted proxies</strong> — Settings → Reliability & retention: trust Cloudflare, a list of proxy IPs and ranges (with the header carrying the visitor IP), everyone, or leave it to the app. A forwarded header is only believed when the request comes from a trusted proxy.') !!}</li>
+                    <li>{!! larafire_t('<strong>Multi-tenant apps</strong> — with <code>FIREWALL_TENANCY=true</code> (and <code>php artisan migrate</code>), each tenant gets the shared rules and IP lists plus its own, sees only its own logs and audit entries, and its admins change only its own rules and IPs. The central admin sees everything and changes the shared settings. Tenants are found with stancl/tenancy or Spatie multitenancy, the host, a header or your own resolver.') !!}</li>
+                    <li>{!! larafire_t('<strong>Management API</strong> — create a token in Settings → Management API and send it as <code>Authorization: Bearer …</code> to :prefix: status, logs, IP block and unblock, lockdown, rules.', ['prefix' => '<code>/'.e(trim((string) config('firewall.api.prefix', 'api/firewall'), '/')).'/…</code>']) !!}</li>
+                </ul>
+                <h3 class="h6 fw-semibold">{{ larafire_t('In your code') }}</h3>
+                <p class="fs-sm mb-0">{!! larafire_t('<code>->withoutFirewall()</code> on a route skips every check except the IP block list; <code>->withoutFirewall([\'xss\'])</code> skips only those checks, and <code>->withoutFirewallInputs([\'body\'], [\'xss\'])</code> leaves those inputs out. The <code>AttackDetected</code> and <code>IpBanned</code> events let you react in your app.') !!}</p>
             </div>
         </section>
 
@@ -445,6 +510,7 @@
                 <ol class="fs-sm">
                     <li>{!! larafire_t('Open :page and find their requests — the :column column says which detector fired.', ['page' => $link($logsUrl, 'Attack logs'), 'column' => '<em>'.e(larafire_t('rule')).'</em>']) !!}</li>
                     <li>{{ larafire_t('Unblock their IP on the IP lists page (auto-block may have blacklisted it).') }}</li>
+                    <li>{!! larafire_t('Or open the log entry and choose <em>Mark as false positive</em>: LaraFire adds an exception for that path, parameter or IP.') !!}</li>
                     <li>{!! larafire_t('Switch to the <em>Basic</em> profile, or turn that one rule off in <em>Custom</em>.') !!}</li>
                     <li>{!! larafire_t('If one of the newer checks causes it, set that check to <em>Monitor only</em> on the Protection page while you look into it.') !!}</li>
                     <li>{!! larafire_t('If a specific form field triggers it, add the field name to that rule\'s <code>except_inputs</code>.') !!}</li>

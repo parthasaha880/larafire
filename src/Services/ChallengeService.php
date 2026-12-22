@@ -76,29 +76,78 @@ final class ChallengeService
         return self::CAPTCHA[$this->provider()] ?? null;
     }
 
-    public function passed(Request $request): bool
+    /**
+     * The CAPTCHA provider set up in Settings (keys present), or null.
+     */
+    public function captchaProvider(): ?string
+    {
+        $provider = $this->provider();
+
+        return $provider === 'pow' ? null : $provider;
+    }
+
+    /**
+     * Whether the visitor passed a check. With $captcha, only a CAPTCHA pass counts (a rule with
+     * the CAPTCHA action asks for one even after a proof-of-work pass), unless none is set up.
+     */
+    public function passed(Request $request, bool $captcha = false): bool
     {
         $value = (string) $request->cookies->get(self::COOKIE, '');
+        $parts = explode('.', $value);
 
-        if (! str_contains($value, '.')) {
+        // expires.signature (proof of work, older passes) or expires.kind.signature.
+        if (count($parts) === 2) {
+            [$expires, $signature] = $parts;
+            $kind = 'w';
+            $signed = 'pass|'.$expires.'|'.$this->visitor($request);
+        } elseif (count($parts) === 3 && in_array($parts[1], ['w', 'c'], true)) {
+            [$expires, $kind, $signature] = $parts;
+            $signed = 'pass|'.$expires.'|'.$kind.'|'.$this->visitor($request);
+        } else {
             return false;
         }
 
-        [$expires, $signature] = explode('.', $value, 2);
-
-        if (! ctype_digit($expires) || (int) $expires < time()) {
+        if (! ctype_digit($expires) || (int) $expires < time() || ! hash_equals($this->sign($signed), $signature)) {
             return false;
         }
 
-        return hash_equals($this->sign('pass|'.$expires.'|'.$this->visitor($request)), $signature);
+        return ! $captcha || $kind === 'c' || $this->captchaProvider() === null;
+    }
+
+    /**
+     * The check page. $mode: auto (the provider in Settings), pow (always the invisible proof of
+     * work) or captcha (the CAPTCHA, or the proof of work when none is set up).
+     */
+    public function page(Request $request, string $mode = 'auto'): \Symfony\Component\HttpFoundation\Response
+    {
+        $provider = match ($mode) {
+            'pow' => 'pow',
+            'captcha' => $this->captchaProvider() ?? 'pow',
+            default => $this->provider(),
+        };
+        $settings = $this->settings();
+
+        return response()
+            ->view('firewall::challenge', [
+                'token' => $this->issue($request, $request->getRequestUri(), $provider),
+                'provider' => $provider,
+                'captcha' => self::CAPTCHA[$provider] ?? null,
+                'siteKey' => (string) ($settings['site_key'] ?? ''),
+                'difficulty' => $this->difficulty(),
+                'action' => route('larafire.challenge.verify'),
+                'failed' => $request->query('larafire_check') === 'failed',
+            ], 403)
+            ->header('Cache-Control', 'no-store, private')
+            ->header('X-Robots-Tag', 'noindex');
     }
 
     /**
      * A token the challenge page sends back: binds the answer to this visitor and expires.
      */
-    public function issue(Request $request, string $return): string
+    public function issue(Request $request, string $return, ?string $provider = null): string
     {
         $payload = base64_encode(json_encode([
+            'p' => $provider ?? $this->provider(),
             'v' => $this->visitor($request),
             'e' => time() + 600,
             'n' => bin2hex(random_bytes(8)),
@@ -136,9 +185,15 @@ final class ChallengeService
             return null;
         }
 
-        $ok = $this->provider() === 'pow'
+        // The check the page asked for (signed in the token); older tokens: the one in Settings.
+        $provider = (string) ($data['p'] ?? $this->provider());
+        $provider = $provider === 'pow' || $provider === $this->captchaProvider() ? $provider : $this->provider();
+
+        $ok = $provider === 'pow'
             ? $this->proofOfWork($token, (string) $request->input('nonce', ''))
-            : $this->captchaPasses($request);
+            : $this->captchaPasses($request, $provider);
+
+        $this->verifiedKind = $ok ? ($provider === 'pow' ? 'w' : 'c') : null;
 
         return $ok ? (string) ($data['r'] ?? '/') : null;
     }
@@ -148,11 +203,15 @@ final class ChallengeService
         return max(1, min(6, (int) ($this->settings()['difficulty'] ?? 4)));
     }
 
+    /** w (proof of work) or c (CAPTCHA): what the last verify() passed. */
+    private ?string $verifiedKind = null;
+
     public function passCookie(Request $request): Cookie
     {
         $hours = max(1, (int) ($this->settings()['valid_hours'] ?? 12));
         $expires = time() + $hours * 3600;
-        $value = $expires.'.'.$this->sign('pass|'.$expires.'|'.$this->visitor($request));
+        $kind = $this->verifiedKind ?? ($this->provider() === 'pow' ? 'w' : 'c');
+        $value = $expires.'.'.$kind.'.'.$this->sign('pass|'.$expires.'|'.$kind.'|'.$this->visitor($request));
 
         return Cookie::create(self::COOKIE, $value, $expires, '/', null, $request->isSecure(), true, false, Cookie::SAMESITE_LAX);
     }
@@ -166,9 +225,9 @@ final class ChallengeService
         return str_starts_with(hash('sha256', $token.$nonce), str_repeat('0', $this->difficulty()));
     }
 
-    private function captchaPasses(Request $request): bool
+    private function captchaPasses(Request $request, ?string $provider = null): bool
     {
-        $captcha = $this->captcha();
+        $captcha = $provider !== null ? (self::CAPTCHA[$provider] ?? null) : $this->captcha();
         $response = (string) $request->input($captcha['field'] ?? '', '');
 
         if ($captcha === null || $response === '') {
