@@ -1,6 +1,22 @@
+@php
+    $lfTheme = \Larafire\Support\HostTheme::active();
+    $lfAppearance = $lfTheme ? \Larafire\Support\HostTheme::appearance() : 'light';
+@endphp
 <!DOCTYPE html>
-<html lang="{{ larafire_locale() }}" dir="{{ larafire_dir() }}">
+<html lang="{{ larafire_locale() }}" dir="{{ larafire_dir() }}"
+    @if ($lfTheme) class="lf-themed{{ $lfAppearance === 'dark' ? ' dark' : '' }}" @if ($lfAppearance === 'dark') data-bs-theme="dark" data-color-theme="dark" @endif @endif>
 <head>
+    @if ($lfTheme && $lfAppearance === 'system')
+        {{-- Same as the app: follow the system setting until the user picks light or dark. --}}
+        <script>
+            if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                var lfRoot = document.documentElement;
+                lfRoot.classList.add('dark');
+                lfRoot.setAttribute('data-bs-theme', 'dark');
+                lfRoot.setAttribute('data-color-theme', 'dark');
+            }
+        </script>
+    @endif
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -105,6 +121,9 @@
             .lf-nav a { margin-bottom: 0; }
         }
     </style>
+    @if ($lfTheme)
+        @include('firewall::layouts._host-theme')
+    @endif
     @stack('styles')
 </head>
 <body>
@@ -122,6 +141,19 @@
         </a>
         {{-- Standalone shell only: under Foundation this partial is empty and sidebar comes from Modules/Firewall/config/menu.php --}}
         @include('firewall::partials.menu', ['lfStandaloneNav' => true])
+        @if ($lfTheme)
+            @php
+                $lfBackUrl = (string) config('firewall.ui.back_url', '');
+                $lfBackUrl = $lfBackUrl !== '' ? url($lfBackUrl)
+                    : (\Illuminate\Support\Facades\Route::has('dashboard') ? route('dashboard') : url('/'));
+            @endphp
+            <div class="lf-sidebar-footer">
+                <a href="{{ $lfBackUrl }}" class="lf-back">
+                    <i class="{{ larafire_icon(larafire_rtl() ? 'ph-arrow-right' : 'ph-arrow-left') }}" aria-hidden="true"></i>
+                    <span>{{ larafire_t('Back to :app', ['app' => config('app.name', 'Laravel')]) }}</span>
+                </a>
+            </div>
+        @endif
     </aside>
     <div class="lf-main">
         <div class="lf-topbar">

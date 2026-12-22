@@ -5,6 +5,12 @@ installed version, so write each entry for the people who run LaraFire.
 
 Before tagging a release, rename **Unreleased** to the version and date, e.g. `## [1.0.27] - 2026-12-14`.
 
+## [1.0.31] - 2026-12-22
+
+### Added
+- **LaraFire in your app's theme.** In apps that use shadcn-style theme colours (the Laravel Vue, React and Livewire starter kits, and many Tailwind apps), LaraFire's pages take the app's colours, corners, font and light or dark mode from `resources/css/app.css`. The layout matches too: a sidebar in the app's style, the page as an inset panel, and a "Back to" link to your app. Switch it in Settings → Appearance, or with `FIREWALL_UI_THEME=larafire`.
+- **Firewall in the starter-kit sidebar.** `php artisan larafire:menu --install` adds Firewall to the sidebar of the Vue, React or Livewire Flux starter kit (only users with access see it), and `--remove` takes it out again. `larafire:install` offers it too. Vue and React apps then run `npm run build`. The corner shortcut button turns itself off once the sidebar has Firewall.
+
 ## [1.0.30] - 2026-12-22
 
 ### Added

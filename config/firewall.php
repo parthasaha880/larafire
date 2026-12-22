@@ -124,6 +124,14 @@ return [
         'launcher_position' => env('FIREWALL_LAUNCHER_POSITION', 'bottom-right'),
         // Comma-separated paths to show it on, e.g. "dashboard,backoffice/*"; empty = every page.
         'launcher_paths' => env('FIREWALL_LAUNCHER_PATHS', ''),
+        // LaraFire's own layout in the app's colours, radius and font, read from the shadcn-style
+        // tokens in resources/css/app.css (Laravel starter kits): auto / app, or larafire for
+        // LaraFire's look. Settings → Appearance overrides this once saved.
+        'theme' => env('FIREWALL_UI_THEME', 'auto'),
+        // Extra stylesheets to read the tokens from (absolute paths), before resources/css/app.css.
+        'theme_css' => array_values(array_filter(explode(',', (string) env('FIREWALL_UI_THEME_CSS', '')))),
+        // "Back to the app" link in the themed sidebar; empty = the "dashboard" route, else "/".
+        'back_url' => env('FIREWALL_UI_BACK_URL', ''),
         // Inertia apps: share the pages as the "larafire" prop for the app's own sidebar.
         'inertia_share' => (bool) env('FIREWALL_INERTIA_SHARE', true),
         'own_components' => (($__fwOwnUi = env('FIREWALL_OWN_COMPONENTS')) === null

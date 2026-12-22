@@ -84,6 +84,9 @@ class FirewallSettingsController extends Controller
             'enabled' => $config->enabled(),
             'trafficTrack' => $config->trafficTracking(),
             'launcherEnabled' => \Larafire\Support\AdminLauncher::enabled(),
+            'themeWanted' => \Larafire\Support\HostTheme::wanted(),
+            'themeAvailable' => \Larafire\Support\HostTheme::available(),
+            'themeLayoutOwn' => app(\Larafire\Support\UiLayout::class)->driver() === \Larafire\Support\UiLayout::MODE_STANDALONE,
             'launcherPosition' => \Larafire\Support\AdminLauncher::position(),
             'launcherHostMenu' => \Larafire\Support\AdminLauncher::hostMenuListsFirewall(),
             'localeSetting' => (string) (data_get(FirewallSetting::getValue('locale'), 'value') ?: config('firewall.languages.default', 'en')),
@@ -127,6 +130,9 @@ class FirewallSettingsController extends Controller
 
         FirewallSetting::putValue('enabled', ['value' => (bool) $data['enabled']]);
         FirewallSetting::putValue('traffic.track', ['value' => (bool) ($data['traffic_track'] ?? false)]);
+        if ($request->has('theme')) {
+            FirewallSetting::putValue('ui.theme', ['value' => (bool) ($data['theme'] ?? false)]);
+        }
         FirewallSetting::putValue('ui.launcher', [
             'value' => (bool) ($data['launcher'] ?? false),
             'position' => (string) ($data['launcher_position'] ?? \Larafire\Support\AdminLauncher::position()),

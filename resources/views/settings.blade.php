@@ -41,6 +41,22 @@
         </div>
     </x-form-section>
 
+    <x-form-section :title="larafire_t('Appearance')" :icon="larafire_icon('ph-palette')">
+        @if ($themeLayoutOwn && $themeAvailable)
+            <div class="form-check form-switch mb-1">
+                <input type="hidden" name="theme" value="0">
+                <input type="checkbox" class="form-check-input" name="theme" id="firewall_theme" value="1"
+                    {{ $themeWanted ? 'checked' : '' }}>
+                <label class="form-check-label fw-semibold" for="firewall_theme">{{ larafire_t('Use the app\'s colours and font') }}</label>
+            </div>
+            <div class="form-text">{{ larafire_t('LaraFire pages take the colours, corners, font and light or dark mode from your app\'s theme (resources/css/app.css). Turn off for LaraFire\'s own look.') }}</div>
+        @elseif ($themeLayoutOwn)
+            <div class="form-text">{{ larafire_t('No theme colours were found in resources/css/app.css, so LaraFire uses its own look.') }}</div>
+        @else
+            <div class="form-text">{{ larafire_t('LaraFire pages already use your app\'s layout.') }}</div>
+        @endif
+    </x-form-section>
+
     <x-form-section :title="larafire_t('Admin shortcut')" :icon="larafire_icon('ph-compass')">
         <div class="form-check form-switch mb-1">
             <input type="hidden" name="launcher" value="0">

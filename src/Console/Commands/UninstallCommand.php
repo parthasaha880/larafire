@@ -140,6 +140,15 @@ class UninstallCommand extends Command
 
         $steps = [];
 
+        // The Firewall entry larafire:menu --install added to a starter-kit sidebar.
+        $kit = \Larafire\Support\StarterKitMenu::detect();
+        if ($kit !== null && \Larafire\Support\StarterKitMenu::remove() === 'removed') {
+            $this->components->twoColumnDetail('Sidebar Firewall entry', 'removed from '.\Larafire\Support\StarterKitMenu::relative($kit['file']));
+            if (\Larafire\Support\StarterKitMenu::needsBuild($kit['kind'])) {
+                $steps[] = 'npm run build (the sidebar changed)';
+            }
+        }
+
         // bootstrap/app.php must not reference LaraFire classes once the package is gone, or every
         // request fails with "Target class [Larafire\\Http\\Middleware\\Firewall] does not exist".
         $bootstrapClean = $this->cleanBootstrapApp();

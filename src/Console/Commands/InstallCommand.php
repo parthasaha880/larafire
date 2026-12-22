@@ -162,6 +162,11 @@ class InstallCommand extends Command
 
         FirewallAccess::forgetPermissionsCache();
         $this->checkDuplicateRouteNames();
+
+        if (! $foundationPresent && ! $modulesBridge) {
+            $this->offerStarterKitMenu();
+        }
+
         $this->printNextSteps($effective, $effectiveFrontend, $foundationPresent, $foundationResult);
 
         $this->components->success(
@@ -811,6 +816,33 @@ MD;
 
         $this->components->bulletList($steps);
         $this->warnAboutAdminAccess($foundationPresent);
+    }
+
+    /**
+     * Starter-kit apps (Vue, React, Livewire Flux): add Firewall to their sidebar, if the user agrees.
+     */
+    private function offerStarterKitMenu(): void
+    {
+        $kit = \Larafire\Support\StarterKitMenu::detect();
+
+        if ($kit === null || \Larafire\Support\StarterKitMenu::installed()) {
+            return;
+        }
+
+        $file = \Larafire\Support\StarterKitMenu::relative($kit['file']);
+
+        if (! $this->input->isInteractive() || ! $this->confirm('Add "Firewall" to your sidebar ('.$file.')?', true)) {
+            $this->components->twoColumnDetail('Sidebar', 'not changed (later: php artisan larafire:menu --install)');
+
+            return;
+        }
+
+        $result = \Larafire\Support\StarterKitMenu::install();
+        $this->components->twoColumnDetail('Sidebar Firewall entry', match ($result) {
+            'added' => 'added to '.$file.(\Larafire\Support\StarterKitMenu::needsBuild($kit['kind']) ? ' (run npm run build)' : ''),
+            'manual' => '<fg=yellow>could not patch '.$file.'</> (see php artisan larafire:menu)',
+            default => $result,
+        });
     }
 
     /**

@@ -71,6 +71,10 @@ final class AdminLauncher
                 }
             }
 
+            if (StarterKitMenu::installed()) {
+                return true;
+            }
+
             return is_array(config('rolepermission.customized-menu'));
         } catch (\Throwable) {
             return false;

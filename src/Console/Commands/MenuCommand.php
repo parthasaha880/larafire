@@ -4,19 +4,27 @@ namespace Larafire\Console\Commands;
 
 use Illuminate\Console\Command;
 use Larafire\Support\AdminLauncher;
+use Larafire\Support\StarterKitMenu;
 
 /**
  * How the LaraFire admin is reached in this app, and the lines that add a Firewall entry to the
- * app's own sidebar (Vue / React starter kits, Livewire Flux, Blade). Changes no files.
+ * app's own sidebar (Vue / React starter kits, Livewire Flux, Blade). Changes files only with
+ * --install / --remove (see StarterKitMenu).
  */
 final class MenuCommand extends Command
 {
-    protected $signature = 'larafire:menu';
+    protected $signature = 'larafire:menu
+                            {--install : Add Firewall to the starter-kit sidebar (Vue, React or Livewire Flux)}
+                            {--remove : Take that Firewall entry out again}';
 
     protected $description = 'Show how to add LaraFire to this app\'s own menu';
 
     public function handle(): int
     {
+        if ($this->option('install') || $this->option('remove')) {
+            return $this->patchSidebar((bool) $this->option('remove'));
+        }
+
         $prefix = trim((string) config('firewall.route_prefix', 'admin'), '/');
         $url = '/'.($prefix === '' ? 'firewall' : $prefix.'/firewall');
 
@@ -40,7 +48,12 @@ final class MenuCommand extends Command
         }
 
         $this->newLine();
-        $this->line('  The shortcut button needs no changes. To list Firewall in your own sidebar as well:');
+        if (($kit = StarterKitMenu::detect()) !== null) {
+            $this->line('  Add Firewall to your sidebar automatically: <options=bold>php artisan larafire:menu --install</>');
+            $this->line('  ('.\Larafire\Support\StarterKitMenu::relative($kit['file']).'; undo with --remove). Or add these lines yourself:');
+        } else {
+            $this->line('  The shortcut button needs no changes. To list Firewall in your own sidebar as well:');
+        }
         $this->newLine();
 
         foreach ($this->snippets() as [$title, $file, $code]) {
@@ -52,6 +65,38 @@ final class MenuCommand extends Command
         $this->line('  Then you can turn the button off in Settings → Admin shortcut, or with FIREWALL_LAUNCHER=false.');
 
         return self::SUCCESS;
+    }
+
+    private function patchSidebar(bool $remove): int
+    {
+        $kit = StarterKitMenu::detect();
+
+        if ($kit === null) {
+            $this->components->warn('No starter-kit sidebar found (AppSidebar.vue, app-sidebar.tsx or a Flux sidebar.blade.php). Run php artisan larafire:menu for the lines to add yourself.');
+
+            return self::FAILURE;
+        }
+
+        $file = \Larafire\Support\StarterKitMenu::relative($kit['file']);
+        $result = $remove ? StarterKitMenu::remove() : StarterKitMenu::install();
+
+        match ($result) {
+            'added' => $this->components->info('Firewall added to '.$file.'. The original is in storage/app/larafire/backups.'),
+            'present' => $this->components->info('Firewall is already in '.$file.'.'),
+            'removed' => $this->components->info('Firewall removed from '.$file.'.'),
+            'absent' => $this->components->info('There is no LaraFire entry in '.$file.'.'),
+            default => $this->components->warn('Could not patch '.$file.' safely (it differs from the starter kit). Run php artisan larafire:menu for the lines to add yourself.'),
+        };
+
+        if (in_array($result, ['added', 'removed'], true) && StarterKitMenu::needsBuild($kit['kind'])) {
+            $this->line('  Rebuild your assets to see it: <options=bold>npm run build</> (or keep <options=bold>npm run dev</> running).');
+        }
+
+        if ($result === 'added') {
+            $this->line('  The corner shortcut button now stays off unless you turn it on in Settings → Admin shortcut.');
+        }
+
+        return in_array($result, ['added', 'present', 'removed', 'absent'], true) ? self::SUCCESS : self::FAILURE;
     }
 
     private function launcherState(): string
