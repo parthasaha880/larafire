@@ -48,7 +48,7 @@
 
 @include('firewall::partials.update-banner', ['update' => $update ?? []])
 
-@include('firewall::partials.operations')
+
 
 {{-- Hero strip --}}
 <div class="card border-0 shadow-sm mb-4 overflow-hidden">
@@ -180,6 +180,11 @@
     $healthDash = 2 * M_PI * 42;
     $healthOffset = $healthDash * (1 - ($healthRing / 100));
 @endphp
+
+{{--Operations panel: enable/disable, block/unblock, whitelist/unwhitelist, etc. --}}
+
+@include('firewall::partials.operations')
+
 
 {{-- Today: traffic, malicious activity and security actions, then the same per channel. --}}
 @php

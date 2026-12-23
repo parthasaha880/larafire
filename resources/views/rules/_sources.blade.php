@@ -103,7 +103,9 @@
                             <a href="{{ route('admin.firewall.rules.index', ['source' => 'crs']) }}" class="btn btn-sm btn-light border"><i class="{{ larafire_icon('ph-magnifying-glass') }} me-1"></i>{{ larafire_t('Show CRS rules') }}</a>
                         </div>
                     </form>
-                    <form method="POST" action="{{ route('admin.firewall.rules.crs.remove') }}" class="mt-2" onsubmit="return confirm(@js(larafire_t('Delete every Core Rule Set rule?')))">
+                    <form method="POST" action="{{ route('admin.firewall.rules.crs.remove') }}" class="mt-2" data-lf-confirm="{{ larafire_t('Delete every Core Rule Set rule?') }}"
+                          data-lf-confirm-title="{{ larafire_t('Remove the Core Rule Set') }}" data-lf-confirm-ok="{{ larafire_t('Delete') }}"
+                          data-lf-confirm-tone="danger" data-lf-confirm-icon="ph-trash">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-sm btn-link text-danger px-0"><i class="{{ larafire_icon('ph-trash') }} me-1"></i>{{ larafire_t('Remove the Core Rule Set') }}</button>

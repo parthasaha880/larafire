@@ -60,7 +60,9 @@
                                     <span class="fs-xs text-muted">{{ implode(', ', array_map(fn ($rule) => $ruleLabels[$rule] ?? strtoupper($rule), $campaign['rules'])) }}</span>
                                     @if ($canBlock ?? false)
                                         <form method="POST" action="{{ route('admin.firewall.campaigns.block') }}" class="ms-auto"
-                                            onsubmit="return confirm(@js(larafire_t('Block these :count IPs for 24 hours?', ['count' => $campaign['ips']])));">
+                                            data-lf-confirm="{{ larafire_t('Block these :count IPs for 24 hours?', ['count' => $campaign['ips']]) }}"
+                                            data-lf-confirm-title="{{ larafire_t('Block campaign') }}" data-lf-confirm-ok="{{ larafire_t('Block') }}"
+                                            data-lf-confirm-tone="danger" data-lf-confirm-icon="ph-prohibit">
                                             @csrf
                                             <input type="hidden" name="fingerprint" value="{{ $campaign['fingerprint'] }}">
                                             <input type="hidden" name="hours" value="24">

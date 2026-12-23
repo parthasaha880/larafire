@@ -13,7 +13,7 @@
 @endphp
 
 @section('content')
-<div class="larafire-ui" dir="{{ larafire_dir() }}" lang="{{ larafire_locale() }}">{!! $lfContent !!}</div>
+<div class="larafire-ui" dir="{{ larafire_dir() }}" lang="{{ larafire_locale() }}">{!! $lfContent !!}@include('firewall::partials.confirm-dialog')</div>
 @overwrite
 
 @if ($lfUi->driver() !== \Larafire\Support\UiLayout::MODE_STANDALONE)

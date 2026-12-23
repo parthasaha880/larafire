@@ -212,7 +212,8 @@
                 @endif
                 @can('Edit Firewall Rule')
                     @foreach ([1 => ['ph-toggle-right', request()->filled('group') ? 'Turn group on' : 'Turn all on'], 0 => ['ph-toggle-left', request()->filled('group') ? 'Turn group off' : 'Turn all off']] as $lfOn => [$lfIcon, $lfText])
-                        <form method="POST" action="{{ route('admin.firewall.rules.bulk') }}" class="d-inline m-0" onsubmit="return confirm(@js(larafire_t('Change every rule in this view?')))">
+                        <form method="POST" action="{{ route('admin.firewall.rules.bulk') }}" class="d-inline m-0" data-lf-confirm="{{ larafire_t('Change every rule in this view?') }}" data-lf-confirm-title="{{ larafire_t($lfText) }}"
+                              data-lf-confirm-ok="{{ larafire_t('Continue') }}" data-lf-confirm-tone="warning" data-lf-confirm-icon="{{ $lfIcon }}">
                             @csrf
                             <input type="hidden" name="group" value="{{ request('group') }}">
                             <input type="hidden" name="enabled" value="{{ $lfOn }}">

@@ -12,7 +12,9 @@
                     <i class="{{ larafire_icon('ph-download-simple') }} me-1"></i>{{ larafire_t('Download backup') }}
                 </a>
                 <form method="POST" action="{{ route('admin.firewall.settings.restore') }}" enctype="multipart/form-data" class="d-flex flex-wrap align-items-end gap-2"
-                      onsubmit="return confirm(@js(larafire_t('Restore this backup? Your current settings are replaced.')))">
+                      data-lf-confirm="{{ larafire_t('Restore this backup? Your current settings are replaced.') }}"
+                      data-lf-confirm-title="{{ larafire_t('Restore backup') }}" data-lf-confirm-ok="{{ larafire_t('Restore') }}"
+                      data-lf-confirm-tone="warning" data-lf-confirm-icon="ph-arrow-counter-clockwise">
                     @csrf
                     <div>
                         <label class="form-label fs-sm mb-1" for="lf_backup_file">{{ larafire_t('Restore from file') }}</label>
@@ -50,7 +52,9 @@
                 @endunless
                 @unless ($apiInfo['env'] ?? false)
                     <div class="d-flex flex-wrap gap-2">
-                        <form method="POST" action="{{ route('admin.firewall.settings.api-token') }}" onsubmit="return {{ $apiInfo ? 'confirm('.\Illuminate\Support\Js::from(larafire_t('Replace the token? Scripts using the old one stop working.')).')' : 'true' }}">
+                        <form method="POST" action="{{ route('admin.firewall.settings.api-token') }}" @if ($apiInfo) data-lf-confirm="{{ larafire_t('Replace the token? Scripts using the old one stop working.') }}"
+                              data-lf-confirm-title="{{ larafire_t('New token') }}" data-lf-confirm-ok="{{ larafire_t('Replace') }}"
+                              data-lf-confirm-tone="warning" data-lf-confirm-icon="ph-key" @endif>
                             @csrf
                             <button type="submit" class="btn btn-sm btn-light border"><i class="{{ larafire_icon('ph-key') }} me-1"></i>{{ $apiInfo ? larafire_t('New token') : larafire_t('Create token') }}</button>
                         </form>
