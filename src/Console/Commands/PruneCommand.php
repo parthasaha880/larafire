@@ -51,6 +51,11 @@ class PruneCommand extends Command
 
         $this->info(sprintf('Deleted %d log entries older than %d days (before %s).', $deleted, $days, $cutoff->toDateString()));
 
+        // MCP activity has its own retention (FIREWALL_MCP_LOG_DAYS).
+        if (($mcp = \Larafire\Mcp\McpMonitor::prune()) > 0) {
+            $this->info(sprintf('Deleted %d MCP activity entries.', $mcp));
+        }
+
         return self::SUCCESS;
     }
 }

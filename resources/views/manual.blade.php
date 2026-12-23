@@ -145,6 +145,8 @@
         'geo' => larafire_t('Country & VPN restrictions'),
         'logs' => larafire_t('Attack logs, reports & alerts'),
         'operations' => larafire_t('Lockdown, audit log, backup & API'),
+        'api' => larafire_t('Management API'),
+        'mcp' => larafire_t('MCP server'),
         'updates' => larafire_t('Updates'),
         'troubleshooting' => larafire_t('Troubleshooting'),
         'reference' => larafire_t('Reference'),
@@ -181,6 +183,11 @@
         ['FIREWALL_RULE_FEED_URL / _SECRET', 'empty', larafire_t('Rule feed URL and its signing secret.')],
         ['FIREWALL_TENANCY / _TENANT_RESOLVER / _TENANT_HEADER / _TENANT_ISOLATE_BANS', 'false / auto / X-Tenant / false', larafire_t('Multi-tenant support, how the tenant is found (auto | host | header | a class), the header name, and bans per tenant.')],
         ['FIREWALL_API / _TOKEN / _PREFIX / _RATE_LIMIT', 'true / empty / api/firewall / 60', larafire_t('Management API: on or off, a fixed token, the URL prefix, and requests per minute per token.')],
+        ['FIREWALL_API_GUARDS', 'auto', larafire_t('Which of your app’s token guards the management API tries first: auto, none, or guard names such as sanctum,api.')],
+        ['FIREWALL_MCP / _READ_ONLY / _ORIGINS', 'true / false / empty', larafire_t('MCP server for AI assistants: on or off, read-only, and other allowed browser origins. A choice saved in Settings wins.')],
+        ['FIREWALL_MCP_HTTP / _STDIO / FIREWALL_CHANNEL_MCP', 'true / true / true', larafire_t('MCP channels: HTTP, stdio (larafire:mcp), and whether the WAF inspects MCP requests. A choice saved in Settings wins.')],
+        ['FIREWALL_MCP_DISABLED_TOOLS', 'empty', larafire_t('MCP tools assistants may not use, comma-separated. The choice in Settings wins.')],
+        ['FIREWALL_MCP_MONITOR / _LOG_DAYS', 'true / 30', larafire_t('Record MCP requests and refused connections, and for how many days (0 keeps them).')],
         ['FIREWALL_REPORT_SCHEDULE, _FREQUENCY, _TIME, _DAY, _DAYS', 'false, daily, 09:00, 1, 7', larafire_t('Scheduled security report.')],
         ['FIREWALL_REPORT_STYLE', 'default', larafire_t('Email report style: default | executive | incident | technical | pdf. A choice saved in Settings wins.')],
         ['FIREWALL_ROUTE_PREFIX', 'admin', larafire_t('Admin UI is served at /{prefix}/firewall.')],
@@ -201,6 +208,7 @@
         ['php artisan larafire:iplist', larafire_t('List blocked and whitelisted IPs (--type=, --search=, --expired, --json).')],
         ['php artisan larafire:ipunallow {ip}', larafire_t('Remove an IP from the whitelist.')],
         ['php artisan larafire:report', larafire_t('Email the report (send), save it (html, pdf) or choose the email style (style); --days=, --format=, --style=, --to=, --path=.')],
+        ['php artisan larafire:mcp', larafire_t('Run the MCP server over stdio for an AI assistant on this server; --activity shows MCP requests and clients (--limit=, --status=, --json).')],
         ['php artisan larafire:help', larafire_t('Show commands, options and the current configuration.')],
         ['php artisan larafire:status', larafire_t('Is the firewall running? Shows the master switch and where it is set, the profile, engine, active rules, blocked IPs and today\'s attacks (--json).')],
         ['php artisan larafire:start', larafire_t('Turn the firewall on (the same master switch as in Settings; wins over FIREWALL_ENABLED, no config:clear needed).')],
@@ -520,10 +528,403 @@ php artisan larafire:report send --style=executive    # email the report; also h
                     <li>{!! larafire_t('<strong>Backup & restore</strong> — Settings downloads one JSON file with your settings, rules and IP lists; restoring replaces the settings and adds what is missing. Also <code>php artisan larafire:backup</code>.') !!}</li>
                     <li>{!! larafire_t('<strong>Trusted proxies</strong> — Settings → Reliability & retention: trust Cloudflare, a list of proxy IPs and ranges (with the header carrying the visitor IP), everyone, or leave it to the app. A forwarded header is only believed when the request comes from a trusted proxy.') !!}</li>
                     <li>{!! larafire_t('<strong>Multi-tenant apps</strong> — with <code>FIREWALL_TENANCY=true</code> (and <code>php artisan migrate</code>), each tenant gets the shared rules and IP lists plus its own, sees only its own logs and audit entries, and its admins change only its own rules and IPs. The central admin sees everything and changes the shared settings. Tenants are found with stancl/tenancy or Spatie multitenancy, the host, a header or your own resolver.') !!}</li>
-                    <li>{!! larafire_t('<strong>Management API</strong> — create a token in Settings → Management API and send it as <code>Authorization: Bearer …</code> to :prefix: status, logs, IP block and unblock, lockdown, rules.', ['prefix' => '<code>/'.e(trim((string) config('firewall.api.prefix', 'api/firewall'), '/')).'/…</code>']) !!}</li>
+                    <li>{!! larafire_t('<strong>Management API</strong> — configure and run LaraFire from scripts and other systems: see :link.', ['link' => '<a href="#api">'.e(larafire_t('Management API')).'</a>']) !!}</li>
                 </ul>
                 <h3 class="h6 fw-semibold">{{ larafire_t('In your code') }}</h3>
                 <p class="fs-sm mb-0">{!! larafire_t('<code>->withoutFirewall()</code> on a route skips every check except the IP block list; <code>->withoutFirewall([\'xss\'])</code> skips only those checks, and <code>->withoutFirewallInputs([\'body\'], [\'xss\'])</code> leaves those inputs out. The <code>AttackDetected</code> and <code>IpBanned</code> events let you react in your app.') !!}</p>
+            </div>
+        </section>
+
+        {{-- Management API reference --}}
+        @php
+            $apiBase = url(trim((string) config('firewall.api.prefix', 'api/firewall'), '/'));
+            $apiPerms = \Larafire\Support\HostApiTokens::permissions();
+            $apiCatalog = \Larafire\Support\SettingsCatalog::make();
+            $apiGroups = [];
+            foreach ($apiCatalog->definitions() as $apiKey => $apiDef) {
+                $apiGroups[$apiDef['group']][$apiKey] = $apiDef;
+            }
+            $apiShow = static fn ($v): string => match (true) {
+                is_bool($v) => $v ? 'true' : 'false',
+                is_array($v) => $v === [] ? '[]' : json_encode(array_values($v)),
+                $v === null || $v === '' => '—',
+                default => (string) $v,
+            };
+            $apiAccepts = static fn (array $d): string => match ($d['type']) {
+                'bool' => 'true | false',
+                'choice' => count($d['choices']) > 8 ? larafire_t('a language code, or auto') : implode(' | ', $d['choices']),
+                'int' => $d['min'].'–'.$d['max'],
+                'emails' => larafire_t('list of email addresses'),
+                'countries' => larafire_t('list of country codes'),
+                'ips' => larafire_t('list of IPs or ranges'),
+                'tools' => larafire_t('list of tool names, or look | operations | all'),
+                default => $d['type'],
+            };
+            // [method, path, route name, parameters, description]
+            $apiEndpoints = [
+                larafire_t('Overview') => [
+                    ['GET', '/', 'index', '', larafire_t('Every endpoint and the LaraFire version. A quick way to test a token.')],
+                    ['GET', '/status', 'status', '', larafire_t('Firewall switch, profile, lockdown, fail mode, version, today\'s requests, attacks and check time, blocked IPs and enabled rules.')],
+                ],
+                larafire_t('Settings') => [
+                    ['GET', '/settings', 'settings', '', larafire_t('Every setting: its value, group, type, the values it accepts and a short help text.')],
+                    ['GET', '/settings/{key}', 'settings.show', '', larafire_t('One setting.')],
+                    ['PATCH', '/settings', 'settings.update', '{"key": value, …}', larafire_t('Change several settings at once. Every value is checked first: one bad value saves nothing.')],
+                    ['PUT', '/settings/{key}', 'settings.set', '{"value": …}', larafire_t('Change one setting.')],
+                ],
+                larafire_t('Modes & lockdown') => [
+                    ['GET', '/modes', 'modes', '', larafire_t('Whether GUI mode and CLI mode are on.')],
+                    ['PUT', '/modes', 'modes.update', 'gui, cli', larafire_t('Turn GUI mode and CLI mode on or off (true / false). At least one stays on.')],
+                    ['POST', '/lockdown', 'lockdown', 'state, minutes, reason, challenge', larafire_t('Emergency lockdown: state on or off; minutes (1–10080) ends it on its own; challenge sends every visitor through the browser check.')],
+                ],
+                larafire_t('Attack logs') => [
+                    ['GET', '/logs', 'logs', 'since_id, level, ip, rule, status, search, days, limit', larafire_t('Attack logs, newest first (limit 1–500, default 100). With since_id, only newer entries, oldest first: poll it to forward attacks to another system.')],
+                    ['GET', '/logs/{id}', 'logs.show', '', larafire_t('One entry with its user agent, request data, headers and incident note.')],
+                    ['PATCH', '/logs/{id}', 'logs.update', 'status, note', larafire_t('Set the incident status: open, investigating, resolved or false_positive, with an optional note.')],
+                    ['DELETE', '/logs/{id}', 'logs.delete', '', larafire_t('Delete one entry.')],
+                ],
+                larafire_t('IP lists') => [
+                    ['GET', '/ips', 'ips', 'type, search', larafire_t('Blocked IPs; type=whitelist for allowed ones, type=all for both. Expired entries are left out.')],
+                    ['POST', '/ips/block', 'ips.block', 'ip, minutes, reason', larafire_t('Block an IP or range. Without minutes the block is permanent. A whitelisted IP gives 409.')],
+                    ['POST', '/ips/unblock', 'ips.unblock', 'ip', larafire_t('Remove an IP from the blocklist.')],
+                    ['POST', '/ips/allow', 'ips.allow', 'ip, minutes, reason', larafire_t('Whitelist an IP or range: it skips every rule. Any block on it is removed.')],
+                    ['POST', '/ips/unallow', 'ips.unallow', 'ip', larafire_t('Remove an IP from the whitelist.')],
+                ],
+                larafire_t('Rules') => [
+                    ['GET', '/rules', 'rules', 'group, enabled', larafire_t('Detection rules, by group.')],
+                    ['GET', '/rules/{id}', 'rules.show', '', larafire_t('One rule with all its fields.')],
+                    ['POST', '/rules', 'rules.store', larafire_t('rule fields'), larafire_t('Create a rule (fields below).')],
+                    ['PUT', '/rules/{id}', 'rules.update', larafire_t('rule fields'), larafire_t('Replace a rule: send every field, as when creating it.')],
+                    ['POST', '/rules/{id}/toggle', 'rules.toggle', 'enabled', larafire_t('Turn a rule on or off; without enabled it flips.')],
+                    ['DELETE', '/rules/{id}', 'rules.delete', '', larafire_t('Delete a rule.')],
+                ],
+                larafire_t('Reports & audit') => [
+                    ['POST', '/report/send', 'report.send', 'to, days, style, format', larafire_t('Email the firewall report now. to defaults to the notify.to setting; style is default, executive, incident, technical or pdf; format is html, pdf or both.')],
+                    ['GET', '/audit', 'audit', 'since_id, action, limit', larafire_t('The audit log: who changed what and when, with the values before and after.')],
+                ],
+            ];
+        @endphp
+        <section id="api" class="card mb-4 lf-manual-section">
+            <div class="card-body">
+                <h2 class="h5 fw-semibold mb-3">{{ larafire_t('Management API') }}</h2>
+                <p>{!! larafire_t('A JSON REST API to configure and run LaraFire from scripts, deployment tools and other systems: settings, modes, lockdown, attack logs, IP lists, rules, reports and the audit log. Everything it changes is written to the audit log.') !!}</p>
+                <p class="fs-sm">{{ larafire_t('Base URL') }}: <code>{{ $apiBase }}</code>@unless (config('firewall.api.enabled', true)) · <span class="text-warning">{!! larafire_t('Off: <code>FIREWALL_API=false</code> in .env.') !!}</span>@endunless</p>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Authentication') }}</h3>
+                <p class="fs-sm">{!! larafire_t('Send a token in the <code>Authorization: Bearer …</code> header. Two kinds of token work, tried in this order:') !!}</p>
+                <ol class="fs-sm">
+                    <li>{!! larafire_t('<strong>Your app’s own API token</strong> (Sanctum, Passport, JWT). It works for accounts that may manage the firewall, with the permission shown for each endpoint below, once firewall access is limited by Firewall permissions or <code>FIREWALL_ADMINS</code>. Sanctum tokens need the <code>larafire</code> or <code>*</code> ability. The audit log names the account.') !!}</li>
+                    <li>{!! larafire_t('<strong>The LaraFire token</strong> from Settings → Management API (shown once, stored as a hash), or <code>FIREWALL_API_TOKEN</code> in .env. It can call every endpoint; the audit log shows “api”.') !!}</li>
+                </ol>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">TOKEN=lf_…   # or a Sanctum token: $user-&gt;createToken('ops', ['larafire'])-&gt;plainTextToken
+curl -H "Authorization: Bearer $TOKEN" {{ $apiBase }}/status</pre>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Requests and responses') }}</h3>
+                <ul class="fs-sm">
+                    <li>{!! larafire_t('Send bodies as JSON with <code>Content-Type: application/json</code> (form fields work too). Every answer is JSON, errors included.') !!}</li>
+                    <li>{!! larafire_t('Times are ISO 8601. Lists come under <code>data</code>.') !!}</li>
+                    <li>{!! larafire_t('Rate limits: :limit requests a minute per token (<code>FIREWALL_API_RATE_LIMIT</code>); 10 wrong tokens from one IP lock it out for 5 minutes.', ['limit' => '<strong>'.(int) config('firewall.api.rate_limit', 60).'</strong>']) !!}</li>
+                    <li>{!! larafire_t('Settings, modes, lockdown and reports belong to the central admin in a multi-tenant app.') !!}</li>
+                </ul>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Errors') }}</h3>
+                <div class="table-responsive mb-2">
+                    <table class="table table-sm fs-xs align-middle">
+                        <thead><tr><th>{{ larafire_t('Status') }}</th><th>{{ larafire_t('Meaning') }}</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>401</code></td><td>{{ larafire_t('No token, or a token that is not valid.') }}</td></tr>
+                            <tr><td><code>403</code></td><td>{{ larafire_t('The app token’s account lacks the permission, or app tokens are not accepted yet.') }}</td></tr>
+                            <tr><td><code>404</code></td><td>{{ larafire_t('Unknown entry or setting, or the API is off.') }}</td></tr>
+                            <tr><td><code>409</code></td><td>{{ larafire_t('Not possible right now, e.g. blocking a whitelisted IP, or no way to send email.') }}</td></tr>
+                            <tr><td><code>422</code></td><td>{!! larafire_t('A value was refused: <code>errors</code> lists the problem per field or setting key.') !!}</td></tr>
+                            <tr><td><code>429</code></td><td>{!! larafire_t('Rate limit reached: wait the seconds in <code>Retry-After</code>.') !!}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">{"message": "Nothing was saved: 1 value was refused.",
+ "errors": {"fail_mode": ["\"maybe\" is not one of: open, closed."]}}</pre>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Endpoints') }}</h3>
+                <p class="fs-sm">{!! larafire_t('Paths are relative to the base URL. The permission column applies to app tokens; the LaraFire token may call everything.') !!}</p>
+                @foreach ($apiEndpoints as $apiGroup => $apiRows)
+                    <div class="fw-semibold fs-sm mt-2">{{ $apiGroup }}</div>
+                    <div class="table-responsive mb-2">
+                        <table class="table table-sm fs-xs align-middle lf-api-table">
+                            <colgroup><col style="width:9%"><col style="width:15%"><col style="width:21%"><col style="width:19%"><col></colgroup>
+                            <thead><tr><th>{{ larafire_t('Method') }}</th><th>{{ larafire_t('Path') }}</th><th>{{ larafire_t('Parameters') }}</th><th>{{ larafire_t('Permission') }}</th><th>{{ larafire_t('What it does') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($apiRows as [$apiMethod, $apiPath, $apiRoute, $apiParams, $apiWhat])
+                                    <tr>
+                                        <td><span class="badge bg-body-secondary text-body border">{{ $apiMethod }}</span></td>
+                                        <td><code>{{ $apiPath }}</code></td>
+                                        <td>@if ($apiParams !== '')<code>{{ $apiParams }}</code>@else — @endif</td>
+                                        <td>{{ ($apiPerms[$apiRoute] ?? []) === [] ? larafire_t('any valid token') : implode(' / ', $apiPerms[$apiRoute]) }}</td>
+                                        <td>{{ $apiWhat }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endforeach
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Setting keys') }}</h3>
+                <p class="fs-sm">{!! larafire_t('The keys for <code>/settings</code>, the same as <code>php artisan larafire:settings</code>. Lists take a JSON array or a comma-separated string; an empty list clears them. The current value is from this app.') !!}</p>
+                <div class="table-responsive mb-2">
+                    <table class="table table-sm fs-xs align-middle">
+                        <thead><tr><th>{{ larafire_t('Key') }}</th><th>{{ larafire_t('Accepts') }}</th><th>{{ larafire_t('Current value') }}</th><th>{{ larafire_t('What it does') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($apiGroups as $apiGroupName => $apiDefs)
+                                <tr class="table-light"><td colspan="4" class="fw-semibold">{{ $apiGroupName }}</td></tr>
+                                @foreach ($apiDefs as $apiKey => $apiDef)
+                                    @php $apiValue = rescue(fn () => ($apiDef['get'])(), null, false); @endphp
+                                    <tr>
+                                        <td class="text-nowrap"><code>{{ $apiKey }}</code></td>
+                                        <td>{{ $apiAccepts($apiDef) }}</td>
+                                        <td class="text-break"><code>{{ \Illuminate\Support\Str::limit($apiShow($apiValue), 60) }}</code></td>
+                                        <td>{{ $apiDef['help'] }}</td>
+                                    </tr>
+                                @endforeach
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <p class="fs-sm">{!! larafire_t('Rule switches (<code>rule.*</code>) only take effect in the Custom profile: set <code>profile</code> to <code>custom</code> in the same call. The answer then carries a note.') !!}</p>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Rule fields') }}</h3>
+                <div class="table-responsive mb-2">
+                    <table class="table table-sm fs-xs align-middle">
+                        <thead><tr><th>{{ larafire_t('Field') }}</th><th>{{ larafire_t('What it holds') }}</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>group</code> *</td><td>{{ implode(', ', \Larafire\Http\Requests\FirewallRuleRequest::groups()) }}. {{ larafire_t('custom has conditions; the others feed a built-in check with a pattern.') }}</td></tr>
+                            <tr><td><code>name</code> *</td><td>{{ larafire_t('A name, up to 255 characters.') }}</td></tr>
+                            <tr><td><code>action</code> *</td><td>{{ larafire_t('block or allow; custom rules also log, challenge, captcha, rate_limit, ban or score.') }}</td></tr>
+                            <tr><td><code>match_type</code>, <code>pattern</code></td><td>{{ larafire_t('For pattern rules (required there): regex, contains or wildcard, and the pattern.') }}</td></tr>
+                            <tr><td><code>conditions</code></td><td>{!! larafire_t('For custom rules: <code>{"match": "all" | "any", "items": [{"field", "key", "operator", "value"}]}</code>.') !!}<br>
+                                <span class="text-muted">field:</span> {{ implode(', ', array_keys(\Larafire\Support\RuleConditions::FIELDS)) }}<br>
+                                <span class="text-muted">operator:</span> {{ implode(', ', \Larafire\Support\RuleConditions::OPERATORS) }}</td></tr>
+                            <tr><td><code>options</code></td><td>{!! larafire_t('rate_limit: <code>limit</code>, <code>window</code> (seconds); ban: <code>ban_minutes</code>; score: <code>score</code> (1–100); allow: <code>skip</code> (checks) and <code>skip_inputs</code>.') !!}</td></tr>
+                            <tr><td><code>channels</code></td><td>{{ larafire_t('Only on these channels, e.g. ["api"]. Leave it out for every channel.') }}</td></tr>
+                            <tr><td><code>severity</code>, <code>description</code>, <code>sort_order</code>, <code>starts_at</code>, <code>expires_at</code>, <code>is_enabled</code></td><td>{{ larafire_t('Optional. is_enabled defaults to true.') }}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Examples') }}</h3>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">API={{ $apiBase }}
+H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
+
+# Configure several settings in one call (all or nothing)
+curl -X PATCH "${H[@]}" $API/settings -d '{
+  "profile": "standard",
+  "fail_mode": "open",
+  "country.mode": "blocklist",
+  "country.block": ["CN", "RU"],
+  "notify.mail": true,
+  "notify.to": ["security@example.com"],
+  "report.style": "executive",
+  "proxies.mode": "cloudflare"
+}'
+# =&gt; {"data": {"profile": {"old": "custom", "new": "standard"}, …}, "notes": []}
+
+# Change one setting, read one back
+curl -X PUT "${H[@]}" $API/settings/log.retention -d '{"value": 90}'
+curl "${H[@]}" $API/settings/profile
+
+# Block an IP for a day, whitelist the office
+curl -X POST "${H[@]}" $API/ips/block -d '{"ip": "203.0.113.7", "minutes": 1440, "reason": "Scanner"}'
+curl -X POST "${H[@]}" $API/ips/allow -d '{"ip": "198.51.100.0/24", "reason": "Office"}'
+
+# A custom rule: rate-limit the login form
+curl -X POST "${H[@]}" $API/rules -d '{
+  "group": "custom", "name": "Login rate limit", "action": "rate_limit",
+  "conditions": {"match": "all", "items": [
+    {"field": "path", "operator": "equals", "value": "login"},
+    {"field": "method", "operator": "equals", "value": "POST"}]},
+  "options": {"limit": 10, "window": 60}
+}'
+
+# A pattern rule for the SQL injection check
+curl -X POST "${H[@]}" $API/rules -d '{"group": "sqli", "name": "Stacked queries", "action": "block", "match_type": "contains", "pattern": "; drop "}'
+
+# Turn a rule off, lockdown for 30 minutes, back to normal
+curl -X POST "${H[@]}" $API/rules/12/toggle -d '{"enabled": false}'
+curl -X POST "${H[@]}" $API/lockdown -d '{"state": "on", "minutes": 30, "reason": "Incident 42"}'
+curl -X POST "${H[@]}" $API/lockdown -d '{"state": "off"}'
+
+# Forward new high-severity attacks; mark one resolved
+curl "${H[@]}" "$API/logs?since_id=1200&amp;level=high"
+curl -X PATCH "${H[@]}" $API/logs/1234 -d '{"status": "resolved", "note": "False alarm from the monitor"}'
+
+# Manage from the API only: turn the admin pages off
+curl -X PUT "${H[@]}" $API/modes -d '{"gui": false, "cli": true}'
+
+# Send the report now
+curl -X POST "${H[@]}" $API/report/send -d '{"to": ["ops@example.com"], "days": 7, "style": "pdf"}'</pre>
+                <p class="fs-sm mb-0">{!! larafire_t('The firewall does not inspect requests to its own API (<code>api/firewall/*</code> is in <code>except</code>), so rules with attack-like patterns such as <code>union select</code> can be sent. The token, its rate limit and the lockout after wrong tokens protect it.') !!}</p>
+            </div>
+        </section>
+
+        {{-- 9b. MCP server --}}
+        @php
+            $mcpUrl = \Larafire\Support\LarafireMcp::url();
+            $mcpTools = \Larafire\Mcp\McpTools::all();
+            $mcpPrompts = \Larafire\Mcp\McpPrompts::all();
+            $mcpState = \Larafire\Support\LarafireMcp::state();
+            $mcpResources = [
+                ['larafire://status', larafire_t('Switch, profile, lockdown and today’s counts.')],
+                ['larafire://settings', larafire_t('Every setting with its value and the values it accepts.')],
+                ['larafire://attacks/recent', larafire_t('The 50 newest attack log entries.')],
+                ['larafire://attackers/top', larafire_t('The IPs with the most attacks in the last 7 days.')],
+                ['larafire://ips/blocked', larafire_t('Every active block.')],
+                ['larafire://ips/whitelisted', larafire_t('Every whitelisted IP.')],
+                ['larafire://rules', larafire_t('Every detection rule.')],
+                ['larafire://audit/recent', larafire_t('The 50 newest audit log entries.')],
+                ['larafire://attacks/{id}', larafire_t('One attack log entry.')],
+                ['larafire://rules/{id}', larafire_t('One detection rule.')],
+                ['larafire://settings/{key}', larafire_t('One setting.')],
+                ['larafire://ips/{ip}', larafire_t('Whether an IP is listed, with its attack history.')],
+            ];
+        @endphp
+        <section id="mcp" class="card mb-4 lf-manual-section">
+            <div class="card-body">
+                <h2 class="h5 fw-semibold mb-3">{{ larafire_t('MCP server') }}</h2>
+                <p>{!! larafire_t('LaraFire has a built-in <strong>Model Context Protocol</strong> (MCP) server, so AI assistants such as Claude, Cursor, VS Code Copilot and Windsurf can look at the firewall and run it for you: “What attacked us last night?”, “Block that IP for a day”, “Turn on the SQL injection check”. It offers tools, resources and prompts, and covers LaraFire only.') !!}</p>
+                <p class="fs-sm">{{ larafire_t('Endpoint') }}: <code>{{ $mcpUrl }}</code> ·
+                    @if ($mcpState === 'on')<span class="text-success">{{ larafire_t('On') }}</span>
+                    @elseif ($mcpState === 'read_only')<span class="text-warning">{{ larafire_t('Read-only') }}</span>
+                    @else<span class="text-muted">{{ larafire_t('Off') }}</span>@endif
+                    · {!! $link($settingsUrl, 'Settings → MCP server', '#lf-mcp') !!}</p>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('How it works') }}</h3>
+                <ul class="fs-sm">
+                    <li>{!! larafire_t('<strong>Streamable HTTP</strong>: assistants send JSON-RPC messages with <code>POST</code> to the endpoint. It is stateless (no session, no event stream); protocol versions :versions.', ['versions' => '<code>'.implode('</code>, <code>', \Larafire\Support\LarafireMcp::PROTOCOL_VERSIONS).'</code>']) !!}</li>
+                    <li>{!! larafire_t('<strong>stdio</strong>: <code>php artisan larafire:mcp</code> runs the same server in the terminal, for an assistant on this server. It needs CLI mode and no token.') !!}</li>
+                    <li>{!! larafire_t('Every tool goes through the Management API, with the same checks and validation. Changes are written to the audit log as “mcp”, or with the account name for an app token.') !!}</li>
+                </ul>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Authentication') }}</h3>
+                <p class="fs-sm">{!! larafire_t('The same tokens as the Management API, in the <code>Authorization: Bearer …</code> header: your app’s own API token (the assistant only sees the tools that account may use) or the LaraFire token (every tool). The rate limit of the API applies.') !!}</p>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('What assistants can reach') }}</h3>
+                <ul class="fs-sm">
+                    <li>{!! larafire_t('<strong>Only LaraFire.</strong> MCP has no tool for your application: not its code, database, files, users, other pages or the server. Every tool is a LaraFire action that goes through the Management API.') !!}</li>
+                    <li>{!! larafire_t('<strong>Only the tools you choose.</strong> Settings → MCP server lists every tool; turn off what assistants should not do. Presets: <em>Look only</em>, <em>Day-to-day operations</em> (look, plus incident status, block and unblock IPs, rules on or off, lockdown, reports) and <em>Everything</em>. Turned-off tools are hidden from assistants, with their resources. In the terminal: <code>php artisan larafire:settings set mcp.tools operations</code>.') !!}</li>
+                    <li>{!! larafire_t('<strong>Never their own access.</strong> <code>update_settings</code> refuses the <code>mcp.*</code> settings and <code>channel.mcp</code>: only an administrator turns tools, channels or read-only mode on or off.') !!}</li>
+                    <li>{!! larafire_t('<strong>Read-only</strong> hides every tool that changes something, whatever is selected.') !!}</li>
+                </ul>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Channels') }}</h3>
+                <ul class="fs-sm">
+                    <li>{!! larafire_t('<strong>HTTP</strong>: assistants on other machines, at the endpoint. Off: it answers 404.') !!}</li>
+                    <li>{!! larafire_t('<strong>stdio</strong>: <code>php artisan larafire:mcp</code> on this server. Off: the command stops.') !!}</li>
+                    <li>{!! larafire_t('<strong>WAF inspection</strong>: the firewall checks MCP requests like other traffic, on its own <code>mcp</code> channel (also in Settings → Channels). Attacks are logged under that channel and counted on the MCP card. If it blocks a rule an assistant sends on purpose, turn this off for a moment or whitelist the assistant’s IP.') !!}</li>
+                    <li>{!! larafire_t('<code>FIREWALL_MCP</code>, <code>FIREWALL_MCP_READ_ONLY</code>, <code>FIREWALL_MCP_HTTP</code>, <code>FIREWALL_MCP_STDIO</code> and <code>FIREWALL_CHANNEL_MCP</code> are the defaults; a choice saved in Settings wins. <code>FIREWALL_API=false</code> also closes the HTTP channel.') !!}</li>
+                    <li>{!! larafire_t('Browsers may only call it from this site, against DNS rebinding. <code>FIREWALL_MCP_ORIGINS</code> lists other allowed origins, comma-separated. Assistants that do not send an Origin header are not affected.') !!}</li>
+                </ul>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Monitoring') }}</h3>
+                <p class="fs-sm">{!! larafire_t('LaraFire records every MCP request: when, the channel, the client (its name and version from the handshake), the account or token, the IP, the method, the tool with its arguments (secrets masked), the result and how long it took. Refused connections are recorded too: a wrong token, a closed channel, a foreign origin, a tool that is off. Settings → MCP server shows the last 24 hours, the clients of the last 7 days and the newest requests; <code>php artisan larafire:mcp --activity</code> shows more. Entries are kept <code>FIREWALL_MCP_LOG_DAYS</code> days (30); monitoring can be turned off.') !!}</p>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Connect an assistant') }}</h3>
+                <p class="fs-sm">{!! larafire_t('Replace <code>TOKEN</code> with the LaraFire token or an app token. Settings → MCP server has these snippets with your address filled in.') !!}</p>
+                <div class="fw-semibold fs-sm mt-2">Claude Code</div>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">claude mcp add --transport http larafire {{ $mcpUrl }} --header "Authorization: Bearer TOKEN"</pre>
+                <div class="fw-semibold fs-sm mt-2">Claude Desktop <span class="fw-normal text-muted">({{ larafire_t('claude_desktop_config.json, needs Node.js') }})</span></div>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">{
+  "mcpServers": {
+    "larafire": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "{{ $mcpUrl }}", "--header", "Authorization:${LARAFIRE_AUTH}"],
+      "env": { "LARAFIRE_AUTH": "Bearer TOKEN" }
+    }
+  }
+}</pre>
+                <div class="fw-semibold fs-sm mt-2">Cursor <span class="fw-normal text-muted">(.cursor/mcp.json)</span> · Windsurf <span class="fw-normal text-muted">({{ larafire_t('“serverUrl” instead of “url”') }})</span></div>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">{
+  "mcpServers": {
+    "larafire": {
+      "url": "{{ $mcpUrl }}",
+      "headers": { "Authorization": "Bearer TOKEN" }
+    }
+  }
+}</pre>
+                <div class="fw-semibold fs-sm mt-2">VS Code <span class="fw-normal text-muted">(.vscode/mcp.json)</span></div>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">{
+  "servers": {
+    "larafire": {
+      "type": "http",
+      "url": "{{ $mcpUrl }}",
+      "headers": { "Authorization": "Bearer TOKEN" }
+    }
+  }
+}</pre>
+                <div class="fw-semibold fs-sm mt-2">{{ larafire_t('On this server (stdio)') }}</div>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">claude mcp add larafire -- php {{ base_path('artisan') }} larafire:mcp</pre>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Tools') }}</h3>
+                <p class="fs-sm">{!! larafire_t('The permission column applies to app tokens. “Change” tools are hidden in read-only mode; assistants ask before running the ones marked as destructive. The last column shows whether a tool is on here.') !!}</p>
+                <div class="table-responsive mb-2">
+                    <table class="table table-sm fs-xs align-middle lf-api-table">
+                        <colgroup><col style="width:20%"><col style="width:11%"><col style="width:20%"><col><col style="width:7%"></colgroup>
+                        <thead><tr><th>{{ larafire_t('Tool') }}</th><th>{{ larafire_t('Kind') }}</th><th>{{ larafire_t('Permission') }}</th><th>{{ larafire_t('What it does') }}</th><th>{{ larafire_t('Here') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($mcpTools as $mcpName => $mcpTool)
+                                <tr>
+                                    <td><code>{{ $mcpName }}</code></td>
+                                    <td>
+                                        @if ($mcpTool['write'])
+                                            <span class="badge {{ $mcpTool['destructive'] ? 'bg-danger-subtle text-danger-emphasis' : 'bg-warning-subtle text-warning-emphasis' }} border">{{ $mcpTool['destructive'] ? larafire_t('Destructive') : larafire_t('Change') }}</span>
+                                        @else
+                                            <span class="badge bg-body-secondary text-body border">{{ larafire_t('Look') }}</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ ($apiPerms[$mcpTool['route']] ?? []) === [] ? larafire_t('any valid token') : implode(' / ', $apiPerms[$mcpTool['route']]) }}</td>
+                                    <td>{{ $mcpTool['description'] }}</td>
+                                    <td>@if (\Larafire\Support\LarafireMcp::toolAllowed($mcpName))<span class="text-success">{{ larafire_t('On') }}</span>@else<span class="text-muted">{{ larafire_t('Off') }}</span>@endif</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Resources') }}</h3>
+                <p class="fs-sm">{{ larafire_t('Read-only data an assistant can attach as context. The last four are templates.') }}</p>
+                <div class="table-responsive mb-2">
+                    <table class="table table-sm fs-xs align-middle">
+                        <thead><tr><th>URI</th><th>{{ larafire_t('What it holds') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($mcpResources as [$mcpUri, $mcpWhat])
+                                <tr><td class="text-nowrap"><code>{{ $mcpUri }}</code></td><td>{{ $mcpWhat }}</td></tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Prompts') }}</h3>
+                <p class="fs-sm">{{ larafire_t('Ready-made tasks, shown as slash commands in most assistants.') }}</p>
+                <div class="table-responsive mb-2">
+                    <table class="table table-sm fs-xs align-middle">
+                        <thead><tr><th>{{ larafire_t('Prompt') }}</th><th>{{ larafire_t('Arguments') }}</th><th>{{ larafire_t('What it does') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($mcpPrompts as $mcpName => $mcpPrompt)
+                                <tr>
+                                    <td class="text-nowrap"><code>{{ $mcpName }}</code></td>
+                                    <td>@forelse ($mcpPrompt['arguments'] as $mcpArg)<code>{{ $mcpArg['name'] }}</code>{{ $mcpArg['required'] ? ' *' : '' }}@if (! $loop->last), @endif @empty — @endforelse</td>
+                                    <td>{{ $mcpPrompt['description'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="h6 fw-semibold mt-3">{{ larafire_t('Testing') }}</h3>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs"># {{ larafire_t('A visual tester: choose Streamable HTTP, enter the URL and the Authorization header') }}
+npx @modelcontextprotocol/inspector
+
+# {{ larafire_t('Or by hand') }}
+curl -X POST {{ $mcpUrl }} -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_status","arguments":{}}}'</pre>
+                <p class="fs-sm mb-0">{!! larafire_t('Give an assistant the smallest access it needs: only the tools it needs, read-only mode, or an app token for an account with only the view permissions. Check the activity now and then.') !!}</p>
             </div>
         </section>
 
@@ -624,6 +1025,8 @@ php artisan larafire:ipallow YOUR.IP --reason="Admin"</pre>
     .lf-manual-toc { position: sticky; top: 1rem; }
     .lf-manual-toc .nav-link.active { font-weight: 600; color: var(--bs-primary, #0d6efd); }
     .lf-manual-section { scroll-margin-top: 1rem; }
+    .lf-api-table { table-layout: fixed; min-width: 720px; }
+    .lf-api-table td { overflow-wrap: anywhere; }
     .lf-manual mark { padding: 0 .1em; }
     .lf-manual-logo { height: 44px; width: auto; }
     .lf-manual-header h5 { font-size: 1.15rem; }

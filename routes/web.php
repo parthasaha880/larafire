@@ -98,6 +98,7 @@ Route::middleware($middleware)
         Route::get('settings/backup', [FirewallSettingsController::class, 'backup'])->name('settings.backup');
         Route::post('settings/restore', [FirewallSettingsController::class, 'restore'])->name('settings.restore');
         Route::post('settings/api-token', [FirewallSettingsController::class, 'apiToken'])->name('settings.api-token');
+        Route::post('settings/mcp', [FirewallSettingsController::class, 'mcp'])->name('settings.mcp');
         Route::resource('logs', FirewallLogController::class)->only(['index', 'show', 'destroy']);
 
         Route::post('ips/quick-block', [FirewallIpController::class, 'quickBlock'])->name('ips.quick-block');

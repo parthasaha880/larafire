@@ -309,6 +309,8 @@ return [
         'web' => (bool) env('FIREWALL_CHANNEL_WEB', true),
         'mobile' => (bool) env('FIREWALL_CHANNEL_MOBILE', true),
         'api' => (bool) env('FIREWALL_CHANNEL_API', true),
+        // The MCP server endpoint (AI assistants); Settings → MCP server has the same switch.
+        'mcp' => (bool) env('FIREWALL_CHANNEL_MCP', true),
         // Add more anytime, e.g.:
         // 'admin' => true,
         // 'pos' => true,
@@ -322,10 +324,10 @@ return [
     |--------------------------------------------------------------------------
     */
     'skip_middleware_for_channels' => [
-        'referrer' => ['mobile', 'api'],
-        'agent' => ['mobile', 'api'],
-        'bot' => ['mobile', 'api'],
-        'session' => ['mobile', 'api'],
+        'referrer' => ['mobile', 'api', 'mcp'],
+        'agent' => ['mobile', 'api', 'mcp'],
+        'bot' => ['mobile', 'api', 'mcp'],
+        'session' => ['mobile', 'api', 'mcp'],
     ],
 
     /*
@@ -443,8 +445,38 @@ return [
     'api' => [
         'enabled' => (bool) env('FIREWALL_API', true),
         'token' => env('FIREWALL_API_TOKEN'),
+        // The app's own Bearer tokens are tried first, before LaraFire's token: auto (every guard
+        // with a sanctum, passport, jwt or token driver), none, or guard names (sanctum,api).
+        // They only work for accounts that may manage the firewall, once access is limited by
+        // Firewall permissions or FIREWALL_ADMINS. Sanctum tokens need the larafire (or *) ability.
+        'host_guards' => env('FIREWALL_API_GUARDS', 'auto'),
         'prefix' => env('FIREWALL_API_PREFIX', 'api/firewall'),
         'rate_limit' => (int) env('FIREWALL_API_RATE_LIMIT', 60), // requests per minute per token
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | MCP server (AI assistants)
+    |--------------------------------------------------------------------------
+    |
+    | A Model Context Protocol server at {api.prefix}/mcp (Streamable HTTP), with the same tokens
+    | and permissions as the management API, and `php artisan larafire:mcp` for local (stdio)
+    | clients. Read-only hides every tool that changes something. Settings → MCP wins over these.
+    |
+    */
+    'mcp' => [
+        'enabled' => (bool) env('FIREWALL_MCP', true),
+        'read_only' => (bool) env('FIREWALL_MCP_READ_ONLY', false),
+        // Channels: HTTP for assistants on other machines, stdio (php artisan larafire:mcp) on this one.
+        'http' => (bool) env('FIREWALL_MCP_HTTP', true),
+        'stdio' => (bool) env('FIREWALL_MCP_STDIO', true),
+        // Record every MCP request and refused connection; entries are kept this many days (0 = forever).
+        'monitor' => (bool) env('FIREWALL_MCP_MONITOR', true),
+        'log_days' => (int) env('FIREWALL_MCP_LOG_DAYS', 30),
+        // Tools assistants may not use (comma-separated names, e.g. update_settings,allow_ip). Settings → MCP server wins.
+        'disabled_tools' => env('FIREWALL_MCP_DISABLED_TOOLS', ''),
+        // Browser origins allowed besides the app's own (comma-separated), e.g. https://inspector.example.com
+        'allowed_origins' => env('FIREWALL_MCP_ORIGINS', ''),
     ],
 
     /*

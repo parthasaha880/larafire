@@ -32,13 +32,27 @@
             <div class="card-header d-flex align-items-center gap-2">
                 <x-firewall::icon-tile icon="ph-plugs-connected" size="sm" tone="primary" />
                 <h2 class="card-title mb-0">{{ larafire_t('Management API') }}</h2>
-                <span @class(['badge ms-auto border', 'bg-success-subtle text-success border-success-subtle' => $apiInfo && $apiEnabled, 'bg-secondary-subtle text-secondary' => ! ($apiInfo && $apiEnabled)])>
-                    {{ $apiInfo && $apiEnabled ? larafire_t('On') : larafire_t('Off') }}
+                @php($apiHostOn = ($apiHostGuards ?? []) !== [] && ($apiHostNarrowed ?? false))
+                @php($apiOn = $apiEnabled && ($apiInfo || $apiHostOn))
+                <span @class(['badge ms-auto border', 'bg-success-subtle text-success border-success-subtle' => $apiOn, 'bg-secondary-subtle text-secondary' => ! $apiOn])>
+                    {{ $apiOn ? larafire_t('On') : larafire_t('Off') }}
                 </span>
             </div>
             <div class="card-body">
                 <p class="small text-muted">{!! larafire_t('REST endpoints for scripts and other systems: status, logs, block and unblock IPs, lockdown. Send the token as <code>Authorization: Bearer …</code>.') !!}</p>
                 <div class="small mb-2"><code>{{ url(trim((string) config('firewall.api.prefix', 'api/firewall'), '/')) }}/status</code></div>
+                <div class="small mb-2 d-flex gap-2 align-items-start">
+                    <i class="{{ larafire_icon($apiHostOn ? 'ph-check-circle' : 'ph-info') }} {{ $apiHostOn ? 'text-success' : 'text-muted' }} mt-1"></i>
+                    <div>
+                        @if ($apiHostOn)
+                            {!! larafire_t('Your app’s own API tokens (:guards) are checked first: an account that may manage the firewall can use its token. Other scripts use the LaraFire token below.', ['guards' => '<code>'.e(implode(', ', $apiHostGuards)).'</code>']) !!}
+                        @elseif (($apiHostGuards ?? []) !== [])
+                            {!! larafire_t('Your app’s own API tokens (:guards) work here once firewall access is limited to chosen accounts (Firewall permissions or <code>FIREWALL_ADMINS</code>). Until then, use the LaraFire token below.', ['guards' => '<code>'.e(implode(', ', $apiHostGuards)).'</code>']) !!}
+                        @else
+                            {{ larafire_t('No app API tokens found (Sanctum, Passport or JWT), so the API uses the LaraFire token below.') }}
+                        @endif
+                    </div>
+                </div>
                 @if ($apiToken)
                     <div class="alert alert-warning small">
                         <div class="fw-semibold mb-1">{{ larafire_t('Your new token (shown once):') }}</div>

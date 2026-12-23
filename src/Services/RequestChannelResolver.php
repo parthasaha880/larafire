@@ -25,6 +25,11 @@ final class RequestChannelResolver
             return strtolower($attribute);
         }
 
+        // The MCP endpoint is always its own channel; a header cannot move it elsewhere.
+        if ($request->is(trim((string) config('firewall.api.prefix', 'api/firewall'), '/').'/mcp')) {
+            return 'mcp';
+        }
+
         $header = strtolower(trim((string) $request->header('X-Client-Channel', '')));
 
         if ($header !== '') {

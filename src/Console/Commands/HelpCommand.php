@@ -46,6 +46,7 @@ class HelpCommand extends Command
                 ['larafire:lockdown on|off|status', 'Emergency lockdown (--minutes=, --reason=, --challenge)'],
                 ['larafire:dashboard', 'Dashboard summary + Firewall Health (--json)'],
                 ['larafire:settings', 'Show settings; get <key>; set <key> <value>'],
+                ['larafire:mcp', 'MCP server over stdio for AI assistants on this server'],
             ],
             'Attack logs & reports' => [
                 ['larafire:logs', 'list, show, status, export, delete, clear (--ip=, --level=, --days=, --json)'],

@@ -8,6 +8,25 @@ Before tagging a release, rename **Unreleased** to the version and date, e.g. `#
 ## Unreleased
 
 ### Added
+- **MCP server for AI assistants.** Claude, Cursor, VS Code Copilot, Windsurf and other MCP clients can now look at LaraFire and run it.
+  - Streamable HTTP at `/api/firewall/mcp` (same tokens, permissions and rate limit as the management API), and stdio with `php artisan larafire:mcp`.
+  - 26 tools (status, settings, modes, lockdown, attack logs and incidents, top attackers, IP check, block / allow lists, rules, reports, audit log), 8 resources plus 4 templates, and 5 prompts such as a security briefing and investigating an IP.
+  - Tools carry read-only and destructive hints, so assistants ask before changing things. App tokens only see the tools their account may use.
+  - Settings → **MCP server** turns it on or off, sets read-only mode and shows ready-made setup for each assistant. Changes made through MCP are written to the audit log as "mcp".
+  - **Only LaraFire, only what you allow:** assistants never reach the host application. Choose the tools they may use (presets Look only, Day-to-day operations, Everything; `larafire:settings set mcp.tools`). They cannot change their own access.
+  - **Channels:** HTTP and stdio can be switched on or off separately, and the WAF inspects MCP traffic on its own `mcp` channel (with its own switch).
+  - **Monitoring:** every MCP request and refused connection is recorded (client, account, IP, tool and arguments with secrets masked, result, time) and shown on the MCP card and by `php artisan larafire:mcp --activity`. Needs `php artisan migrate`.
+  - The manual has a new MCP server section with every tool, resource and prompt.
+- **Configure LaraFire through the API.** The management API now covers configuration, not only status and IPs:
+  - `GET /settings` lists every setting with its value and the values it accepts; `PATCH /settings` changes several at once (all or nothing) and `PUT /settings/{key}` one. The keys are the same as `php artisan larafire:settings`, which now shares the code.
+  - `GET` / `PUT /modes` for GUI mode and CLI mode.
+  - Attack logs: one entry (`GET /logs/{id}`), its incident status (`PATCH`), delete; more filters on `/logs` (`status`, `search`, `days`).
+  - Whitelist: `POST /ips/allow` and `/ips/unallow`; `/ips?type=all`.
+  - Rules: get, create, replace and delete (`/rules`, `/rules/{id}`), with the same checks as the rule form.
+  - `POST /report/send` and `GET /audit`; `GET /` lists every endpoint.
+  - Answers are always JSON, including validation errors; a missing entry gives a clean 404.
+- **Management API reference in the manual.** A new Management API section documents authentication, limits, errors, every endpoint with its parameters and permission, every setting key with its accepted values (generated from the code), rule fields, and copy-paste examples.
+- **The management API accepts your app's own API tokens first.** A Bearer token from Sanctum, Passport or JWT is tried before the LaraFire token, so an admin can use the token they already have; the LaraFire token is the fallback for scripts. The account needs the same Firewall permission as the matching admin page, Sanctum tokens need the `larafire` (or `*`) ability, and host tokens only work once firewall access is limited by Firewall permissions or `FIREWALL_ADMINS`. `FIREWALL_API_GUARDS` chooses the guards (`auto`, `none` or names). Calls are audited under the account's name.
 - **GUI mode and CLI mode.** LaraFire can be managed from the admin pages (GUI mode, the default experience), from the terminal (CLI mode), or both, which is the default.
   - `php artisan larafire:install` installs both; `--gui` installs GUI mode only and `--cli` CLI mode only.
   - `php artisan larafire:mode gui|cli|both` switches mode; `--enable` / `--disable` turn one mode on or off. `php artisan larafire:mode:status` shows which are on (`--json`).

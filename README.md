@@ -31,6 +31,7 @@ php artisan larafire:iplist --type=blocked                    # blocked and whit
 php artisan larafire:logs --level=high                        # attack logs: list, show, status, export, delete, clear
 php artisan larafire:settings                                 # every setting; get <key>, set <key> <value>
 php artisan larafire:report send --to=ops@example.com         # send, html, pdf, style (--days=, --style=)
+php artisan larafire:mcp                                      # MCP server over stdio for an AI assistant here (--activity: MCP monitor)
 php artisan larafire:loadfakedata    # seed exact demo IPs + attack logs
 php artisan larafire:removefakedata  # remove only those exact fake rows
 php artisan larafire:uninstall   # remove config, env keys, tables, Foundation bridge and the Composer package
@@ -402,22 +403,67 @@ Each entry is signed (HMAC with your `APP_KEY`) together with the one before it,
 
 Settings → **Backup & restore** downloads one JSON file with your settings, rules and IP lists, and restores it.
 
-Settings → **Management API** creates a token for scripts and other systems (shown once, stored as a hash):
+The **management API** configures and runs LaraFire from scripts, deployment tools and other systems. The full reference, with every endpoint, parameter, permission, setting key and example, is in the manual (**Firewall → Manual → Management API**). Settings → **Management API** creates a token (shown once, stored as a hash):
 
 ```bash
-curl -H "Authorization: Bearer $TOKEN" https://example.com/api/firewall/status
+API=https://example.com/api/firewall
+H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
+
+curl "${H[@]}" $API                      # every endpoint + version
+curl "${H[@]}" $API/settings             # every setting, its value and what it accepts
+curl -X PATCH "${H[@]}" $API/settings -d '{"profile": "standard", "country.mode": "blocklist", "country.block": ["CN", "RU"]}'
+curl -X PUT "${H[@]}" $API/settings/log.retention -d '{"value": 90}'
 ```
 
 | Method | Path | |
 |---|---|---|
+| GET | `/api/firewall` | Every endpoint and the version |
 | GET | `/api/firewall/status` | Enabled, profile, lockdown, today's counts |
-| GET | `/api/firewall/logs` | `since_id`, `level`, `ip`, `rule` (check name), `limit` |
-| GET | `/api/firewall/ips` | Blocked IPs (`type=whitelist` for allowed ones) |
-| POST | `/api/firewall/ips/block` | `ip`, `minutes`, `reason` |
-| POST | `/api/firewall/ips/unblock` | `ip` |
+| GET | `/api/firewall/settings` | Every setting: value, type, accepted values |
+| GET | `/api/firewall/settings/{key}` | One setting |
+| PATCH | `/api/firewall/settings` | `{"key": value, …}`: several at once, all or nothing |
+| PUT | `/api/firewall/settings/{key}` | `{"value": …}` |
+| GET / PUT | `/api/firewall/modes` | GUI mode and CLI mode (`gui`, `cli`) |
 | POST | `/api/firewall/lockdown` | `state` on/off, `minutes`, `reason`, `challenge` |
-| GET | `/api/firewall/rules` | `group` |
-| POST | `/api/firewall/rules/{id}/toggle` | |
+| GET | `/api/firewall/logs` | `since_id`, `level`, `ip`, `rule`, `status`, `search`, `days`, `limit` |
+| GET / PATCH / DELETE | `/api/firewall/logs/{id}` | One entry; PATCH sets `status` and `note` |
+| GET | `/api/firewall/ips` | `type` blacklist / whitelist / all, `search` |
+| POST | `/api/firewall/ips/block`, `/ips/unblock` | `ip`, `minutes`, `reason` |
+| POST | `/api/firewall/ips/allow`, `/ips/unallow` | `ip`, `minutes`, `reason` |
+| GET / POST | `/api/firewall/rules` | List (`group`, `enabled`) or create a rule |
+| GET / PUT / DELETE | `/api/firewall/rules/{id}` | One rule |
+| POST | `/api/firewall/rules/{id}/toggle` | `enabled`, or flip |
+| POST | `/api/firewall/report/send` | `to`, `days`, `style`, `format` |
+| GET | `/api/firewall/audit` | `since_id`, `action`, `limit` |
+
+Every answer is JSON; a refused value gives 422 with `errors` per field or setting key. The setting keys are the same as `php artisan larafire:settings`. Every change is written to the audit log.
+
+**Your app's own API tokens come first.** If the app already issues Bearer tokens (Sanctum, Passport, JWT), LaraFire tries them before its own token, so an admin can call the API with the token they already have. The LaraFire token remains for scripts and other systems.
+
+- The account must be allowed to manage that part of the firewall (the same permissions as the admin pages, e.g. `View Firewall Logs` for `/logs`, `Create Firewall IP` for `/ips/block`).
+- Host tokens are accepted only once firewall access is limited to chosen accounts: Firewall permissions (Spatie) or `FIREWALL_ADMINS`. Until then every app user's token, a mobile customer's included, would count as an admin, so only the LaraFire token works.
+- Sanctum tokens need the `larafire` ability, or `*`.
+- `FIREWALL_API_GUARDS=auto` (default) tries every guard with a sanctum, passport, jwt or token driver; `none` turns this off; or list guards: `sanctum,api`.
+- Calls made with a host token are written to the audit log under that account's name.
+
+### MCP server for AI assistants
+
+LaraFire has a built-in [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants such as Claude, Cursor, VS Code Copilot and Windsurf can look at the firewall and run it ("What attacked us last night?", "Block that IP for a day"). It covers LaraFire only.
+
+- **Endpoint:** `https://example.com/api/firewall/mcp`, Streamable HTTP (stateless `POST`, protocol versions 2025-06-18, 2025-03-26, 2024-11-05). It uses the same tokens, permissions and rate limit as the management API.
+- **stdio:** `php artisan larafire:mcp` runs the same server for an assistant on the server itself.
+- **26 tools** (12 to look, 14 to change: settings, modes, lockdown, incidents, IP lists, rules, reports), **8 resources + 4 templates** (`larafire://status`, `larafire://attacks/{id}`, …) and **5 prompts** (security briefing, investigate an IP, triage incidents, review the configuration, block an attacker).
+- Every tool goes through the management API, so the same validation applies and every change is written to the audit log (as `mcp`, or the account's name for an app token).
+- **Only LaraFire, only what you allow.** There is no tool for the host application (its code, database, files or users). Settings → **MCP server** chooses which tools assistants may use (presets: *Look only*, *Day-to-day operations*, *Everything*; or `php artisan larafire:settings set mcp.tools operations`). Assistants can never change their own access: `update_settings` refuses the `mcp.*` settings.
+- **Channels:** switch HTTP and stdio on or off separately, and choose whether the WAF inspects MCP traffic (its own `mcp` channel; attacks are logged under it).
+- **Monitoring:** every MCP request is recorded (client, account, IP, tool and arguments with secrets masked, result, time), and so is every refused connection. Settings → MCP server shows the last 24 hours, connected clients and recent requests; `php artisan larafire:mcp --activity` shows more. Kept 30 days (`FIREWALL_MCP_LOG_DAYS`).
+- Settings → **MCP server** also turns it on or off, sets **read-only** (assistants can only look) and has copy-paste setup for each assistant. `FIREWALL_MCP`, `_READ_ONLY`, `_HTTP`, `_STDIO`, `_MONITOR`, `_DISABLED_TOOLS`, `_ORIGINS` and `FIREWALL_CHANNEL_MCP` set the defaults; `FIREWALL_API=false` also closes the HTTP channel.
+
+```bash
+claude mcp add --transport http larafire https://example.com/api/firewall/mcp --header "Authorization: Bearer $TOKEN"
+```
+
+The manual (**Firewall → Manual → MCP server**) lists every tool with its permission, and the setup for Claude Desktop, Cursor, VS Code and Windsurf.
 
 ### In your code
 

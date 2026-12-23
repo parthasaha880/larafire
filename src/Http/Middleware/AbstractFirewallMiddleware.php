@@ -161,6 +161,12 @@ abstract class AbstractFirewallMiddleware
 
     protected function shouldSkipRoute(Request $request): bool
     {
+        // The MCP endpoint sits under the firewall's own API, which `except` skips; it has its own
+        // switch instead (the mcp channel, Settings → MCP server), so AI traffic is inspected.
+        if ($this->channel === 'mcp') {
+            return false;
+        }
+
         $path = trim($request->path(), '/');
 
         foreach ($this->config->exceptRoutes() as $pattern) {

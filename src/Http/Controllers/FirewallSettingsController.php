@@ -116,6 +116,8 @@ class FirewallSettingsController extends Controller
             'apiInfo' => is_array($api) && ! empty($api['token_hash']) ? $api : (config('firewall.api.token') ? ['hint' => 'FIREWALL_API_TOKEN (.env)', 'env' => true] : null),
             'apiEnabled' => (bool) config('firewall.api.enabled', true),
             'apiToken' => session('larafire_api_token'),
+            'apiHostGuards' => \Larafire\Support\HostApiTokens::guards(),
+            'apiHostNarrowed' => \Larafire\Support\HostApiTokens::accessNarrowed(),
             'update' => $update,
             'updatePlan' => $updatePlan,
             'updateProgress' => $updateProgress,
@@ -530,6 +532,54 @@ class FirewallSettingsController extends Controller
      * Create (or replace) the management API token, or turn the API off. The token is shown once;
      * only its hash is stored.
      */
+    /**
+     * Settings → MCP server: on or off, read-only, its channels (HTTP, stdio, WAF inspection) and monitoring.
+     */
+    public function mcp(Request $request): RedirectResponse
+    {
+        abort_unless(\Larafire\Support\FirewallAccess::check($request->user(), 'Edit Firewall Settings'), 403);
+        \Larafire\Support\Tenancy::abortUnlessCentral();
+
+        if ($request->input('action') === 'clear_activity') {
+            $deleted = \Larafire\Mcp\McpMonitor::clear();
+            \Larafire\Models\FirewallAuditLog::record('mcp.activity_cleared', 'MCP activity cleared ('.$deleted.' entries)');
+
+            return redirect()->to(route('admin.firewall.settings.index').'#lf-mcp')->with('success', larafire_t('MCP activity cleared.'));
+        }
+
+        if ($request->input('action') === 'tools') {
+            $all = array_keys(\Larafire\Mcp\McpTools::all());
+            $before = \Larafire\Support\LarafireMcp::disabledTools();
+            $enabled = array_values(array_intersect($all, array_map('strval', (array) $request->input('tools', []))));
+            \Larafire\Support\LarafireMcp::saveTools($enabled);
+            $after = \Larafire\Support\LarafireMcp::disabledTools();
+
+            if ($before !== $after) {
+                \Larafire\Models\FirewallAuditLog::record('mcp.tools', 'MCP tools: '.count($enabled).' of '.count($all).' on', 'settings', null, ['disabled' => $before], ['disabled' => $after]);
+            }
+
+            return redirect()->to(route('admin.firewall.settings.index').'#lf-mcp')->with('success', larafire_t('MCP tools saved.'));
+        }
+
+        $before = \Larafire\Support\LarafireMcp::values() + ['waf' => \Larafire\Support\LarafireMcp::wafChannel()];
+        $after = [];
+        foreach (array_keys(\Larafire\Support\LarafireMcp::SWITCHES) as $switch) {
+            $after[$switch] = $request->boolean($switch);
+        }
+        \Larafire\Support\LarafireMcp::save($after);
+        $after['waf'] = $request->boolean('waf');
+        if ($after['waf'] !== $before['waf']) {
+            \Larafire\Support\LarafireMcp::saveWafChannel($after['waf']);
+        }
+
+        if ($before !== $after) {
+            $on = array_keys(array_filter(array_diff_key($after, ['enabled' => 1, 'read_only' => 1])));
+            \Larafire\Models\FirewallAuditLog::record('mcp.updated', 'MCP server: '.($after['enabled'] ? ($after['read_only'] ? 'on, read-only' : 'on') : 'off').($on !== [] ? ' ('.implode(', ', $on).')' : ''), 'settings', null, ['mcp' => $before], ['mcp' => $after]);
+        }
+
+        return redirect()->to(route('admin.firewall.settings.index').'#lf-mcp')->with('success', larafire_t('MCP settings saved.'));
+    }
+
     public function apiToken(Request $request): RedirectResponse
     {
         \Larafire\Support\Tenancy::abortUnlessCentral(); // settings are shared by every tenant

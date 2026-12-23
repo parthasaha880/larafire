@@ -73,6 +73,7 @@ class UninstallCommand extends Command
      * @var list<string>
      */
     private array $tables = [
+        'firewall_mcp_logs',
         'firewall_logs',
         'firewall_ip_histories',
         'firewall_ips',

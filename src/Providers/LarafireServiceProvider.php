@@ -327,6 +327,7 @@ class LarafireServiceProvider extends ServiceProvider
             \Larafire\Console\Commands\IpListCommand::class,
             \Larafire\Console\Commands\IpUnallowCommand::class,
             \Larafire\Console\Commands\ReportCommand::class,
+            \Larafire\Console\Commands\McpCommand::class,
         ]);
     }
 

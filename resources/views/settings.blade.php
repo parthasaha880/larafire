@@ -455,6 +455,11 @@
 
 @include('firewall::settings._backup')
 
+{{-- MCP Settings --}}
+<div class="mt-4">
+    @include('firewall::settings._mcp')
+</div>
+
 <div class="mt-4">
     @include('firewall::settings._updates')
 </div>

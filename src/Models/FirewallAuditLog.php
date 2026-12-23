@@ -59,11 +59,13 @@ class FirewallAuditLog extends Model
                 $user = null;
                 $ip = null;
                 $api = false;
+                $mcp = false;
 
                 try {
                     $user = auth()->user();
                     $request = app()->bound('request') ? request() : null;
                     $api = (bool) $request?->attributes->get('larafire.api');
+                    $mcp = (bool) $request?->attributes->get('larafire.mcp');
                     $ip = $api || ! app()->runningInConsole() ? $request?->ip() : null;
                 } catch (\Throwable) {
                     // No auth or request (queue, console).
@@ -73,7 +75,7 @@ class FirewallAuditLog extends Model
 
                 $entry = new static([
                     'user_id' => $user?->getAuthIdentifier(),
-                    'user_name' => $user !== null ? mb_substr((string) ($user->name ?? $user->email ?? ('#'.$user->getAuthIdentifier())), 0, 255) : ($api ? 'api' : (app()->runningInConsole() ? 'console' : 'system')),
+                    'user_name' => $user !== null ? mb_substr((string) ($user->name ?? $user->email ?? ('#'.$user->getAuthIdentifier())), 0, 255) : ($mcp ? 'mcp' : ($api ? 'api' : (app()->runningInConsole() ? 'console' : 'system'))),
                     'action' => mb_substr($action, 0, 50),
                     'subject_type' => $subjectType,
                     'subject_id' => $subjectId !== null ? (string) $subjectId : null,
