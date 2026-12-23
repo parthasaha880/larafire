@@ -435,6 +435,8 @@
         </div>
     </div>
 
+    @include('firewall::settings._report-style')
+
     <div class="{{ larafire_grid() }}">
         <div class="{{ larafire_col(6) }}">
             @include('firewall::settings._alerts')

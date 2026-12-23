@@ -4,6 +4,8 @@
     $reportMailer = app(\Larafire\Support\FirewallMailer::class);
     $mailReady = $reportMailer->canSend();
     $mailLogsOnly = $mailReady && $reportMailer->onlyLogs();
+    $reportStyleKey = app(\Larafire\Services\FirewallReportService::class)->reportStyle();
+    $reportStyleInfo = \Larafire\Services\FirewallReportService::styleOptions()[$reportStyleKey];
 @endphp
 
 <div class="modal fade" id="firewall-send-report-modal" tabindex="-1" aria-labelledby="firewall-send-report-title" aria-hidden="true">
@@ -61,6 +63,18 @@
                                 </span>
                                 <span class="firewall-format-option-check"><i class="{{ larafire_icon('ph-check-circle') }}"></i></span>
                             </label>
+                    </div>
+
+                    <div class="mt-3 p-3 rounded-3 border d-flex align-items-center gap-2">
+                        <i class="{{ larafire_icon($reportStyleInfo['icon']) }} fs-5 text-primary"></i>
+                        <div class="min-w-0">
+                            <div class="fs-xs text-muted text-uppercase fw-semibold">{{ larafire_t('Email report style') }}</div>
+                            <div class="fs-sm fw-semibold">{{ $reportStyleInfo['label'] }}</div>
+                            @if ($reportStyleKey === 'pdf')
+                                <div class="fs-xs text-muted">{{ larafire_t('This style always sends a short email with the PDF attached.') }}</div>
+                            @endif
+                        </div>
+                        <a href="{{ route('admin.firewall.report.preview', $reportStyleKey) }}" target="_blank" rel="noopener" class="btn btn-sm btn-light border py-0 ms-auto flex-shrink-0">{{ larafire_t('Preview') }}</a>
                     </div>
 
                     <div class="mt-3 p-3 rounded-3 border bg-body-tertiary">

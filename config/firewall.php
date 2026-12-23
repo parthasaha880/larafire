@@ -456,6 +456,8 @@ return [
             'time' => env('FIREWALL_REPORT_TIME', '09:00'),
             'day_of_week' => (int) env('FIREWALL_REPORT_DAY', 1), // 0=Sun … 6=Sat
             'period_days' => (int) env('FIREWALL_REPORT_DAYS', 7),
+            // Look of report emails: default|executive|incident|technical|pdf (Settings can change it).
+            'style' => env('FIREWALL_REPORT_STYLE', 'default'),
         ],
     ],
 

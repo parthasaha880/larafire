@@ -82,6 +82,7 @@ Route::middleware($middleware)
         Route::get('report', [FirewallReportController::class, 'show'])->name('report.show');
         Route::get('report/print', [FirewallReportController::class, 'print'])->name('report.print');
         Route::get('report/pdf', [FirewallReportController::class, 'pdf'])->name('report.pdf');
+        Route::get('report/preview/{style}', [FirewallReportController::class, 'preview'])->name('report.preview')->where('style', '[a-z]+');
         Route::post('report/send', [FirewallReportController::class, 'send'])->name('report.send');
 
         Route::delete('logs/clear', [FirewallLogController::class, 'destroyAll'])->name('logs.clear');

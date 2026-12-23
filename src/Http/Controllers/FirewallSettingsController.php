@@ -142,6 +142,7 @@ class FirewallSettingsController extends Controller
             'customChannelNames' => $customChannelNames,
             'unknownChannels' => $config->unknownChannelsPolicy(),
             'reportScheduleEnabled' => $report['schedule_enabled'],
+            'reportStyle' => $reports->reportStyle(),
             'reportSchedules' => array_map(fn (array $schedule): array => $schedule + [
                 'status' => $reports->scheduleStatus($schedule),
             ], $report['schedules']),
@@ -276,6 +277,10 @@ class FirewallSettingsController extends Controller
                 'recipients' => FirewallReportService::parseEmails((string) ($schedule['recipients'] ?? '')),
             ], array_values((array) ($data['schedules'] ?? []))),
         ]);
+
+        if (! empty($data['report_style'])) {
+            $reports->saveReportStyle((string) $data['report_style']);
+        }
 
         if (array_key_exists('fail_mode', $data) && $data['fail_mode'] !== null) {
             FirewallSetting::putValue('fail_mode', ['value' => (string) $data['fail_mode']]);

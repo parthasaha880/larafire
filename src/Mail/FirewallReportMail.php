@@ -24,6 +24,9 @@ class FirewallReportMail extends Mailable
     /** Content-ID of the embedded logo: the HTML refers to it as cid:larafire-logo. */
     public const LOGO_CID = 'larafire-logo';
 
+    /** Report style (FirewallReportService::STYLES), fixed when the mail is made so a queued one keeps it. */
+    public string $style;
+
     /**
      * @param  array<string, mixed>  $report
      */
@@ -31,10 +34,12 @@ class FirewallReportMail extends Mailable
         public array $report,
         public bool $manual = false,
         public string $format = self::FORMAT_BOTH,
+        ?string $style = null,
     ) {
         $this->format = in_array($format, [self::FORMAT_HTML, self::FORMAT_PDF, self::FORMAT_BOTH], true)
             ? $format
             : self::FORMAT_BOTH;
+        $this->style = FirewallReportService::normalizeStyle($style ?? app(FirewallReportService::class)->reportStyle());
     }
 
     public function envelope(): Envelope
@@ -50,6 +55,11 @@ class FirewallReportMail extends Mailable
     {
         /** @var FirewallReportService $reports */
         $reports = app(FirewallReportService::class);
+
+        // The PDF summary style always sends a short card with the PDF attached.
+        if ($this->style === 'pdf') {
+            return new Content(htmlString: $reports->renderPdfSummaryEmail($this->report, $this->manual, $this->logoSrc()));
+        }
 
         if ($this->format === self::FORMAT_PDF) {
             $period = (int) ($this->report['period_days'] ?? 7);
@@ -71,7 +81,7 @@ class FirewallReportMail extends Mailable
         }
 
         return new Content(
-            htmlString: $reports->renderHtml($this->report, forEmail: true, logoSrc: $this->logoSrc()),
+            htmlString: $reports->renderHtml($this->report, forEmail: true, logoSrc: $this->logoSrc(), style: $this->style),
         );
     }
 
@@ -80,7 +90,7 @@ class FirewallReportMail extends Mailable
      */
     public function attachments(): array
     {
-        if ($this->format === self::FORMAT_HTML) {
+        if ($this->format === self::FORMAT_HTML && $this->style !== 'pdf') {
             return [];
         }
 
@@ -96,8 +106,8 @@ class FirewallReportMail extends Mailable
 
         return [
             Attachment::fromData(
-                fn (): string => $reports->renderPdf($this->report),
-                'firewall-report-'.$range.'.pdf',
+                fn (): string => $reports->renderPdf($this->report, $this->style),
+                ($this->style === 'pdf' ? 'firewall-summary-' : 'firewall-report-').$range.'.pdf',
             )->withMime('application/pdf'),
         ];
     }

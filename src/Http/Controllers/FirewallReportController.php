@@ -44,6 +44,28 @@ class FirewallReportController extends Controller
             ->header('Content-Type', 'text/html; charset=UTF-8');
     }
 
+    /**
+     * How a report email looks in a style, with the current data: the HTML body, or the PDF for
+     * the PDF summary style. Settings links here from each style card.
+     */
+    public function preview(string $style, FirewallReportService $reports): Response
+    {
+        $this->authorizeView();
+        abort_unless(in_array($style, FirewallReportService::STYLES, true), 404);
+
+        $report = $reports->build();
+
+        if ($style === 'pdf') {
+            return response($reports->renderPdf($report, 'pdf'), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="firewall-summary-preview.pdf"',
+            ]);
+        }
+
+        return response($reports->renderHtml($report, forEmail: true, logoSrc: larafire_logo_png_src(), style: $style))
+            ->header('Content-Type', 'text/html; charset=UTF-8');
+    }
+
     public function pdf(Request $request, FirewallReportService $reports): Response
     {
         $this->authorizeView();
@@ -97,7 +119,7 @@ class FirewallReportController extends Controller
 
         $reports->markSent();
 
-        $formatLabel = match ($format) {
+        $formatLabel = $reports->reportStyle() === 'pdf' ? 'PDF' : match ($format) {
             FirewallReportMail::FORMAT_HTML => 'HTML',
             FirewallReportMail::FORMAT_PDF => 'PDF',
             default => 'HTML + PDF',

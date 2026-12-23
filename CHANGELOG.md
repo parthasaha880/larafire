@@ -8,6 +8,14 @@ Before tagging a release, rename **Unreleased** to the version and date, e.g. `#
 ## Unreleased
 
 ### Added
+- **Five email report styles.** Settings → **Email report style** lets you pick how report emails look, both scheduled and sent now. Each card has a **Preview** that opens the style with your current data.
+  - **Default report**: the report you have today, unchanged.
+  - **Executive report**: a briefing for management, with the risk level, four headline numbers, an attack trend chart, top rules and a plain-language summary.
+  - **Incident report**: what needs attention, with the threat level, each recent high-severity attack, attacking IPs and whether they are blocked yet, and recommended next steps.
+  - **Detailed (technical) report**: every number, with request totals, severity, rule triggers with their IDs, channels, IPs with first and last seen, the most targeted URLs, a daily breakdown and the recent log.
+  - **PDF summary report**: a short email with a print-ready, branded PDF attached, with an attacks-by-day chart and page numbers.
+
+  The PDF attachment, when the delivery format includes one, uses the same style. `FIREWALL_REPORT_STYLE` sets the default.
 - **Choose how LaraFire sends email.** Settings → Email notifications has a new **Send emails with** choice for reports, attack alerts and test emails:
   - **Automatic** (default): your app's mail gateway when it has one (the mailers in Foundation's settings, for example), otherwise the app's `.env` mail settings exactly as they are (`MAIL_MAILER` log, smtp, ses, …).
   - **The app's .env mail settings**: always `MAIL_*` from `.env`, even when the app has a gateway.

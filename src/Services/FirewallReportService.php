@@ -66,18 +66,50 @@ final class FirewallReportService
             ])
             ->all();
 
-        $topIps = (clone $logs)
-            ->selectRaw('ip, COUNT(*) as hits')
+        $topIpRows = (clone $logs)
+            ->selectRaw('ip, COUNT(*) as hits, MIN(created_at) as first_seen, MAX(created_at) as last_seen')
             ->whereNotNull('ip')
             ->groupBy('ip')
             ->orderByDesc('hits')
             ->limit(10)
-            ->get()
+            ->get();
+
+        $blockedIps = $topIpRows->isEmpty() ? [] : FirewallIp::query()
+            ->activeBlacklist()
+            ->whereIn('ip', $topIpRows->pluck('ip')->all())
+            ->pluck('ip')
+            ->flip()
+            ->all();
+
+        $topIps = $topIpRows
             ->map(fn ($row): array => [
                 'ip' => (string) $row->ip,
                 'hits' => (int) $row->hits,
+                'first_seen' => $row->first_seen ? Carbon::parse($row->first_seen) : null,
+                'last_seen' => $row->last_seen ? Carbon::parse($row->last_seen) : null,
+                'blocked' => isset($blockedIps[(string) $row->ip]),
             ])
             ->all();
+
+        $topUrls = (clone $logs)
+            ->selectRaw('url, COUNT(*) as hits')
+            ->whereNotNull('url')
+            ->groupBy('url')
+            ->orderByDesc('hits')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row): array => [
+                'url' => (string) $row->url,
+                'hits' => (int) $row->hits,
+            ])
+            ->all();
+
+        $highRecent = FirewallLog::query()
+            ->whereBetween('created_at', [$from, $to])
+            ->where('level', 'high')
+            ->latest('id')
+            ->limit(10)
+            ->get();
 
         $recent = FirewallLog::query()
             ->whereBetween('created_at', [$from, $to])
@@ -95,6 +127,8 @@ final class FirewallReportService
         $topIp = $topIps[0] ?? null;
         $highShare = $attacks > 0 ? (int) round(($high / $attacks) * 100) : 0;
         $dominantChannel = collect($byChannel)->sortDesc()->keys()->first();
+
+        $byDay = $this->attacksByDay($from, $to);
 
         $highlights = [];
         $highlights[] = [
@@ -164,13 +198,198 @@ final class FirewallReportService
             'by_channel' => $byChannel,
             'by_middleware' => $byMiddleware,
             'top_ips' => $topIps,
+            'top_urls' => $topUrls,
             'recent' => $recent,
+            'high_recent' => $highRecent,
+            'by_day' => $byDay,
+            'trend' => self::trend($byDay),
+            'traffic' => $this->trafficTotals($from, $to, $attacks),
+            'threat' => self::threatLevel($attacks, $high, $highShare, $this->config->enabled()),
             'health' => [
                 'score' => $this->config->enabled() ? (int) round(($enabledChannels / 3) * 100) : 0,
                 'status' => $this->config->enabled() ? 'ok' : 'critical',
                 'label' => $this->config->enabled() ? larafire_t('Protection active') : larafire_t('WAF disabled'),
             ],
         ];
+    }
+
+    /**
+     * Attacks per day of the window, every day present (zero when quiet).
+     *
+     * @return list<array{date: string, label: string, hits: int, high: int, medium: int, low: int}>
+     */
+    private function attacksByDay(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $query = FirewallLog::query()->whereBetween('created_at', [$from, $to]);
+        $day = $query->getConnection()->getDriverName() === 'sqlsrv' ? 'CAST(created_at AS date)' : 'DATE(created_at)';
+
+        $rows = $query
+            ->selectRaw("{$day} as day_key, level, COUNT(*) as hits")
+            ->groupByRaw("{$day}, level")
+            ->get();
+
+        $days = [];
+        for ($date = $from->copy()->startOfDay(); $date->lte($to); $date = $date->addDay()) {
+            $days[$date->toDateString()] = [
+                'date' => $date->toDateString(),
+                'label' => $date->format('M j'),
+                'hits' => 0, 'high' => 0, 'medium' => 0, 'low' => 0,
+            ];
+        }
+
+        foreach ($rows as $row) {
+            $key = substr((string) $row->day_key, 0, 10);
+            if (! isset($days[$key])) {
+                continue;
+            }
+            // Other levels (monitor) count in the total only, as in by_level.
+            if (in_array($row->level, ['high', 'medium', 'low'], true)) {
+                $days[$key][$row->level] += (int) $row->hits;
+            }
+            $days[$key]['hits'] += (int) $row->hits;
+        }
+
+        return array_values($days);
+    }
+
+    /**
+     * The by-day series squeezed to at most $points bars (long windows group days into weeks),
+     * each with its height as a share of the busiest bar.
+     *
+     * @param  list<array{date: string, label: string, hits: int, high: int}>  $byDay
+     * @return list<array{label: string, hits: int, high: int, pct: int}>
+     */
+    public static function trend(array $byDay, int $points = 14): array
+    {
+        $size = max(1, (int) ceil(count($byDay) / $points));
+        $bars = [];
+
+        foreach (array_chunk($byDay, $size) as $chunk) {
+            $first = $chunk[0];
+            $last = $chunk[count($chunk) - 1];
+            $bars[] = [
+                'label' => $size === 1 ? $first['label'] : $first['label'].'–'.Carbon::parse($last['date'])->format('j'),
+                'hits' => array_sum(array_column($chunk, 'hits')),
+                'high' => array_sum(array_column($chunk, 'high')),
+            ];
+        }
+
+        $max = max(1, ...array_column($bars, 'hits') ?: [0]);
+
+        return array_map(static fn (array $bar): array => $bar + [
+            'pct' => $bar['hits'] > 0 ? max(4, (int) round($bar['hits'] / $max * 100)) : 0,
+        ], $bars);
+    }
+
+    /**
+     * Requests seen in the window, from the dashboard's traffic counters (kept 10 days).
+     *
+     * @return array{tracking: bool, requests: int, allowed: int, blocked: int, blocked_pct: float, days: int, partial: bool}
+     */
+    private function trafficTotals(CarbonInterface $from, CarbonInterface $to, int $attacks): array
+    {
+        $stats = app(TrafficStats::class);
+        $requests = 0;
+        $days = 0;
+
+        for ($date = $from->copy()->startOfDay(); $date->lte($to); $date = $date->addDay()) {
+            if ($date->lt(now()->subDays(9)->startOfDay())) {
+                continue;
+            }
+            $requests += $stats->forDay($date->toDateString())['requests'];
+            $days++;
+        }
+
+        // Counted requests include the blocked ones; never show fewer requests than attacks.
+        $tracking = $stats->enabled() && $requests > 0;
+        $requests = max($requests, $attacks);
+
+        return [
+            'tracking' => $tracking,
+            'requests' => $requests,
+            'allowed' => max(0, $requests - $attacks),
+            'blocked' => $attacks,
+            'blocked_pct' => $requests > 0 ? round($attacks / $requests * 100, 2) : 0.0,
+            'days' => $days,
+            'partial' => $days < (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1,
+        ];
+    }
+
+    /**
+     * One-word risk for the window, used by the executive and incident styles.
+     *
+     * @return array{level: string, label: string}
+     */
+    public static function threatLevel(int $attacks, int $high, int $highShare, bool $wafEnabled): array
+    {
+        $level = match (true) {
+            ! $wafEnabled || $high >= 10 || ($attacks >= 20 && $highShare >= 40) => 'critical',
+            $high > 0 || $attacks >= 100 => 'elevated',
+            $attacks > 0 => 'guarded',
+            default => 'low',
+        };
+
+        return ['level' => $level, 'label' => match ($level) {
+            'critical' => larafire_t('Critical'),
+            'elevated' => larafire_t('Elevated'),
+            'guarded' => larafire_t('Guarded'),
+            default => larafire_t('Low'),
+        }];
+    }
+
+    /** Email report styles, in the order Settings shows them. "default" is the original report. */
+    public const STYLES = ['default', 'executive', 'incident', 'technical', 'pdf'];
+
+    public static function normalizeStyle(?string $style): string
+    {
+        return in_array($style, self::STYLES, true) ? $style : 'default';
+    }
+
+    /**
+     * @return array<string, array{label: string, description: string, icon: string}>
+     */
+    public static function styleOptions(): array
+    {
+        return [
+            'default' => [
+                'label' => larafire_t('Default report'),
+                'description' => larafire_t('Clean and simple report with key security summary and top attacks.'),
+                'icon' => 'ph-shield-check',
+            ],
+            'executive' => [
+                'label' => larafire_t('Executive report'),
+                'description' => larafire_t('Professional, executive-friendly summary with charts and highlights.'),
+                'icon' => 'ph-chart-line-up',
+            ],
+            'incident' => [
+                'label' => larafire_t('Incident report'),
+                'description' => larafire_t('Alert-focused report highlighting security incidents and risks.'),
+                'icon' => 'ph-warning-octagon',
+            ],
+            'technical' => [
+                'label' => larafire_t('Detailed (technical) report'),
+                'description' => larafire_t('Comprehensive report with detailed tables, rule triggers and technical data.'),
+                'icon' => 'ph-gear-six',
+            ],
+            'pdf' => [
+                'label' => larafire_t('PDF summary report'),
+                'description' => larafire_t('Print-ready, branded PDF report (attached to the email).'),
+                'icon' => 'ph-file-pdf',
+            ],
+        ];
+    }
+
+    /** The style Settings chose for report emails (FIREWALL_REPORT_STYLE until then). */
+    public function reportStyle(): string
+    {
+        $stored = data_get(FirewallSetting::getValue('notifications.report_style'), 'value');
+
+        return self::normalizeStyle(is_string($stored) ? $stored : (string) config('firewall.notifications.report.style', 'default'));
+    }
+
+    public function saveReportStyle(string $style): void
+    {
+        FirewallSetting::putValue('notifications.report_style', ['value' => self::normalizeStyle($style)]);
     }
 
     public const MAX_SCHEDULES = 20;
@@ -526,24 +745,45 @@ final class FirewallReportService
     /**
      * @param  array<string, mixed>  $report
      */
-    public function renderHtml(array $report, bool $forEmail = false, bool $forPrint = false, ?string $logoSrc = null): string
+    public function renderHtml(array $report, bool $forEmail = false, bool $forPrint = false, ?string $logoSrc = null, ?string $style = null, bool $forPdf = false): string
     {
-        return view('firewall::report.document', [
+        $style = self::normalizeStyle($style);
+
+        return view($style === 'default' ? 'firewall::report.document' : 'firewall::report.styles.'.$style, [
             'report' => $report,
             'ruleLabels' => $this->config->ruleLabels(),
             'appName' => (string) config('app.name'),
             'forEmail' => $forEmail,
             'forPrint' => $forPrint,
+            'forPdf' => $forPdf,
             'logoSrc' => $logoSrc ?? larafire_logo_png_src(),
+        ])->render();
+    }
+
+    /**
+     * Body of a PDF summary email: a short branded card; the report itself is the attachment.
+     *
+     * @param  array<string, mixed>  $report
+     */
+    public function renderPdfSummaryEmail(array $report, bool $manual, string $logoSrc = ''): string
+    {
+        return view('firewall::report.styles.pdf-email', [
+            'report' => $report,
+            'manual' => $manual,
+            'appName' => (string) config('app.name'),
+            'logoSrc' => $logoSrc,
         ])->render();
     }
 
     /**
      * @param  array<string, mixed>  $report
      */
-    public function renderPdf(array $report): string
+    public function renderPdf(array $report, ?string $style = null): string
     {
-        $html = $this->renderHtml($report, forEmail: false, forPrint: false);
+        $style = self::normalizeStyle($style);
+        $html = $this->renderHtml($report, forEmail: false, forPrint: false, style: $style, forPdf: true);
+        // mPDF only knows bold and normal: numeric weights from the email styles would come out regular.
+        $html = (string) preg_replace('/font-weight:\s*[6-9]00/', 'font-weight:bold', $html);
 
         $mpdf = new Mpdf([
             'tempDir' => Pdf::getMpdfTempDir(),
@@ -553,10 +793,17 @@ final class FirewallReportService
             'format' => 'A4',
             'orientation' => 'P',
             'margin_top' => 12,
-            'margin_bottom' => 12,
+            'margin_bottom' => $style === 'pdf' ? 16 : 12,
+            'margin_footer' => 6,
             'margin_left' => 10,
             'margin_right' => 10,
         ]);
+
+        if ($style === 'pdf') {
+            $mpdf->SetHTMLFooter('<table width="100%" style="font-size:8px;color:#94a3b8;border-top:1px solid #e2e8f0;"><tr>'
+                .'<td style="padding-top:4px;">'.e(larafire_t('Confidential — generated by :app Firewall.', ['app' => (string) config('app.name')])).'</td>'
+                .'<td style="padding-top:4px;text-align:right;">{PAGENO} / {nbpg}</td></tr></table>');
+        }
 
         $mpdf->WriteHTML($html);
 

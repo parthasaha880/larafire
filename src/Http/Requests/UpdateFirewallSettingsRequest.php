@@ -79,6 +79,7 @@ class UpdateFirewallSettingsRequest extends FormRequest
             'custom_channels' => ['nullable', 'string', 'max:500'],
             'unknown_channels' => ['nullable', Rule::in(['protect', 'skip'])],
             'report_schedule_enabled' => ['nullable', 'boolean'],
+            'report_style' => ['nullable', Rule::in(\Larafire\Services\FirewallReportService::STYLES)],
             'report_frequency' => ['nullable', Rule::in(['daily', 'weekly'])],
             'report_time' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'report_day_of_week' => ['nullable', 'integer', 'min:0', 'max:6'],
