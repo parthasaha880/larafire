@@ -22,6 +22,10 @@ final class AdminLauncher
     /** Settings → Admin shortcut, else FIREWALL_LAUNCHER (auto: on unless the app's menu lists Firewall). */
     public static function enabled(): bool
     {
+        if (! LarafireModes::gui()) {
+            return false; // CLI mode only: the admin pages are off
+        }
+
         $saved = FirewallSetting::getValue('ui.launcher');
 
         if (is_array($saved) && array_key_exists('value', $saved)) {

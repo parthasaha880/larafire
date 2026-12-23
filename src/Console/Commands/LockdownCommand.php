@@ -8,6 +8,7 @@ use Larafire\Services\Lockdown;
 
 class LockdownCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:lockdown
                             {state? : on, off or status (default: status)}
                             {--minutes= : End the lockdown by itself after this many minutes}

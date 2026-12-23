@@ -68,7 +68,8 @@ final class FirewallMenu
     {
         $user ??= auth()->user();
 
-        if ($user === null) {
+        // CLI mode only: no admin pages, so no menu.
+        if ($user === null || ! LarafireModes::gui()) {
             return [];
         }
 

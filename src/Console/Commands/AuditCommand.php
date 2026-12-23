@@ -8,6 +8,7 @@ use Larafire\Support\FirewallSchema;
 
 class AuditCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:audit
                             {--verify : Check that no entry was changed, added or removed}
                             {--limit=20 : How many recent entries to show}';

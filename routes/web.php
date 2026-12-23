@@ -49,6 +49,8 @@ if ($middleware === []) {
 
 $middleware[] = \Larafire\Http\Middleware\LeaveInertia::class;
 $middleware[] = \Larafire\Http\Middleware\UseLarafireLocale::class;
+// GUI mode off (php artisan larafire:mode cli): the admin pages answer with how to turn them on.
+$middleware[] = \Larafire\Http\Middleware\EnsureGuiMode::class;
 
 Route::middleware($middleware)
     ->prefix($prefix === '' ? 'firewall' : $prefix.'/firewall')

@@ -9,6 +9,7 @@ use Larafire\Services\FirewallService;
 
 class IpBlockCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     use HandlesFirewallIps;
 
     protected $signature = 'larafire:ipblock

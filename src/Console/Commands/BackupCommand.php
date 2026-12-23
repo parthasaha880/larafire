@@ -7,6 +7,7 @@ use Larafire\Services\FirewallBackup;
 
 class BackupCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:backup
                             {action=create : create or restore}
                             {file? : Backup file (default for create: storage/app/larafire/backups/…json)}

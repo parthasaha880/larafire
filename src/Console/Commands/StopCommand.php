@@ -8,6 +8,7 @@ use Larafire\Console\Commands\Concerns\ControlsFirewallSwitch;
 
 class StopCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     use ConfirmableTrait;
     use ControlsFirewallSwitch;
 

@@ -7,6 +7,7 @@ use Larafire\Console\Commands\Concerns\ControlsFirewallSwitch;
 
 class RestartCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     use ControlsFirewallSwitch;
 
     protected $signature = 'larafire:restart';

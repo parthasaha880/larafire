@@ -8,6 +8,7 @@ use Larafire\Services\Crs\CrsSource;
 
 class CrsCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:crs
                             {action=status : status, import, update, paranoia, mode or remove}
                             {value? : import: a CRS folder, .zip, .tar.gz or .conf file; paranoia: 1–4; mode: score, log or block}

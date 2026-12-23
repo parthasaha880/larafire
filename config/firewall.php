@@ -10,6 +10,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Management modes
+    |--------------------------------------------------------------------------
+    |
+    | GUI mode: the admin pages (/admin/firewall). CLI mode: the php artisan larafire:* management
+    | commands. Both are on by default; the firewall protects requests in every mode.
+    | php artisan larafire:mode (or larafire:install --gui / --cli) saves a choice that wins.
+    |
+    */
+    'modes' => [
+        'gui' => env('FIREWALL_GUI', true),
+        'cli' => env('FIREWALL_CLI', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Fail mode
     |--------------------------------------------------------------------------
     |

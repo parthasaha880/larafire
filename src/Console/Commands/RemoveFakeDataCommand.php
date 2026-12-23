@@ -7,6 +7,7 @@ use Larafire\Support\FakeData;
 
 class RemoveFakeDataCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:removefakedata
                             {--force : Skip confirmation}';
 

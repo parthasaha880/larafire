@@ -12,6 +12,7 @@ use Larafire\Support\RuntimeManager;
 
 class StatusCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     use ControlsFirewallSwitch;
 
     protected $signature = 'larafire:status

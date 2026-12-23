@@ -320,6 +320,13 @@ class LarafireServiceProvider extends ServiceProvider
             \Larafire\Console\Commands\RulesCommand::class,
             \Larafire\Console\Commands\CrsCommand::class,
             \Larafire\Console\Commands\BackupCommand::class,
+            \Larafire\Console\Commands\ModeCommand::class,
+            \Larafire\Console\Commands\ModeStatusCommand::class,
+            \Larafire\Console\Commands\SettingsCommand::class,
+            \Larafire\Console\Commands\LogsCommand::class,
+            \Larafire\Console\Commands\IpListCommand::class,
+            \Larafire\Console\Commands\IpUnallowCommand::class,
+            \Larafire\Console\Commands\ReportCommand::class,
         ]);
     }
 

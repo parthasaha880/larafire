@@ -21,25 +21,64 @@ class HelpCommand extends Command
         $this->components->info('Larafire — Web Application Firewall for Laravel');
         $this->newLine();
 
-        $this->line('<fg=cyan;options=bold>Commands</>');
-        $this->components->twoColumnDetail('larafire:install', 'Install package (runtime + frontend + Foundation bridge)');
-        $this->components->twoColumnDetail('larafire:uninstall', 'Remove published assets and env keys');
-        $this->components->twoColumnDetail('larafire:help', 'Show this help');
-        $this->components->twoColumnDetail('larafire:loadfakedata', 'Seed exact demo IPs + attack logs');
-        $this->components->twoColumnDetail('larafire:removefakedata', 'Remove only those exact fake rows');
-        $this->components->twoColumnDetail('firewall:send-report', 'Email the security report');
-        $this->components->twoColumnDetail('larafire:status', 'Is the firewall running? Switch, profile, counts (--json)');
-        $this->components->twoColumnDetail('larafire:start', 'Turn the firewall on');
-        $this->components->twoColumnDetail('larafire:stop', 'Turn the firewall off (--force skips the production prompt)');
-        $this->components->twoColumnDetail('larafire:restart', 'Clear settings/rules/IP caches and turn it on');
-        $this->components->twoColumnDetail('larafire:dashboard', 'Dashboard summary + Firewall Health (--json)');
-        $this->components->twoColumnDetail('larafire:menu', 'How to reach the admin: shortcut button, or add Firewall to your own menu');
-        $this->components->twoColumnDetail('larafire:ipallow {ip}', 'Whitelist an IP (--hours=, --reason=)');
-        $this->components->twoColumnDetail('larafire:ipblock {ip}', 'Block an IP (--hours=, --reason=, --force)');
-        $this->components->twoColumnDetail('larafire:ipunblock {ip}', 'Remove an IP from the blocklist');
-        $this->components->twoColumnDetail('larafire:ipsearch {ip}', 'Is an IP allowed, blocked or not listed?');
-        $this->components->twoColumnDetail('larafire:topips', 'Top 20 IPs by blocked requests (--limit=, --days=)');
+        $modes = \Larafire\Support\LarafireModes::current();
+        $this->line('<fg=cyan;options=bold>Mode</>');
+        $this->components->twoColumnDetail('Current', \Larafire\Support\LarafireModes::label($modes)
+            .' (GUI '.($modes['gui'] ? 'on' : 'off').', CLI '.($modes['cli'] ? 'on' : 'off').')');
+        if (! $modes['cli']) {
+            $this->components->warn('CLI mode is off: the management commands below refuse to run. Turn it on: php artisan larafire:mode cli --enable');
+        }
         $this->newLine();
+
+        foreach ([
+            'Setup & modes' => [
+                ['larafire:install', 'Install (both modes; --gui or --cli for one)'],
+                ['larafire:mode gui|cli|both', 'Switch mode (--enable / --disable change one mode)'],
+                ['larafire:mode:status', 'Is GUI mode and CLI mode on? (--json)'],
+                ['larafire:update', 'Check for and install updates (--check, --force, --rollback)'],
+                ['larafire:uninstall', 'Remove LaraFire (--keep-data, --keep-config)'],
+                ['larafire:menu', 'Add Firewall to your app\'s menu (--install, --remove)'],
+                ['larafire:help', 'Show this help'],
+            ],
+            'Firewall' => [
+                ['larafire:status', 'Running? Switch, profile, rules, counts (--json)'],
+                ['larafire:start / stop / restart', 'Turn the firewall on or off; restart clears the caches'],
+                ['larafire:lockdown on|off|status', 'Emergency lockdown (--minutes=, --reason=, --challenge)'],
+                ['larafire:dashboard', 'Dashboard summary + Firewall Health (--json)'],
+                ['larafire:settings', 'Show settings; get <key>; set <key> <value>'],
+            ],
+            'Attack logs & reports' => [
+                ['larafire:logs', 'list, show, status, export, delete, clear (--ip=, --level=, --days=, --json)'],
+                ['larafire:topips', 'Top IPs by blocked requests (--limit=, --days=)'],
+                ['larafire:report', 'send, html, pdf or style (--days=, --format=, --style=, --to=, --path=)'],
+                ['firewall:send-report', 'Email the report (--scheduled for cron)'],
+                ['larafire:prune', 'Delete old attack logs (--days=, --dry-run)'],
+            ],
+            'IP lists' => [
+                ['larafire:iplist', 'Blocked and whitelisted IPs (--type=, --search=, --expired, --json)'],
+                ['larafire:ipblock {ip}', 'Block an IP or range (--hours=, --reason=, --force)'],
+                ['larafire:ipunblock {ip}', 'Remove an IP from the blocklist'],
+                ['larafire:ipallow {ip}', 'Whitelist an IP (--hours=, --reason=)'],
+                ['larafire:ipunallow {ip}', 'Remove an IP from the whitelist'],
+                ['larafire:ipsearch {ip}', 'Is an IP allowed, blocked or not listed?'],
+            ],
+            'Rules & threat data' => [
+                ['larafire:rules', 'list, export, import, enable, disable, update'],
+                ['larafire:crs', 'OWASP Core Rule Set: status, update, import, paranoia, mode, remove'],
+                ['larafire:feeds', 'Download the threat feeds (--status, --force)'],
+            ],
+            'Data & audit' => [
+                ['larafire:backup create|restore', 'Back up or restore settings, rules and IP lists'],
+                ['larafire:audit', 'Show the audit log (--verify)'],
+                ['larafire:loadfakedata / removefakedata', 'Load or remove demo data'],
+            ],
+        ] as $group => $commands) {
+            $this->line('<fg=cyan;options=bold>'.$group.'</>');
+            foreach ($commands as [$command, $what]) {
+                $this->components->twoColumnDetail($command, $what);
+            }
+            $this->newLine();
+        }
 
         $this->line('<fg=cyan;options=bold>Install options</>');
         $this->components->twoColumnDetail('--flavor=', 'auto | laravel | go | rust');
@@ -47,6 +86,8 @@ class HelpCommand extends Command
         $this->components->twoColumnDetail('--locales=', 'Admin language, e.g. bn or zh-CN (20 languages; change later in Settings)');
         $this->components->twoColumnDetail('--no-migrate', 'Skip migrations');
         $this->components->twoColumnDetail('--skip-foundation', 'Skip Modules/Firewall bridge');
+        $this->components->twoColumnDetail('--gui', 'GUI mode only (admin pages; management commands off)');
+        $this->components->twoColumnDetail('--cli', 'CLI mode only (artisan commands; admin pages off)');
         $this->components->twoColumnDetail('--force', 'Overwrite published files / stubs');
         $this->newLine();
 

@@ -8,6 +8,16 @@ Before tagging a release, rename **Unreleased** to the version and date, e.g. `#
 ## Unreleased
 
 ### Added
+- **GUI mode and CLI mode.** LaraFire can be managed from the admin pages (GUI mode, the default experience), from the terminal (CLI mode), or both, which is the default.
+  - `php artisan larafire:install` installs both; `--gui` installs GUI mode only and `--cli` CLI mode only.
+  - `php artisan larafire:mode gui|cli|both` switches mode; `--enable` / `--disable` turn one mode on or off. `php artisan larafire:mode:status` shows which are on (`--json`).
+  - With GUI mode off, admin pages show a notice with the command that turns them back on, and the menu and corner button are hidden. With CLI mode off, management commands stop with a message; mode, install, update and help always work, and scheduled tasks keep running.
+  - At least one mode always stays on, and each change is written to the audit log. `FIREWALL_GUI` / `FIREWALL_CLI` set the defaults.
+- **More of the admin from the terminal.**
+  - `larafire:settings`: show every setting, or `get` / `set` one (firewall switch, profile, fail mode, channels, rules, country and VPN blocking, email and reports, interface, trusted proxies).
+  - `larafire:logs`: list attack logs with filters, show one, set its status, export to CSV, delete or clear.
+  - `larafire:iplist` lists blocked and whitelisted IPs; `larafire:ipunallow` removes an IP from the whitelist.
+  - `larafire:report`: send the report, save it as HTML or PDF, or choose the email style.
 - **Five email report styles.** Settings → **Email report style** lets you pick how report emails look, both scheduled and sent now. Each card has a **Preview** that opens the style with your current data.
   - **Default report**: the report you have today, unchanged.
   - **Executive report**: a briefing for management, with the risk level, four headline numbers, an attack trend chart, top rules and a plain-language summary.

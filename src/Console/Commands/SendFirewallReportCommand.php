@@ -12,12 +12,19 @@ use Throwable;
 
 class SendFirewallReportCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'firewall:send-report
                             {--scheduled : Only send when the schedule is due}
                             {--days= : Report period in days}
                             {--format=both : Delivery format for a manual send: html, pdf, or both (schedules use their own)}';
 
     protected $description = 'Send the firewall security report email to configured recipients';
+
+    /** Scheduled reports (--scheduled, run by the scheduler) are still sent in GUI-only mode. */
+    protected function allowedWhenCliOff(): bool
+    {
+        return (bool) $this->option('scheduled');
+    }
 
     public function handle(FirewallReportService $reports): int
     {

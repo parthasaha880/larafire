@@ -8,6 +8,7 @@ use Larafire\Support\LarafireVersion;
 
 class DashboardCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:dashboard
                             {--json : Print the numbers as JSON (for scripts and monitoring)}';
 

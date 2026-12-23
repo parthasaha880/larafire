@@ -12,7 +12,9 @@ Works as pure Laravel PHP, or with optional **Go** / **Rust** sidecar engines. I
 
 ```bash
 composer require parthasaha880/larafire
-php artisan larafire:install
+php artisan larafire:install          # GUI mode + CLI mode (default)
+# php artisan larafire:install --gui  # admin pages only
+# php artisan larafire:install --cli  # terminal commands only
 php artisan larafire:help        # commands & current status
 php artisan larafire:status      # running or stopped? switch, profile, rules, counts (--json)
 php artisan larafire:stop        # turn the firewall off (asks in production; --force to skip)
@@ -24,12 +26,33 @@ php artisan larafire:ipsearch 203.0.113.10            # allowed, blocked or not 
 php artisan larafire:ipblock 203.0.113.10 --hours=24  # omit --hours to block permanently (--reason=, --force)
 php artisan larafire:ipunblock 203.0.113.10
 php artisan larafire:ipallow 198.51.100.7 --reason="Office"   # whitelist: skips every rule (--hours= for a temporary whitelist)
+php artisan larafire:ipunallow 198.51.100.7                   # remove from the whitelist
+php artisan larafire:iplist --type=blocked                    # blocked and whitelisted IPs (--search=, --expired, --json)
+php artisan larafire:logs --level=high                        # attack logs: list, show, status, export, delete, clear
+php artisan larafire:settings                                 # every setting; get <key>, set <key> <value>
+php artisan larafire:report send --to=ops@example.com         # send, html, pdf, style (--days=, --style=)
 php artisan larafire:loadfakedata    # seed exact demo IPs + attack logs
 php artisan larafire:removefakedata  # remove only those exact fake rows
 php artisan larafire:uninstall   # remove config, env keys, tables, Foundation bridge and the Composer package
 php artisan larafire:uninstall --keep-package   # same, but leave parthasaha880/larafire in composer.json
 php artisan larafire:uninstall --restore-legacy-module   # also put back an old Modules/Firewall that install replaced
 ```
+
+### GUI mode and CLI mode
+
+LaraFire can be managed in two ways: **GUI mode** (the admin pages, the default experience) and **CLI mode** (the `php artisan larafire:*` commands, for server administrators). Both are on by default. The firewall protects your site in every mode; the modes only decide where it is managed.
+
+```bash
+php artisan larafire:mode gui            # GUI mode only
+php artisan larafire:mode cli            # CLI mode only
+php artisan larafire:mode both           # both
+php artisan larafire:mode gui --enable   # turn one mode on or off (--disable)
+php artisan larafire:mode:status         # which modes are on (--json)
+```
+
+- With GUI mode off, the admin pages show a short notice with the command that turns them back on, and the Firewall menu and corner button are hidden.
+- With CLI mode off, management commands stop with a message. `larafire:mode`, `mode:status`, `install`, `update` and `help` always work, and scheduled tasks (feeds, rule updates, pruning, scheduled reports) keep running.
+- At least one mode always stays on. `FIREWALL_GUI` / `FIREWALL_CLI` set the defaults; a choice saved with `larafire:mode` wins.
 
 ### Universal UI (any host theme)
 

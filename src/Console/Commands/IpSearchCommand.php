@@ -10,6 +10,7 @@ use Larafire\Services\FirewallConfig;
 
 class IpSearchCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     use HandlesFirewallIps;
 
     protected $signature = 'larafire:ipsearch

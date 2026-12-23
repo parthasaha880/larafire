@@ -7,12 +7,19 @@ use Larafire\Services\ThreatFeeds;
 
 class FeedsCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:feeds
                             {--status : Show the feeds and when they were last updated}
                             {--force : Download even when no rule uses the feeds}
                             {--quiet-when-unused : Exit silently when no rule uses the feeds (the scheduler passes this)}';
 
     protected $description = 'Download the threat intelligence feeds (malicious IPs, Tor exit nodes, malware domains)';
+
+    /** The scheduler's nightly run (--quiet-when-unused) keeps the feeds fresh in GUI-only mode. */
+    protected function allowedWhenCliOff(): bool
+    {
+        return (bool) $this->option('quiet-when-unused');
+    }
 
     public function handle(ThreatFeeds $feeds): int
     {

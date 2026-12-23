@@ -19,6 +19,7 @@ class FirewallReportNotification extends Notification
         public array $report,
         public bool $manual = false,
         public string $format = FirewallReportMail::FORMAT_BOTH,
+        public ?string $style = null,
     ) {}
 
     /**
@@ -33,7 +34,7 @@ class FirewallReportNotification extends Notification
     {
         $recipients = $this->mailRecipients($notifiable);
 
-        $mail = new FirewallReportMail($this->report, $this->manual, $this->format);
+        $mail = new FirewallReportMail($this->report, $this->manual, $this->format, $this->style);
 
         // The mailer Settings → Email delivery chose.
         app(FirewallMailer::class)->prepare($mail);

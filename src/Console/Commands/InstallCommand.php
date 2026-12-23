@@ -32,6 +32,8 @@ class InstallCommand extends Command
                             {--skip-foundation : Skip Foundation module bridge even if detected}
                             {--ui= : Admin UI layout: auto (default: host layout when it is Bootstrap) | host | standalone}
                             {--permissions : Spatie apps: create the Firewall permissions (then give them to a role)}
+                            {--gui : GUI mode only: manage LaraFire in the admin pages, management commands off}
+                            {--cli : CLI mode only: manage LaraFire with artisan commands, admin pages off}
                             {--force : Overwrite published assets / Foundation stubs}';
 
     protected $description = 'Install Larafire (runtime + frontend + Foundation bridge when present)';
@@ -44,6 +46,15 @@ class InstallCommand extends Command
         EnvEditor $env,
     ): int {
         $this->components->info('Larafire installer');
+
+        if ($this->option('gui') && $this->option('cli')) {
+            $this->components->error('Choose --gui or --cli, or neither for both modes (the default).');
+
+            return self::INVALID;
+        }
+
+        // Management modes: both by default, or one with --gui / --cli.
+        $modes = ['gui' => ! $this->option('cli'), 'cli' => ! $this->option('gui')];
 
         try {
             $mode = $this->resolveMode();
@@ -120,6 +131,8 @@ class InstallCommand extends Command
         $env->set('FIREWALL_LOCALE', $defaultLocale);
         $env->set('FIREWALL_NATIVE_DIGITS', in_array('bn', $locales, true) ? 'true' : 'false');
         $env->set('FIREWALL_UI_LAYOUT', $uiLayout);
+        $env->set('FIREWALL_GUI', $modes['gui'] ? 'true' : 'false');
+        $env->set('FIREWALL_CLI', $modes['cli'] ? 'true' : 'false');
 
         if ($effectiveFrontend->isSpa()) {
             $env->set('FIREWALL_JSON_BLOCK', 'true');
@@ -140,7 +153,11 @@ class InstallCommand extends Command
             'firewall.languages.default' => $defaultLocale,
             'firewall.languages.native_digits' => in_array('bn', $locales, true),
             'firewall.ui.layout' => $uiLayout,
+            'firewall.modes.gui' => $modes['gui'],
+            'firewall.modes.cli' => $modes['cli'],
         ]);
+
+        $this->saveModes($modes);
 
         $this->prepareRuntime($effective, $detector);
 
@@ -165,11 +182,13 @@ class InstallCommand extends Command
         FirewallAccess::forgetPermissionsCache();
         $this->checkDuplicateRouteNames();
 
-        if (! $foundationPresent && ! $modulesBridge) {
+        // CLI mode only: no admin pages, so nothing to add to a menu.
+        if (! $foundationPresent && ! $modulesBridge && $modes['gui']) {
             $this->offerStarterKitMenu();
         }
 
         $this->printNextSteps($effective, $effectiveFrontend, $foundationPresent, $foundationResult);
+        $this->printModes($modes);
 
         $this->components->success(
             'Larafire installed ('.$effective->label().' · '.$effectiveFrontend->label()
@@ -770,6 +789,34 @@ MD;
     /**
      * @param  array{module: bool, statuses: bool, sidebar: bool|string, path: string}|null  $foundationResult
      */
+    /**
+     * Save the modes in the settings too, so a later choice made with larafire:mode and this
+     * install agree. Without the tables (--no-migrate) the .env values above decide.
+     *
+     * @param  array{gui: bool, cli: bool}  $modes
+     */
+    private function saveModes(array $modes): void
+    {
+        try {
+            \Larafire\Support\LarafireModes::save($modes['gui'], $modes['cli']);
+            FirewallSetting::forgetCache();
+        } catch (\Throwable) {
+            // Settings table not there yet: FIREWALL_GUI / FIREWALL_CLI apply.
+        }
+    }
+
+    /**
+     * @param  array{gui: bool, cli: bool}  $modes
+     */
+    private function printModes(array $modes): void
+    {
+        $this->newLine();
+        $this->components->info('Management mode: '.\Larafire\Support\LarafireModes::label($modes));
+        $this->components->twoColumnDetail('GUI mode (admin pages)', $modes['gui'] ? '<fg=green>on</>' : '<fg=yellow>off</> — the admin pages show how to turn them on');
+        $this->components->twoColumnDetail('CLI mode (artisan commands)', $modes['cli'] ? '<fg=green>on</> — php artisan larafire:help lists them' : '<fg=yellow>off</> — management commands refuse to run');
+        $this->line('  <fg=gray>Change later: php artisan larafire:mode gui|cli|both, or one mode with --enable / --disable</>');
+    }
+
     private function printNextSteps(
         RuntimeFlavor $effective,
         FrontendStack $frontend,

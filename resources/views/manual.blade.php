@@ -134,6 +134,7 @@
     $toc = [
         'intro' => larafire_t('How LaraFire works'),
         'quick-start' => larafire_t('Quick start'),
+        'modes' => larafire_t('GUI & CLI modes'),
         'profiles' => larafire_t('Protection profiles'),
         'rules' => larafire_t('Detection rules'),
         'protection' => larafire_t('Request checks, rate limits, bots, threat feeds and security headers'),
@@ -151,6 +152,7 @@
 
     $envVars = [
         ['FIREWALL_ENABLED', 'true', larafire_t('Master switch. Set to false to bypass the whole WAF (emergency off).')],
+        ['FIREWALL_GUI / FIREWALL_CLI', 'true / true', larafire_t('GUI mode (admin pages) and CLI mode (artisan commands). A choice saved with larafire:mode wins.')],
         ['FIREWALL_PROFILE', 'empty', larafire_t('basic | standard | advanced | custom. A profile chosen in Settings wins.')],
         ['FIREWALL_WHITELIST', larafire_t(':ips (local only)', ['ips' => '127.0.0.1,::1']), larafire_t('Comma-separated IPs that skip every rule.')],
         ['FIREWALL_MIDDLEWARE_GROUPS', 'web,mobile,api', larafire_t('Laravel middleware groups the WAF is attached to.')],
@@ -180,6 +182,7 @@
         ['FIREWALL_TENANCY / _TENANT_RESOLVER / _TENANT_HEADER / _TENANT_ISOLATE_BANS', 'false / auto / X-Tenant / false', larafire_t('Multi-tenant support, how the tenant is found (auto | host | header | a class), the header name, and bans per tenant.')],
         ['FIREWALL_API / _TOKEN / _PREFIX / _RATE_LIMIT', 'true / empty / api/firewall / 60', larafire_t('Management API: on or off, a fixed token, the URL prefix, and requests per minute per token.')],
         ['FIREWALL_REPORT_SCHEDULE, _FREQUENCY, _TIME, _DAY, _DAYS', 'false, daily, 09:00, 1, 7', larafire_t('Scheduled security report.')],
+        ['FIREWALL_REPORT_STYLE', 'default', larafire_t('Email report style: default | executive | incident | technical | pdf. A choice saved in Settings wins.')],
         ['FIREWALL_ROUTE_PREFIX', 'admin', larafire_t('Admin UI is served at /{prefix}/firewall.')],
         ['FIREWALL_UI_THEME', 'auto', larafire_t('auto uses your app\'s theme colours; larafire uses LaraFire\'s own look.')],
         ['FIREWALL_LAUNCHER / _POSITION / _PATHS', 'auto / bottom-right / empty', larafire_t('Corner shortcut button on your app\'s pages, where it sits, and on which pages.')],
@@ -190,7 +193,14 @@
     ];
 
     $commands = [
-        ['php artisan larafire:install', larafire_t('Interactive installer (runtime, frontend, languages, migrations).')],
+        ['php artisan larafire:install', larafire_t('Installer: runtime, frontend, languages, migrations. Both modes by default; --gui or --cli installs one.')],
+        ['php artisan larafire:mode gui|cli|both', larafire_t('Switch to GUI mode, CLI mode or both; --enable / --disable turn one mode on or off.')],
+        ['php artisan larafire:mode:status', larafire_t('Show whether GUI mode and CLI mode are on (--json).')],
+        ['php artisan larafire:settings', larafire_t('Show every setting; get <key> reads one, set <key> <value> changes it (--json).')],
+        ['php artisan larafire:logs', larafire_t('Attack logs: list (--ip=, --level=, --rule=, --days=), show, status, export to CSV, delete, clear.')],
+        ['php artisan larafire:iplist', larafire_t('List blocked and whitelisted IPs (--type=, --search=, --expired, --json).')],
+        ['php artisan larafire:ipunallow {ip}', larafire_t('Remove an IP from the whitelist.')],
+        ['php artisan larafire:report', larafire_t('Email the report (send), save it (html, pdf) or choose the email style (style); --days=, --format=, --style=, --to=, --path=.')],
         ['php artisan larafire:help', larafire_t('Show commands, options and the current configuration.')],
         ['php artisan larafire:status', larafire_t('Is the firewall running? Shows the master switch and where it is set, the profile, engine, active rules, blocked IPs and today\'s attacks (--json).')],
         ['php artisan larafire:start', larafire_t('Turn the firewall on (the same master switch as in Settings; wins over FIREWALL_ENABLED, no config:clear needed).')],
@@ -291,6 +301,37 @@
                     <li class="mb-2">{!! larafire_t('<strong>Turn on alerts</strong> — email notifications and the scheduled report in Settings.') !!}</li>
                     <li><strong>{{ larafire_t('Review the logs') }}</strong> — {!! larafire_t(':page show what was blocked and why. Unblock and tune anything that is a false positive.', ['page' => $link($logsUrl, 'Attack logs')]) !!}</li>
                 </ol>
+            </div>
+        </section>
+
+        {{-- GUI & CLI modes --}}
+        <section id="modes" class="card mb-4 lf-manual-section">
+            <div class="card-body">
+                <h2 class="h5 fw-semibold mb-3">{{ larafire_t('GUI & CLI modes') }}</h2>
+                <p>{!! larafire_t('LaraFire can be managed in two ways. <strong>GUI mode</strong> is the admin pages in your browser; <strong>CLI mode</strong> is the <code>php artisan larafire:*</code> commands, for server administrators. Both are on by default. The firewall protects your site in every mode; the modes only decide where it is managed.') !!}</p>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">php artisan larafire:install              # both modes (default)
+php artisan larafire:install --gui        # GUI mode only
+php artisan larafire:install --cli        # CLI mode only
+
+php artisan larafire:mode gui             # switch to GUI mode only
+php artisan larafire:mode cli             # switch to CLI mode only
+php artisan larafire:mode both            # use both again
+php artisan larafire:mode gui --enable    # turn one mode on or off,
+php artisan larafire:mode cli --disable   # keeping the other as it is
+php artisan larafire:mode:status</pre>
+                <ul class="mb-3">
+                    <li>{!! larafire_t('<strong>GUI mode off</strong> — the admin pages show a short notice with the command that turns them back on, and the Firewall menu and corner button disappear. Signed-out visitors still go to the login page.') !!}</li>
+                    <li>{!! larafire_t('<strong>CLI mode off</strong> — management commands stop with a message. <code>larafire:mode</code>, <code>larafire:mode:status</code>, <code>larafire:install</code>, <code>larafire:update</code> and <code>larafire:help</code> always work, and the scheduler still refreshes threat feeds, updates rules, prunes logs and sends scheduled reports.') !!}</li>
+                    <li>{{ larafire_t('At least one mode stays on, so LaraFire can always be managed. Every mode change is written to the audit log.') }}</li>
+                </ul>
+                <h3 class="h6 fw-semibold">{{ larafire_t('Everything from the terminal') }}</h3>
+                <p class="fs-sm">{{ larafire_t('With CLI mode on, most of the admin works from the terminal:') }}</p>
+                <pre class="bg-body-tertiary border rounded p-2 fs-xs">php artisan larafire:settings                         # every setting and its value
+php artisan larafire:settings set profile standard    # change one (on/off, a choice, a list)
+php artisan larafire:logs --level=high --days=7       # attack logs; also show, status, export, clear
+php artisan larafire:iplist                           # blocked and whitelisted IPs
+php artisan larafire:report send --style=executive    # email the report; also html, pdf, style</pre>
+                <p class="fs-sm mb-0">{!! larafire_t('Run :command for the full list.', ['command' => '<code>php artisan larafire:help</code>']) !!}</p>
             </div>
         </section>
 

@@ -40,6 +40,8 @@ class UninstallCommand extends Command
         'FIREWALL_FRONTEND',
         'FIREWALL_JSON_BLOCK',
         'FIREWALL_UI_LAYOUT',
+        'FIREWALL_GUI',
+        'FIREWALL_CLI',
         'FIREWALL_HOST_LAYOUT',
         'FIREWALL_HOST_COMPONENT',
         'FIREWALL_HOST_SLOT',

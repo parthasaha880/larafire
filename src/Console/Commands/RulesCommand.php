@@ -8,6 +8,7 @@ use Larafire\Services\FirewallRuleTransfer;
 
 class RulesCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:rules
                             {action=list : list, export, import, enable, disable or update}
                             {file? : JSON file to export to or import from}
@@ -17,6 +18,12 @@ class RulesCommand extends Command
                             {--quiet-when-unused : update: say nothing when no update source is set}';
 
     protected $description = 'List, export, import, enable or disable firewall rules; update them from the CRS and the rule feed';
+
+    /** The scheduler's daily "update --quiet-when-unused" keeps running in GUI-only mode. */
+    protected function allowedWhenCliOff(): bool
+    {
+        return $this->argument('action') === 'update' && (bool) $this->option('quiet-when-unused');
+    }
 
     public function handle(FirewallRuleTransfer $transfer): int
     {

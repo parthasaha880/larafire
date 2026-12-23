@@ -9,6 +9,7 @@ use Larafire\Services\FirewallConfig;
 
 class TopIpsCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:topips
                             {--limit=20 : How many IPs to list}
                             {--days= : Only count the last N days (default: all time)}';

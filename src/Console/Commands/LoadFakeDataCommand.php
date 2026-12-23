@@ -7,6 +7,7 @@ use Larafire\Support\FakeData;
 
 class LoadFakeDataCommand extends Command
 {
+    use Concerns\RespectsCliMode;
     protected $signature = 'larafire:loadfakedata
                             {--force : Replace any existing Larafire fake rows without prompting}';
 
