@@ -163,7 +163,7 @@
         ],
         'warn' => [
             'mod' => 'warn',
-            'icon' => 'ph-pulse',
+            'icon' => 'ph-activity',
             'color' => '#d97706',
             'track' => 'rgba(253,230,138,.55)',
             'bar' => 'linear-gradient(90deg,#fbbf24,#d97706)',

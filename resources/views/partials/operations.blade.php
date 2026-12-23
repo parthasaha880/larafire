@@ -9,7 +9,7 @@
 
 @if ($lfLockdown['active'])
     <div class="alert alert-danger d-flex flex-wrap align-items-center gap-3 mb-4" role="alert">
-        <i class="{{ larafire_icon('ph-siren') }} fs-4"></i>
+        <i class="{{ larafire_icon('ph-lock-key') }} fs-4"></i>
         <div class="flex-grow-1">
             <div class="fw-bold">{{ larafire_t('Emergency lockdown is on') }}</div>
             <div class="small">
@@ -104,7 +104,7 @@
                                 <option value="1440">{{ larafire_t('24 hours') }}</option>
                                 <option value="0">{{ larafire_t('Until I end it') }}</option>
                             </select>
-                            <button type="submit" class="btn btn-sm btn-danger text-nowrap"><i class="{{ larafire_icon('ph-siren') }} me-1"></i>{{ larafire_t('Lock down') }}</button>
+                            <button type="submit" class="btn btn-sm btn-danger text-nowrap"><i class="{{ larafire_icon('ph-lock-key') }} me-1"></i>{{ larafire_t('Lock down') }}</button>
                         </div>
                         <div class="form-check mb-0">
                             <input type="hidden" name="challenge" value="0">

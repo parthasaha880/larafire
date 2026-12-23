@@ -288,7 +288,7 @@ final class LarafireUpdateService
                 'detail' => $published
                     ? larafire_t('Settings, rules, composer files and config/firewall.php are backed up and restored automatically if anything fails.')
                     : larafire_t('Settings, rules, composer files are backed up and restored automatically if anything fails.')],
-            ['icon' => 'ph-broom', 'title' => larafire_t('Caches'),
+            ['icon' => 'ph-eraser', 'title' => larafire_t('Caches'),
                 'detail' => larafire_t('Compiled views are cleared; config and route caches are rebuilt if you use them.')],
         ];
 

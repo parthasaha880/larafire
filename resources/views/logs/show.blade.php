@@ -22,7 +22,7 @@
     <div class="{{ larafire_col(12, $canManage ? 6 : 12) }}">
         <div class="card h-100">
             <div class="card-header d-flex align-items-center gap-2">
-                <x-firewall::icon-tile icon="ph-siren" size="sm" tone="danger" />
+                <x-firewall::icon-tile icon="ph-warning-octagon" size="sm" tone="danger" />
                 <h2 class="card-title mb-0">{{ larafire_t('Incident') }}</h2>
                 <span class="ms-auto">@include('firewall::logs._status-badge', ['status' => $log->incidentStatus()])</span>
             </div>

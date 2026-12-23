@@ -100,7 +100,7 @@
                         <div class="col-12 form-text mt-0">{{ larafire_t('Each matching rule adds its points (critical 5, error 4, warning 3, notice 2); at the threshold the request is blocked. 5 blocks on one critical match, as CRS does. Changing the level turns the rules of the levels in between on or off; the rest keep their state.') }}</div>
                         <div class="col-12 d-flex flex-wrap gap-2">
                             <button type="submit" class="btn btn-sm btn-primary"><i class="{{ larafire_icon('ph-floppy-disk') }} me-1"></i>{{ larafire_t('Save') }}</button>
-                            <a href="{{ route('admin.firewall.rules.index', ['source' => 'crs']) }}" class="btn btn-sm btn-light border"><i class="{{ larafire_icon('ph-list-magnifying-glass') }} me-1"></i>{{ larafire_t('Show CRS rules') }}</a>
+                            <a href="{{ route('admin.firewall.rules.index', ['source' => 'crs']) }}" class="btn btn-sm btn-light border"><i class="{{ larafire_icon('ph-magnifying-glass') }} me-1"></i>{{ larafire_t('Show CRS rules') }}</a>
                         </div>
                     </form>
                     <form method="POST" action="{{ route('admin.firewall.rules.crs.remove') }}" class="mt-2" onsubmit="return confirm(@js(larafire_t('Delete every Core Rule Set rule?')))">

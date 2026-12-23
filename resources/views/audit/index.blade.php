@@ -11,7 +11,7 @@
     <x-slot name="actions">
         @if ($ready)
             <a href="{{ request()->fullUrlWithQuery(['verify' => 1]) }}" class="btn btn-sm btn-light">
-                <i class="{{ larafire_icon('ph-seal-check') }}"></i>{{ larafire_t('Verify integrity') }}
+                <i class="{{ larafire_icon('ph-check-circle') }}"></i>{{ larafire_t('Verify integrity') }}
             </a>
         @endif
     </x-slot>
@@ -23,7 +23,7 @@
     @if ($verify !== null)
         @if ($verify['ok'])
             <div class="alert alert-success">
-                <i class="{{ larafire_icon('ph-seal-check') }} me-1"></i>
+                <i class="{{ larafire_icon('ph-check-circle') }} me-1"></i>
                 {{ larafire_t('Intact: :count entries checked; none was changed, added or removed.', ['count' => locale_number($verify['checked'])]) }}
             </div>
         @else

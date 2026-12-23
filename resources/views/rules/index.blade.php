@@ -20,9 +20,9 @@
         'rfi' => 'ph-cloud-arrow-down',
         'session' => 'ph-cookie',
         'sqli' => 'ph-database',
-        'swear' => 'ph-chat-teardrop-slash',
+        'swear' => 'ph-prohibit',
         'url' => 'ph-path',
-        'xss' => 'ph-code-block',
+        'xss' => 'ph-brackets-angle',
         'login' => 'ph-lock-key',
         'whitelist' => 'ph-check-circle',
     ];

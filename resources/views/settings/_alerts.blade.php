@@ -6,7 +6,7 @@
         'slack' => ['Slack', 'ph-slack-logo', [['url', larafire_t('Incoming webhook URL'), 'https://hooks.slack.com/services/…']]],
         'teams' => ['Microsoft Teams', 'ph-microsoft-teams-logo', [['url', larafire_t('Webhook URL (Workflows or incoming webhook)'), 'https://…']]],
         'telegram' => ['Telegram', 'ph-telegram-logo', [['token', larafire_t('Bot token'), '123456:ABC…'], ['chat_id', larafire_t('Chat ID'), '-1001234567890']]],
-        'webhook' => [larafire_t('Webhook'), 'ph-webhooks-logo', [['url', larafire_t('URL (receives JSON)'), 'https://…'], ['secret', larafire_t('Signing secret (optional)'), '']]],
+        'webhook' => [larafire_t('Webhook'), 'ph-plugs-connected', [['url', larafire_t('URL (receives JSON)'), 'https://…'], ['secret', larafire_t('Signing secret (optional)'), '']]],
     ];
 @endphp
 <x-form-section :title="larafire_t('Alert channels')" :icon="larafire_icon('ph-bell-ringing')">

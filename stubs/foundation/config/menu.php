@@ -30,7 +30,7 @@ return [
     [
         'group' => 'firewall',
         'label' => 'Attack logs',
-        'icon' => 'ph ph-siren',
+        'icon' => 'ph ph-warning-octagon',
         'route' => 'admin.firewall.logs.index',
         'routes' => [
             'admin.firewall.logs.index',
@@ -152,7 +152,7 @@ return [
     [
         'group' => 'firewall',
         'label' => 'Manual',
-        'icon' => 'ph ph-book-open-text',
+        'icon' => 'ph ph-book-open',
         'route' => 'admin.firewall.manual',
         'routes' => [
             'admin.firewall.manual',

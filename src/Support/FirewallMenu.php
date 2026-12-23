@@ -40,7 +40,7 @@ final class FirewallMenu
         return [
             ['dashboard', 'Dashboard', 'admin.firewall.dashboard', 'admin.firewall.dashboard', 'monitoring', 'ph-gauge', 'gauge',
                 ['View Firewall Dashboard', 'View Firewall Logs']],
-            ['logs', 'Attack logs', 'admin.firewall.logs.index', 'admin.firewall.logs.', 'monitoring', 'ph-siren', 'list',
+            ['logs', 'Attack logs', 'admin.firewall.logs.index', 'admin.firewall.logs.', 'monitoring', 'ph-warning-octagon', 'list',
                 ['View Firewall Logs', 'Delete Firewall Logs']],
             ['report', 'Report', 'admin.firewall.report.show', 'admin.firewall.report.', 'monitoring', 'ph-chart-line-up', 'chart',
                 ['View Firewall Dashboard', 'View Firewall Logs', 'Edit Firewall Settings']],
@@ -82,7 +82,7 @@ final class FirewallMenu
 
         // The manual is shown to anyone who sees at least one page.
         if ($items !== [] && Route::has('admin.firewall.manual')) {
-            $items[] = self::item('manual', 'Manual', 'admin.firewall.manual', 'admin.firewall.manual', 'admin', 'ph-book-open-text', 'book');
+            $items[] = self::item('manual', 'Manual', 'admin.firewall.manual', 'admin.firewall.manual', 'admin', 'ph-book-open', 'book');
         }
 
         return $items;

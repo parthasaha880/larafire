@@ -173,7 +173,7 @@ document.addEventListener('DOMContentLoaded', function () {
         pending: @json(larafire_icon('ph-circle')) + ' text-muted',
         done: @json(larafire_icon('ph-check-circle')) + ' text-success',
         failed: @json(larafire_icon('ph-x-circle')) + ' text-danger',
-        planItem: @json(larafire_icon('ph-dot-outline')),
+        planItem: @json(larafire_icon('ph-circle')),
     };
     const $ = (id) => document.getElementById(id);
     const compatIcons = {
