@@ -6,7 +6,8 @@
 |--------------------------------------------------------------------------
 |
 | Requires a "firewall" parent in the host project's config/sidebar.php.
-| Icons use Phosphor 2: "ph ph-*" (weight + name).
+| Icons use Phosphor 2: "ph ph-*" (weight + name). Same order as LaraFire's own sidebar:
+| Monitoring (10–30), Security (40–70), Administration (80–100).
 |
 */
 
@@ -28,8 +29,40 @@ return [
     ],
     [
         'group' => 'firewall',
+        'label' => 'Attack logs',
+        'icon' => 'ph ph-siren',
+        'route' => 'admin.firewall.logs.index',
+        'routes' => [
+            'admin.firewall.logs.index',
+            'admin.firewall.logs.show',
+        ],
+        'permissions' => [
+            'View Firewall Logs',
+            'Delete Firewall Logs',
+        ],
+        'order' => 20,
+    ],
+    [
+        'group' => 'firewall',
+        'label' => 'Report',
+        'icon' => 'ph ph-chart-line-up',
+        'route' => 'admin.firewall.report.show',
+        'routes' => [
+            'admin.firewall.report.show',
+            'admin.firewall.report.print',
+            'admin.firewall.report.pdf',
+        ],
+        'permissions' => [
+            'View Firewall Dashboard',
+            'View Firewall Logs',
+            'Edit Firewall Settings',
+        ],
+        'order' => 30,
+    ],
+    [
+        'group' => 'firewall',
         'label' => 'Rules',
-        'icon' => 'ph ph-shield-plus',
+        'icon' => 'ph ph-shield-check',
         'route' => 'admin.firewall.rules.index',
         'routes' => [
             'admin.firewall.rules.index',
@@ -43,7 +76,20 @@ return [
             'Delete Firewall Rule',
             'Generate Firewall Rules',
         ],
-        'order' => 20,
+        'order' => 40,
+    ],
+    [
+        'group' => 'firewall',
+        'label' => 'Protection',
+        'icon' => 'ph ph-sliders-horizontal',
+        'route' => 'admin.firewall.protection.index',
+        'routes' => [
+            'admin.firewall.protection.index',
+        ],
+        'permissions' => [
+            'Edit Firewall Settings',
+        ],
+        'order' => 50,
     ],
     [
         'group' => 'firewall',
@@ -61,7 +107,7 @@ return [
             'Edit Firewall IP',
             'Delete Firewall IP',
         ],
-        'order' => 30,
+        'order' => 60,
     ],
     [
         'group' => 'firewall',
@@ -74,57 +120,12 @@ return [
         'permissions' => [
             'View Firewall IPs',
         ],
-        'order' => 35,
-    ],
-    [
-        'group' => 'firewall',
-        'label' => 'Attack logs',
-        'icon' => 'ph ph-list-bullets',
-        'route' => 'admin.firewall.logs.index',
-        'routes' => [
-            'admin.firewall.logs.index',
-            'admin.firewall.logs.show',
-        ],
-        'permissions' => [
-            'View Firewall Logs',
-            'Delete Firewall Logs',
-        ],
-        'order' => 40,
-    ],
-    [
-        'group' => 'firewall',
-        'label' => 'Report',
-        'icon' => 'ph ph-chart-bar',
-        'route' => 'admin.firewall.report.show',
-        'routes' => [
-            'admin.firewall.report.show',
-            'admin.firewall.report.print',
-            'admin.firewall.report.pdf',
-        ],
-        'permissions' => [
-            'View Firewall Dashboard',
-            'View Firewall Logs',
-            'Edit Firewall Settings',
-        ],
-        'order' => 50,
-    ],
-    [
-        'group' => 'firewall',
-        'label' => 'Protection',
-        'icon' => 'ph ph-shield-star',
-        'route' => 'admin.firewall.protection.index',
-        'routes' => [
-            'admin.firewall.protection.index',
-        ],
-        'permissions' => [
-            'Edit Firewall Settings',
-        ],
-        'order' => 55,
+        'order' => 70,
     ],
     [
         'group' => 'firewall',
         'label' => 'Settings',
-        'icon' => 'ph ph-gear',
+        'icon' => 'ph ph-gear-six',
         'route' => 'admin.firewall.settings.index',
         'routes' => [
             'admin.firewall.settings.index',
@@ -132,12 +133,26 @@ return [
         'permissions' => [
             'Edit Firewall Settings',
         ],
-        'order' => 60,
+        'order' => 80,
+    ],
+    [
+        'group' => 'firewall',
+        'label' => 'Audit log',
+        'icon' => 'ph ph-scroll',
+        'route' => 'admin.firewall.audit.index',
+        'routes' => [
+            'admin.firewall.audit.index',
+        ],
+        'permissions' => [
+            'View Firewall Audit Log',
+            'Edit Firewall Settings',
+        ],
+        'order' => 90,
     ],
     [
         'group' => 'firewall',
         'label' => 'Manual',
-        'icon' => 'ph ph-book-open',
+        'icon' => 'ph ph-book-open-text',
         'route' => 'admin.firewall.manual',
         'routes' => [
             'admin.firewall.manual',
@@ -149,6 +164,6 @@ return [
             'Create Firewall Rule', 'Edit Firewall Rule', 'Delete Firewall Rule', 'Generate Firewall Rules',
             'Edit Firewall Settings',
         ],
-        'order' => 70,
+        'order' => 100,
     ],
 ];

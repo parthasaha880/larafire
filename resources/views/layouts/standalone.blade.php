@@ -93,7 +93,14 @@
             color: var(--lf-sidebar-active);
             box-shadow: inset 0 0 0 1px rgba(56,189,248,.25);
         }
-        .lf-nav a i { font-size: 1.15rem; opacity: .9; }
+        .lf-nav a i { font-size: 1.15rem; opacity: .9; flex-shrink: 0; }
+        .lf-nav .nav-section:not(:first-child) { margin-top: .85rem; }
+        .lf-nav .lf-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .lf-nav .lf-nav-badge {
+            margin-inline-start: auto; min-width: 1.4rem; padding: .05rem .4rem; border-radius: 999px;
+            background: rgba(239,68,68,.16); color: #fca5a5; font-size: .7rem; font-weight: 600;
+            line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums;
+        }
         .lf-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
         .lf-topbar {
             display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -118,6 +125,7 @@
             .lf-sidebar { width: 100%; }
             .lf-nav { display: flex; flex-wrap: wrap; gap: .25rem; }
             .lf-nav .nav-section { width: 100%; }
+            .lf-nav .nav-section:not(:first-child) { margin-top: .25rem; }
             .lf-nav a { margin-bottom: 0; }
         }
     </style>

@@ -50,6 +50,7 @@ Before tagging a release, rename **Unreleased** to the version and date, e.g. `#
 ### Changed
 - **Attack emails no longer arrive for every blocked request.** They now follow the alert level, the repeat interval and the hourly limit set under Alert channels.
 - **Alerts no longer wait until the response is sent when the app has a queue.** Before, every alert was sent after the response, in the same PHP process; with a queue worker they now go through the queue (see Send alerts).
+- **The firewall menu is grouped into Monitoring, Security and Administration**, with a badge on Attack logs counting the attacks of the last 24 hours. LaraFire's own sidebar, the host submenu, the Foundation sidebar, the shortcut button and the Inertia `larafire` prop list the pages in the same order; each item now also carries its `group`. The Foundation sidebar now includes the Audit log.
 
 ### Fixed
 - **Clearer help when the website cannot write its own files.** When an update stops at "composer.json is not writable", it now lists every file it cannot write, the user the website runs as and the file's owner, and the two ways to fix it: run `php artisan larafire:update` over SSH, or the exact `chown` command that lets the website update itself.

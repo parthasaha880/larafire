@@ -69,6 +69,8 @@
     html.lf-themed .lf-nav a:hover { background: var(--lf-sidebar-hover); color: var(--lf-sidebar-active); }
     html.lf-themed .lf-nav a.active { background: var(--lf-sidebar-hover); color: var(--lf-sidebar-active); box-shadow: none; font-weight: 500; }
     html.lf-themed .lf-nav a i { font-size: 1rem; opacity: 1; }
+    html.lf-themed .lf-nav .nav-section:not(:first-child) { margin-top: .75rem; }
+    html.lf-themed .lf-nav .lf-nav-badge { background: color-mix(in srgb, var(--destructive, #dc2626) 12%, transparent); color: var(--destructive, #dc2626); }
     html.lf-themed .lf-sidebar-footer { margin-top: auto; padding-top: .75rem; }
     html.lf-themed .lf-back {
         display: flex; align-items: center; gap: .5rem; padding: .45rem .5rem; border-radius: var(--lf-radius);

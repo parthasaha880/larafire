@@ -23,121 +23,30 @@
 @else
 @php
     $current_route = $current_route ?? (request()->route()?->getName() ?? '');
-    $canFirewallMenu = larafire_can_any([
-        'View Firewall Dashboard',
-        'View Firewall IPs',
-        'Create Firewall IP',
-        'Edit Firewall IP',
-        'Delete Firewall IP',
-        'View Firewall Logs',
-        'Delete Firewall Logs',
-        'View Firewall Rules',
-        'Create Firewall Rule',
-        'Edit Firewall Rule',
-        'Delete Firewall Rule',
-        'Generate Firewall Rules',
-        'Edit Firewall Settings',
-    ]);
+    $lfGroups = \Larafire\Support\FirewallMenu::grouped();
+    $lfAttacks = collect($lfGroups)->pluck('items')->flatten(1)->contains('key', 'logs')
+        ? \Larafire\Support\FirewallMenu::recentAttacks() : null;
 @endphp
 
-@if ($canFirewallMenu)
+@if ($lfGroups !== [])
+<nav aria-label="{{ larafire_t('Firewall') }}">
 <ul class="lf-nav">
-    <li class="nav-section">{{ larafire_t('Firewall') }}</li>
-
-    @if (larafire_can('View Firewall Dashboard') || larafire_can('View Firewall Logs'))
-    <li>
-        <a href="{{ route('admin.firewall.dashboard') }}"
-           class="{{ $current_route === 'admin.firewall.dashboard' ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-gauge') }}"></i>
-            <span>{{ larafire_t('Dashboard') }}</span>
-        </a>
-    </li>
-    @endif
-
-    @if (larafire_can_any(['View Firewall Rules', 'Create Firewall Rule', 'Edit Firewall Rule', 'Delete Firewall Rule', 'Generate Firewall Rules']))
-    <li>
-        <a href="{{ route('admin.firewall.rules.index') }}"
-           class="{{ str_starts_with($current_route, 'admin.firewall.rules.') ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-shield-plus') }}"></i>
-            <span>{{ larafire_t('Rules') }}</span>
-        </a>
-    </li>
-    @endif
-
-    @if (larafire_can_any(['View Firewall IPs', 'Create Firewall IP', 'Edit Firewall IP', 'Delete Firewall IP']))
-    <li>
-        <a href="{{ route('admin.firewall.ips.index') }}"
-           class="{{ str_starts_with($current_route, 'admin.firewall.ips.') ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-globe-hemisphere-west') }}"></i>
-            <span>{{ larafire_t('IP lists') }}</span>
-        </a>
-    </li>
-    @endif
-
-    @if (larafire_can('View Firewall IPs'))
-    <li>
-        <a href="{{ route('admin.firewall.ip-history.index') }}"
-           class="{{ str_starts_with($current_route, 'admin.firewall.ip-history.') ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-clock-counter-clockwise') }}"></i>
-            <span>{{ larafire_t('IP history') }}</span>
-        </a>
-    </li>
-    @endif
-
-    @if (larafire_can_any(['View Firewall Logs', 'Delete Firewall Logs']))
-    <li>
-        <a href="{{ route('admin.firewall.logs.index') }}"
-           class="{{ str_starts_with($current_route, 'admin.firewall.logs.') ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-list-bullets') }}"></i>
-            <span>{{ larafire_t('Attack logs') }}</span>
-        </a>
-    </li>
-    @endif
-
-    @if (larafire_can_any(['View Firewall Dashboard', 'View Firewall Logs', 'Edit Firewall Settings']))
-    <li>
-        <a href="{{ route('admin.firewall.report.show') }}"
-           class="{{ $current_route === 'admin.firewall.report.show' ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-chart-bar') }}"></i>
-            <span>{{ larafire_t('Report') }}</span>
-        </a>
-    </li>
-    @endif
-
-    @if (larafire_can('Edit Firewall Settings'))
-    <li>
-        <a href="{{ route('admin.firewall.protection.index') }}"
-           class="{{ $current_route === 'admin.firewall.protection.index' ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-shield-star') }}"></i>
-            <span>{{ larafire_t('Protection') }}</span>
-        </a>
-    </li>
-    <li>
-        <a href="{{ route('admin.firewall.settings.index') }}"
-           class="{{ $current_route === 'admin.firewall.settings.index' ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-gear') }}"></i>
-            <span>{{ larafire_t('Settings') }}</span>
-        </a>
-    </li>
-    @endif
-
-    @if (larafire_can_any(['View Firewall Audit Log', 'Edit Firewall Settings']) && \Illuminate\Support\Facades\Route::has('admin.firewall.audit.index'))
-    <li>
-        <a href="{{ route('admin.firewall.audit.index') }}"
-           class="{{ str_starts_with($current_route, 'admin.firewall.audit.') ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-scroll') }}"></i>
-            <span>{{ larafire_t('Audit log') }}</span>
-        </a>
-    </li>
-    @endif
-
-    <li>
-        <a href="{{ route('admin.firewall.manual') }}"
-           class="{{ $current_route === 'admin.firewall.manual' ? 'active' : '' }}">
-            <i class="{{ larafire_icon('ph-book-open') }}"></i>
-            <span>{{ larafire_t('Manual') }}</span>
-        </a>
-    </li>
+    @foreach ($lfGroups as $group)
+        <li class="nav-section" role="presentation">{{ $group['label'] }}</li>
+        @foreach ($group['items'] as $item)
+            @php($lfActive = str_starts_with($current_route, $item['match']))
+            <li>
+                <a href="{{ $item['url'] }}" class="{{ $lfActive ? 'active' : '' }}" @if ($lfActive) aria-current="page" @endif>
+                    <i class="{{ larafire_icon($item['ph']) }}" aria-hidden="true"></i>
+                    <span class="lf-nav-label">{{ $item['label'] }}</span>
+                    @if ($item['key'] === 'logs' && $lfAttacks)
+                        <span class="lf-nav-badge" title="{{ larafire_t(':count attacks in the last 24 hours', ['count' => number_format($lfAttacks)]) }}">{{ $lfAttacks > 99 ? '99+' : $lfAttacks }}</span>
+                    @endif
+                </a>
+            </li>
+        @endforeach
+    @endforeach
 </ul>
+</nav>
 @endif
 @endif
